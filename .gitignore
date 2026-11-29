@@ -5,3 +5,7 @@ __pycache__/
 .env.*
 server.log
 .vercel
+node_modules/
+dist/
+.kilo/
+.venv/
