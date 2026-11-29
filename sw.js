@@ -94,10 +94,11 @@ self.addEventListener('notificationclick', (event) => {
 
   // Action buttons carry the diner's access token as the x-access-token header
   // (never in the URL). The token lives only in notification data.
+  // Returns 'ok' | '401' | '409' | 'fail' so the caller can surface a result.
   async function performQueueAction(action) {
-    if (!ticketId || !accessToken) return;
+    if (!ticketId || !accessToken) return 'fail';
     try {
-      await fetch('/api/queue/action', {
+      const res = await fetch('/api/queue/action', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -105,11 +106,34 @@ self.addEventListener('notificationclick', (event) => {
         },
         body: JSON.stringify({ ticket_id: ticketId, action })
       });
+      if (res.status === 401) return '401';
+      if (res.status === 409) return '409';
+      return res.ok ? 'ok' : 'fail';
     } catch (e) {
       // Best-effort; the pass will sync on next open.
       console.warn('Notification action failed:', action, e);
+      return 'fail';
     }
-    // Focus/reopen the app so the pass reflects the new state.
+  }
+
+  async function showResultNotification(outcome) {
+    const ok = outcome === 'ok';
+    await self.registration.showNotification(
+      ok ? 'Updated' : "Couldn't update. Open WaitMate",
+      {
+        body: ok
+          ? 'Your request was sent to the host stand.'
+          : 'Open WaitMate to check your pass and try again.',
+        icon: '/logo.png?v=2',
+        badge: '/logo.png?v=2',
+        tag: 'waitmate-action-result',
+        renotify: true
+      }
+    ).catch(() => { /* notifications may not be permitted */ });
+  }
+
+  // Focus/reopen the app so the pass reflects the new state.
+  async function focusOrOpenApp() {
     const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clientList) {
       if ('focus' in client) { return client.focus(); }
@@ -122,11 +146,19 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
   if (event.action === 'arrived') {
-    event.waitUntil(performQueueAction('arrived'));
+    event.waitUntil((async () => {
+      const outcome = await performQueueAction('arrived');
+      await showResultNotification(outcome);
+      await focusOrOpenApp();
+    })());
     return;
   }
   if (event.action === 'late') {
-    event.waitUntil(performQueueAction('delay'));
+    event.waitUntil((async () => {
+      const outcome = await performQueueAction('delay');
+      await showResultNotification(outcome);
+      await focusOrOpenApp();
+    })());
     return;
   }
 

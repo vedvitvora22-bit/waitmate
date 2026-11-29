@@ -230,6 +230,13 @@ function send(response, status, data) {
 }
 
 async function parseBody(request) {
+  // GET and HEAD requests have no meaningful body — skip parsing entirely
+  // to avoid hanging on Vercel's request stream which may not emit "end".
+  const method = (request.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD") {
+    return {};
+  }
+
   // Body size cap: reject oversized payloads before parsing to protect memory/quota.
   const contentLength = request.headers && request.headers["content-length"];
   if (contentLength !== undefined) {
@@ -242,32 +249,37 @@ async function parseBody(request) {
   // 1. If request.body is already populated (Buffer, string, object), use it directly
   if (request.body !== undefined && request.body !== null) {
     if (Buffer.isBuffer(request.body)) {
-      try { return JSON.parse(request.body.toString("utf8")); } catch { return {}; }
+      try { return JSON.parse(request.body.toString("utf8")); } catch (e) { throw new Error(`Invalid JSON body: ${e.message}`); }
     }
     if (typeof request.body === "string") {
-      try { return JSON.parse(request.body); } catch { return {}; }
+      try { return JSON.parse(request.body); } catch (e) { throw new Error(`Invalid JSON body: ${e.message}`); }
     }
     if (typeof request.body === "object") {
       if (typeof request.body.pipe === "function" || typeof request.body[Symbol.asyncIterator] === "function") {
         const chunks = [];
+        let bytes = 0;
         for await (const chunk of request.body) {
-          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+          bytes += buf.length;
+          if (bytes > MAX_BODY_BYTES) return { _oversized: true };
+          chunks.push(buf);
         }
         const buf = Buffer.concat(chunks);
         if (buf.length === 0) return {};
-        try { return JSON.parse(buf.toString("utf8")); } catch { return {}; }
+        try { return JSON.parse(buf.toString("utf8")); } catch (e) { throw new Error(`Invalid JSON body: ${e.message}`); }
       }
       return request.body;
     }
-    try { return JSON.parse(String(request.body)); } catch { return {}; }
+    try { return JSON.parse(String(request.body)); } catch (e) { throw new Error(`Invalid JSON body: ${e.message}`); }
   }
   // 2. request.body is undefined/null: read raw stream chunks from request itself (Vercel IncomingMessage)
   if (request !== null && typeof request === "object") {
-    // Try async iteration (Node.js Readable stream)
-    if (typeof request[Symbol.asyncIterator] === "function") {
-      try {
-        const chunks = [];
-        let bytes = 0;
+    // Read stream with a hard timeout so incomplete or stalled bodies cannot hang forever.
+    const readBodyStream = async () => {
+      const chunks = [];
+      let bytes = 0;
+      // Try async iteration (Node.js Readable stream)
+      if (typeof request[Symbol.asyncIterator] === "function") {
         for await (const chunk of request) {
           const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
           bytes += buf.length;
@@ -276,30 +288,60 @@ async function parseBody(request) {
         }
         const buf = Buffer.concat(chunks);
         if (buf.length > 0) {
-          try { return JSON.parse(buf.toString("utf8")); } catch { return {}; }
+          try { return JSON.parse(buf.toString("utf8")); } catch (e) { throw new Error(`Invalid JSON body: ${e.message}`); }
         }
-      } catch { /* fall through */ }
-    }
-    // Try EventEmitter 'data'/'end' events
-    if (typeof request.on === "function") {
-      try {
-        const chunks = [];
-        let bytes = 0;
-        await new Promise((resolve, reject) => {
+        return {};
+      }
+      // Try EventEmitter 'data'/'end' events
+      if (typeof request.on === "function") {
+        return new Promise((resolve, reject) => {
+          const chunks = [];
+          let bytes = 0;
+          let resolved = false;
+          const timer = setTimeout(() => {
+            if (!resolved) {
+              resolved = true;
+              reject(new Error("Request body read timed out"));
+            }
+          }, 5000);
           request.on("data", (chunk) => {
             const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
             bytes += buf.length;
-            if (bytes > MAX_BODY_BYTES) { reject(new Error("oversized")); return; }
+            if (bytes > MAX_BODY_BYTES) {
+              if (!resolved) { resolved = true; clearTimeout(timer); reject(new Error("Request body too large")); return; }
+            }
             chunks.push(buf);
           });
-          request.on("end", resolve);
-          request.on("error", reject);
+          request.on("end", () => {
+            if (!resolved) {
+              resolved = true;
+              clearTimeout(timer);
+              const buf = Buffer.concat(chunks);
+              if (buf.length > 0) {
+                try { resolve(JSON.parse(buf.toString("utf8"))); } catch (e) { reject(new Error(`Invalid JSON body: ${e.message}`)); }
+              } else {
+                resolve({});
+              }
+            }
+          });
+          request.on("error", (err) => {
+            if (!resolved) {
+              resolved = true;
+              clearTimeout(timer);
+              reject(err);
+            }
+          });
         });
-        const buf = Buffer.concat(chunks);
-        if (buf.length > 0) {
-          try { return JSON.parse(buf.toString("utf8")); } catch { return {}; }
-        }
-      } catch { /* fall through */ }
+      }
+      return {};
+    };
+
+    try {
+      return await readBodyStream();
+    } catch (err) {
+      // Do not silently convert read/parse failures into {} — propagate so the
+      // caller can return a proper error response.
+      throw err;
     }
   }
   return {};
@@ -696,41 +738,38 @@ async function updateRestaurantAggregates(restaurantId) {
 async function recomputeReliabilityScore(restaurantId) {
   try {
     const entries = await fetchQueueEntries();
-    const allEntries = allQueueEntries(entries);
-    const result = computeReliabilityScore(restaurantId, allEntries);
+    const now = Date.now();
+    const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
+    // One restaurant's rated entries within a 30-day window.
+    const rated = entries.filter(e =>
+      e.restaurant_id === restaurantId && e.rated &&
+      Number(e.rated_at || e.created_at || 0) >= thirtyDaysAgo
+    );
+    const ratingCount = rated.length;
     const restaurant = await getRawRestaurant(restaurantId);
     if (!restaurant) return;
-    const score = result.state === "New" ? null : (result.state === "Not enough check-ins yet" ? null : result.score);
-    const grade = result.state === "New" ? null : (result.state === "Not enough check-ins yet" ? null : result.grade);
     const updates = { ...restaurant };
-    if (score !== null) {
+    if (ratingCount > 0) {
+      const avgRating = rated.reduce((s, e) => s + Number(e.rating || e.stars || 0), 0) / ratingCount;
+      // Map avg 1-5 stars to a 0-100 reliability score (5 stars = 100).
+      const score = Math.round((avgRating / 5) * 100);
+      const grade = score >= 95 ? "A+" : score >= 90 ? "A" : score >= 80 ? "B" : "C";
       updates.reliability_score = score;
       updates.reliability_grade = grade;
-      updates.total_verified_checkins = result.N;
-      updates.avg_variance_mins = result.avgVarianceMins;
-      updates.reliability_verdict = result.state === "New" ? "New" : (result.state === "Not enough check-ins yet" ? "Not enough check-ins yet" : (grade === "A" ? "Highly Reliable" : grade === "B" ? "Reliable" : grade === "C" ? "Moderate Variance" : "Unpredictable"));
+      updates.total_verified_checkins = ratingCount;
+      updates.average_rating = Math.round(avgRating * 10) / 10;
+      updates.reliability_verdict = grade === "A+" ? "Exceptional" : grade === "A" ? "Highly Reliable" : grade === "B" ? "Reliable" : "Moderate";
+    } else {
+      // No rated check-ins yet: leave score null so the UI labels it "sample".
+      updates.reliability_score = null;
+      updates.reliability_grade = null;
+      updates.total_verified_checkins = 0;
+      updates.reliability_verdict = "Sample data";
     }
     await safeCommit([setDocument("restaurants", restaurantId, updates)]);
   } catch (err) {
     console.warn("Reliability recompute failed:", err);
   }
-}
-
-async function recomputeQueueAggregates(restaurantId) {
-  const entries = await fetchQueueEntries();
-  const allEntries = allQueueEntries(entries);
-  const active = allEntries.filter(e => e.restaurant_id === restaurantId && isActiveTicketStatus(e.status));
-  const queueCount = active.length;
-  const totalWaitingPeople = active.reduce((s, e) => s + Number(e.party_size || 0), 0);
-  const activeDiners = active.reduce((s, e) => s + Number(e.party_size || 0), 0);
-  const seated = allEntries.filter(e => e.restaurant_id === restaurantId && e.status === "seated");
-  const restaurant = await getRawRestaurant(restaurantId);
-  if (!restaurant) return;
-  const totalTables = Math.max(1, Number(restaurant.total_tables || 1));
-  const occupiedTables = Math.min(totalTables, seated.length);
-  const availableTables = Math.max(0, totalTables - occupiedTables);
-  const aggregates = { queue_count: queueCount, total_waiting_people: totalWaitingPeople, active_diners: activeDiners, occupied_tables: occupiedTables, available_tables: availableTables };
-  await safeCommit([setDocument("restaurants", restaurantId, { ...restaurant, ...aggregates })]);
 }
 
 // Raw restaurant lookup from Firestore ONLY. Throws on failure - NO memory fallback.
@@ -1199,7 +1238,7 @@ async function route(request, response, pathParts) {
       const existingTicket = await fetchQueueEntry(body._original_ticket_id);
       if (existingTicket) {
         // Ticket exists, return it with the same ID
-        const promised = existingTicket.promised_wait_mins ?? existingTicket.estimated_wait_mins ?? 10;
+        const promised = existingTicket.promised_wait_mins ?? existingTicket.estimated_wait_mins ?? null;
         return send(response, 200, { success: true, ticket_id: body._original_ticket_id, ticket_number: existingTicket.ticket_number, estimated_wait_mins: promised, promised_wait_mins: promised, message: "Ticket re-synced." });
       }
       // If original ticket truly gone, fall through to create new (but this shouldn't happen with localStorage persistence)
@@ -1253,8 +1292,8 @@ async function route(request, response, pathParts) {
         duplicate: true,
         ticket_id: duplicateEntry.id,
         ticket_number: duplicateEntry.ticket_number,
-        estimated_wait_mins: duplicateEntry.promised_wait_mins ?? duplicateEntry.estimated_wait_mins ?? 10,
-        promised_wait_mins: duplicateEntry.promised_wait_mins ?? duplicateEntry.estimated_wait_mins ?? 10,
+        estimated_wait_mins: duplicateEntry.promised_wait_mins ?? duplicateEntry.estimated_wait_mins ?? null,
+        promised_wait_mins: duplicateEntry.promised_wait_mins ?? duplicateEntry.estimated_wait_mins ?? null,
         parties_ahead: duplicateEntry.parties_ahead ?? 0,
         position_in_line: (duplicateEntry.parties_ahead ?? 0) + 1,
         message: "You already have an active spot for this party."
@@ -1365,7 +1404,7 @@ async function route(request, response, pathParts) {
     // Promised wait using the SAME shared formula as discovery/join
     const promised = restaurant
       ? getEstimatedWaitMinutes(restaurant, partiesAheadOfTables, availableTables)
-      : Number(ticket.promised_wait_mins ?? ticket.estimated_wait_mins ?? 10);
+      : Number(ticket.promised_wait_mins ?? ticket.estimated_wait_mins ?? null);
     // When 0 parties ahead of tables, reflect venue base prep pace (5-10 mins)
     const promisedFinal = partiesAheadOfTables === 0
       ? (restaurant ? Math.max(5, Math.min(10, Number(restaurant.base_prep_time || 8))) : 8)
@@ -2516,7 +2555,7 @@ module.exports = async function handler(request, response) {
     // an outbound Firestore/OAuth2 fetch stalls without timing out.
     await Promise.race([
       route(request, response, pathParts),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Upstream timeout")), 8000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Upstream timeout")), 12000))
     ]);
   } catch (error) {
     console.error("WaitMate API error:", error);
