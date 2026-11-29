@@ -79,9 +79,15 @@ Old commit a7015ea:`api/[...path].js` → valid. Current file → valid.
 
 ---
 
-## Phase Status
+## Phase 5 — UI-only fixes (2026-11-29, not committed/pushed)
+| Item | Status | Basis |
+|------|--------|-------|
+| 1 Footer "For restaurants" link | PASS | index.html:420 calls `openHostStand()` → `switchInterface('owner')` → `showOwnerDirectory()` (app.js:6444-6446, app.js:1408-1414). Small text link, not a button. |
+| 2 Taglines | PASS | No "YOUR TAGLINE" matches in index.html or app.js. Hero tagline (index.html:169): "Know before you go." Footer tagline (index.html:419): "Smarter <span style="background:#C6F432;">restaurant queues</span>, happier dining." |
+| 3 Square-bracket placeholders | PASS | All `[]` matches in landing section are Tailwind arbitrary values/CSS (`bg-[#0B0B0B]`, `min-h-[100dvh]`, etc.), not text placeholders. No `[]` placeholder text remains. |
+| 4 Pass buttons per state | PASS | `updateTicketUI` app.js:3514-3551 matches spec: waiting → "I've arrived" only (3549-3550); hold_active & not arrived → both buttons (3544-3547); hold_used & not arrived → "I've arrived" + "Extension used" (3540-3543); arrived → no buttons + "You're checked in." (3537-3539); expired/cancelled/no_show → no buttons (3535-3536). `isArrived` check precedes `isHoldActive` so "I'm running late" never shows after arrival. HTML: btnArrivedAction (index.html:1266), btnLateAction (index.html:1270), extensionUsedNote (index.html:1274), checkedInNote (index.html:1275). |
 
-| Phase | Item | Status | Notes |
+## Phase Status
 |-------|------|--------|-------|
 | Phase 1 | Server hold rules | done, unverified | hold_active regardless of status; hold_remaining_ms; expired_at on all expiry paths; notify sets holdUntil only when no active hold; double-notify protected; reinstate clears holdUntil+hold_used |
 | Phase 1 | Reliability formula | done, unverified | reliabilityFallback() + recomputeReliabilityScore() + reliabilityFromRestaurant(); "New" verdict for null score |
