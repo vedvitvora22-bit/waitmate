@@ -1015,7 +1015,7 @@
           <div class="ticket-notch-left"></div>
           <div class="ticket-notch-right"></div>
 
-          <div class="ticket-clip overflow-hidden relative">
+          <div class="ticket-clip wm-card--dark overflow-hidden relative">
 
             <!-- Ticket Header -->
             <div class="bg-slate-900/90 border-b border-white/10 p-5 pb-6 text-slate-100">
@@ -1155,9 +1155,6 @@
                     </p>
                     
                     <div class="mt-2.5 flex items-center gap-2">
-                      <button onclick="dinerArrivedAction()" class="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold text-xs transition shadow-xs flex items-center justify-center gap-1">
-                        <i data-lucide="map-pin-check" class="w-3.5 h-3.5"></i> I'm at the Entrance
-                      </button>
                       <button onclick="dinerDelayAction(5)" class="py-1.5 px-3 bg-slate-800/60 border border-white/10 text-slate-200 rounded-lg font-semibold text-xs transition flex items-center gap-1 hover:bg-slate-700/80 hover:border-white/30" title="Stuck in parking or traffic">
                         <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-400"></i> +5m Grace
                       </button>
@@ -1217,10 +1214,6 @@
             </button>
 
             <div class="grid grid-cols-2 gap-2">
-              <button onclick="dinerDelayAction(5)" class="py-2 px-3 bg-slate-800/60 border border-white/10 text-slate-200 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 hover:bg-slate-700/80 hover:border-white/30">
-                <i data-lucide="clock-plus" class="w-3.5 h-3.5 text-slate-300"></i>
-                <span>Need +5 Mins</span>
-              </button>
               <button onclick="dinerCancelAction()" class="py-2 px-3 bg-slate-800/60 border border-white/10 text-slate-200 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 hover:bg-rose-500/30 hover:text-rose-400 hover:border-rose-500/50">
                 <i data-lucide="x" class="w-3.5 h-3.5 text-slate-400"></i>
                 <span>Leave Queue</span>

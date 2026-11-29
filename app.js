@@ -266,8 +266,8 @@ async function renderUnlockedHostStand(venueId, pwd) {
     hostLoadStatus = 'loaded';
     hostData = {
       restaurant: raw.restaurant || null,
-      live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: 0, is_queue_open: true },
-      reliability: raw.reliability || { score: 95, grade: 'A+' },
+      live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: null, is_queue_open: true },
+      reliability: raw.reliability || null,
       queue: getSafeEntries(raw.queue)
     };
   } catch (err) {
@@ -275,8 +275,8 @@ async function renderUnlockedHostStand(venueId, pwd) {
     hostLoadStatus = 'error';
     hostData = {
       restaurant: (allRestaurants || []).find(x => x.id === venueId) || { name: 'Venue', address: '', category: '', image_url: '' },
-      live_stats: { queue_count: 0, estimated_wait_mins: 0, is_queue_open: false },
-      reliability: { score: 95, grade: 'A+' },
+      live_stats: { queue_count: 0, estimated_wait_mins: null, is_queue_open: false },
+      reliability: null,
       queue: []
     };
     if (tbody) {
@@ -2833,7 +2833,6 @@ async function submitJoinQueue(e) {
 
   selectedRestaurantId = restId;
   acknowledgedAlertForTicket = null;
-  graceUntil = null;
 
   if (!name) {
     showToast("Please enter your name", "error");
@@ -3041,23 +3040,27 @@ function renderExpiredTicketState(d) {
   if (rejoinBtn) {
     rejoinBtn.classList.remove('hidden');
     rejoinBtn.onclick = joinFreshQueue;
+    rejoinBtn.dataset.venueId = '';
   }
 }
 
 // Show a real "Rejoin the queue" screen state when the token is invalid/missing (401).
 // Clears the stored token and presents the expired-pass UI with a rejoin button.
-function showRejoinScreen(ticket) {
-  clearCurrentTicket();
-  showToast('Ticket session expired — please rejoin the queue.', 'error');
+function showRejoinScreen(ticket, venueId) {
   renderExpiredTicketState(ticket);
+  const rejoinBtn = document.getElementById('btnJoinFreshQueue');
+  if (rejoinBtn) rejoinBtn.dataset.venueId = venueId || '';
   const pill = document.getElementById('activeTicketPill');
   if (pill) { pill.classList.add('hidden'); pill.classList.remove('flex'); }
 }
 
 // Clear the expired ticket and open the join queue modal for the same venue so
-// the diner can join fresh.
+// the diner can join fresh. The venue id is captured from the ticket before the
+// pass is cleared (see showRejoinScreen), so the rejoin always targets the
+// ticket's own venue — not whatever the diner last browsed in the grid.
 function joinFreshQueue() {
-  const restId = (activeTicketData && activeTicketData.restaurant_id) || selectedRestaurantId;
+  const rejoinBtn = document.getElementById('btnJoinFreshQueue');
+  const restId = (rejoinBtn && rejoinBtn.dataset.venueId) || selectedRestaurantId;
   clearCurrentTicket();
   if (restId) openJoinModal(restId, 'remote');
 }
@@ -3115,10 +3118,12 @@ async function fetchTicketStatus() {
     }
     const res = await fetchWithTimeout(`/api/queue/ticket/${currentTicketId}`, { cache: 'no-store', headers: ticketHeaders });
     if (res.status === 401) {
-      // Token invalid/missing: diner must rejoin the queue — real screen state,
-      // not just a toast. Clear the stored token so the pass can't be reused.
+      // Capture venue + ticket data before clearing anything.
+      const ticket = activeTicketData || { ticket_number: currentTicketId };
+      const venueId = ticket ? (ticket.restaurant_id || ticket.venue_id || null) : null;
       clearCurrentTicket();
-      showRejoinScreen(activeTicketData || { ticket_number: currentTicketId });
+      showToast("We can't verify this ticket on this device. Rejoin the queue.", 'error');
+      showRejoinScreen(ticket, venueId);
       return;
     }
     if (res.status === 404) {
@@ -3309,9 +3314,8 @@ function updateTicketUI() {
 
   if (d.status === 'notified') {
     acknowledgedAlertForTicket = null;
-    graceUntil = null;
   }
-  if (graceUntil && Date.now() > graceUntil) graceUntil = null;
+
   lastTicketStatus = d.status;
 
   // Re-render the floating bottom bar with this ticket's venue + live rank.
@@ -3329,10 +3333,7 @@ function updateTicketUI() {
   }
 
   const arrivalStatusEl = document.getElementById('ticketArrivalStatus');
-  if (graceUntil) {
-    arrivalStatusEl.textContent = "Grace (+5m)";
-    arrivalStatusEl.className = "font-bold text-amber-400";
-  } else if (d.has_arrived) {
+  if (d.has_arrived) {
     arrivalStatusEl.textContent = "At Venue Entrance";
     arrivalStatusEl.className = "font-bold text-emerald-400";
   } else {
@@ -3581,7 +3582,6 @@ function clearCurrentTicket() {
   currentTicketId = null;
   activeTicketData = null;
   acknowledgedAlertForTicket = null;
-  graceUntil = null;
   ticketRequestId = 0;
   pollBackoffMs = 15000;
   localStorage.removeItem('waitmate_ticket_id');
@@ -3901,6 +3901,18 @@ async function handleQueueAction409(res, actionName, retryFn) {
   return { handled: true, retry: false };
 }
 
+function rollbackArrivalOptimisticUI() {
+  if (!activeTicketData) return;
+  activeTicketData.has_arrived = 0;
+  activeTicketData.arrival_status = 'In Queue';
+  activeTicketData.arrived_at = null;
+  activeTicketData.arrived_time_ist = null;
+  try {
+    localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
+  } catch (e) { /* ignore storage errors */ }
+  updateTicketUI();
+}
+
 // ==========================================
 // 6. DINER ARRIVAL STATUS ACTION
 // ==========================================
@@ -3921,7 +3933,6 @@ async function dinerArrivedAction() {
     activeTicketData.arrived_at = Date.now();
     activeTicketData.arrived_time_ist = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
     acknowledgedAlertForTicket = currentTicketId || activeTicketData.id;
-    graceUntil = null;
     activeTicketData._hasNearSoundPlayed = true;
     activeTicketData._hasNotifiedSound = true;
     // Persist immediately to localStorage so cold starts don't lose arrival state
@@ -3959,31 +3970,47 @@ async function dinerArrivedAction() {
     try { data = JSON.parse(text); } catch (parseErr) { data = {}; }
 
     if (res.status === 409) {
-      await handleQueueAction409(res, 'Arrival', async () => {
-        // Idempotent retry: if already arrived server-side, skip re-send.
-        if (activeTicketData && activeTicketData.has_arrived) {
-          const fakeRes = { ok: true, status: 200, json: async () => ({ success: true }) };
-          return fakeRes;
-        }
-        return fetch('/api/queue/action', {
+      // Conflict: do NOT trust local optimistic state. Refetch the ticket from
+      // the server and only skip the re-send if the server's has_arrived is
+      // already true.
+      await fetchTicketStatus();
+      if (activeTicketData && activeTicketData.has_arrived) {
+        showToast("Arrival already confirmed on the host stand.", "info");
+        return;
+      }
+      // Server still says not arrived: retry once.
+      let retryOk = false;
+      try {
+        const retryRes = await fetch('/api/queue/action', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-access-token': token },
           body: JSON.stringify(payload)
         });
-      });
+        const retryText = await retryRes.text();
+        let retryData = {};
+        try { retryData = JSON.parse(retryText); } catch (e) {}
+        retryOk = retryRes.ok && retryData.success;
+      } catch (err) {
+        console.warn("Arrival retry failed:", err);
+      }
+      if (retryOk) {
+        showToast("Arrival confirmed! Host has been notified.", "success");
+      } else {
+        // Roll back the optimistic arrival UI — the request ultimately failed.
+        rollbackArrivalOptimisticUI();
+        showToast("Arrival could not be confirmed. Please try again.", "error");
+      }
       if (currentTicketId) await fetchTicketStatus();
       return;
     }
     if (res.status === 401) {
       showToast('Ticket session expired. Please rejoin the queue.', 'error');
-      window.__arriveInFlight = false;
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
       return;
     }
     if (res.status === 400) {
       showToast(data.error || 'This ticket has expired. Please rejoin the queue.', 'error');
-      window.__arriveInFlight = false;
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
       return;
@@ -3998,19 +4025,13 @@ async function dinerArrivedAction() {
     if (currentTicketId) await fetchTicketStatus();
   } catch (err) {
     console.warn("Arrival sync warning:", err);
-    // Optimistic fallback: diner arrival confirmed locally
-    showToast("Arrival confirmed! Host has been notified.", "success");
-    if (activeTicketData) {
-      activeTicketData.has_arrived = 1;
-      activeTicketData.arrival_status = 'At Venue Entrance';
-      activeTicketData.status = 'waiting';
-      activeTicketData.arrived_at = Date.now();
-      activeTicketData.arrived_time_ist = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
-      localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
-      updateTicketUI();
-    }
+    // Request ultimately failed: roll back the optimistic arrival UI instead
+    // of re-confirming an arrival the server never acknowledged.
+    rollbackArrivalOptimisticUI();
+    showToast("Arrival could not be confirmed. Please try again.", "error");
+  } finally {
+    window.__arriveInFlight = false;
   }
-  window.__arriveInFlight = false;
 }
 
 // ==========================================
@@ -4022,7 +4043,6 @@ async function dinerDelayAction(mins) {
   if (!currentTicketId && !activeTicketData) return;
   const tId = currentTicketId || activeTicketData.id;
   acknowledgedAlertForTicket = tId;
-  graceUntil = Date.now() + mins * 60 * 1000;
   if (activeTicketData) {
     activeTicketData._hasNearSoundPlayed = true;
     activeTicketData._hasNotifiedSound = true;
@@ -4047,7 +4067,6 @@ async function dinerDelayAction(mins) {
           body: JSON.stringify({ ticket_id: tId, action: 'delay' })
         });
       });
-      graceUntil = null;
       if (currentTicketId) await fetchTicketStatus();
       return;
     }
@@ -4055,7 +4074,6 @@ async function dinerDelayAction(mins) {
       showToast('Ticket session expired. Please rejoin the queue.', 'error');
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
-      graceUntil = null;
       return;
     }
     if (res.ok && data.success) {
@@ -4965,8 +4983,8 @@ function renderHostDashboard() {
   // renderUnlockedHostStand; don't clobber it with a KPI/empty render.
   if (hostLoadStatus === 'loading' || hostLoadStatus === 'error') return;
   const r = hostData.restaurant || { name: 'Venue', address: '', category: '', image_url: '' };
-  const stats = hostData.live_stats || { queue_count: 0, total_waiting_people: 0, estimated_wait_mins: 0, is_queue_open: true };
-  const rel = hostData.reliability || { score: 95, grade: 'A' };
+  const stats = hostData.live_stats || { queue_count: 0, total_waiting_people: 0, estimated_wait_mins: null, is_queue_open: true };
+  const rel = hostData.reliability || null;
   const queue = getSafeEntries(hostData.queue);
   const expiredQueueRaw = getSafeEntries(hostData.expired_queue || []);
   const whatsappConfigured = Boolean(hostData.restaurant && hostData.restaurant.whatsappAlertPhone);
@@ -4996,11 +5014,11 @@ function renderHostDashboard() {
   // KPIs
   document.getElementById('hostKpiParties').textContent = stats.queue_count;
   document.getElementById('hostKpiHeads').textContent = `(${stats.total_waiting_people || 0} guests)`;
-  document.getElementById('hostKpiWait').textContent = `${stats.estimated_wait_mins} min`;
+  document.getElementById('hostKpiWait').textContent = stats.estimated_wait_mins == null ? '—' : `${stats.estimated_wait_mins} min`;
   document.getElementById('hostKpiCalcType').textContent = stats.has_manual_override ? "Manual Override" : "Algorithmic";
-  document.getElementById('hostKpiScore').textContent = `${rel.score}%`;
-  document.getElementById('hostKpiGrade').textContent = `Grade ${rel.grade}`;
-  document.getElementById('hostKpiVariance').textContent = `± ${rel.avg_variance_mins}m`;
+  document.getElementById('hostKpiScore').textContent = rel && rel.score != null ? `${rel.score}%` : '—';
+  document.getElementById('hostKpiGrade').textContent = rel && rel.grade ? `Grade ${rel.grade}` : 'New';
+  document.getElementById('hostKpiVariance').textContent = rel && rel.avg_variance_mins != null ? `± ${rel.avg_variance_mins}m` : '—';
 
   // Re-evaluate the anti-overpromising warning against the live queue on
   // every render (initial load + 15s poll) so it hides when the queue

@@ -1,6 +1,6 @@
-// cache-bust-20261128-screen3-frontend-v73
+// cache-bust-20261129-screen3-frontend-v74
 // WaitMate India — Service Worker
-const CACHE_NAME = 'waitmate-v20261128-screen3-frontend-v73';
+const CACHE_NAME = 'waitmate-v20261129-screen3-frontend-v74';
 
 // Shell files that must ALWAYS be fetched fresh from the network so stale,
 // broken builds can never be served from cache after a deploy.
@@ -87,20 +87,50 @@ self.addEventListener('push', (event) => {
 // Handle notification click — focus or open the app
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) ? event.notification.data.url : '/';
+  const data = event.notification.data || {};
+  const url = data.url || '/';
+  const accessToken = data.access_token || '';
+  const ticketId = data.ticket_id || '';
 
+  // Action buttons carry the diner's access token as the x-access-token header
+  // (never in the URL). The token lives only in notification data.
+  async function performQueueAction(action) {
+    if (!ticketId || !accessToken) return;
+    try {
+      await fetch('/api/queue/action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-access-token': accessToken
+        },
+        body: JSON.stringify({ ticket_id: ticketId, action })
+      });
+    } catch (e) {
+      // Best-effort; the pass will sync on next open.
+      console.warn('Notification action failed:', action, e);
+    }
+    // Focus/reopen the app so the pass reflects the new state.
+    const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientList) {
+      if ('focus' in client) { return client.focus(); }
+    }
+    if (clients.openWindow) return clients.openWindow(url);
+  }
+
+  if (event.action === 'dismiss') {
+    // Dismiss closes the notification only; no server call is made.
+    return;
+  }
   if (event.action === 'arrived') {
-    event.waitUntil(
-      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-        for (const client of clientList) {
-          client.postMessage({ type: 'DINER_ARRIVED' });
-          return;
-        }
-      })
-    );
+    event.waitUntil(performQueueAction('arrived'));
+    return;
+  }
+  if (event.action === 'late') {
+    event.waitUntil(performQueueAction('delay'));
     return;
   }
 
+  // Default: open/focus the app
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {

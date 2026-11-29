@@ -16,11 +16,18 @@
 | `renderListError` | app.js:2155 | done |
 | `wm-status--expired` | style.css:178, 260 | done |
 | `wm-card--dark` | style.css:158 | done |
-| `graceUntil` | app.js:460 | done |
+| `graceUntil` | app.js | removed — replaced by `hold_remaining_ms` + `performance.now()` countdown | done |
 | `dinerConfirmSeatedAction` | dist/app.js:4034 only (NOT in app.js source) | unverified — source/dist mismatch |
 | `"?? 10"` (`?? estimated_wait_mins ?? 10`) | api/[...path].js:1202, 1256, 1257, 1368 | done |
 | Offline join fallback `':15'` | NOT FOUND anywhere | not done |
-| sw.js cache version | sw.js:1,3 = `waitmate-v20261128-screen3-frontend-v73` | done (v73, not v72) |
+| sw.js cache version | sw.js:1,3 = `waitmate-v20261129-screen3-frontend-v74` | done (v73 → v74 bumped) |
+
+### Fixes applied (this session)
+- app.js `dinerArrivedAction`: 409 conflict now refetches the ticket and skips the re-send only when the server's `has_arrived` is true; on ultimate failure the optimistic arrival UI is rolled back via `rollbackArrivalOptimisticUI()`. Wrapped the transmit block in try/finally so `window.__arriveInFlight` is always reset (6 return statements: no-ticket guard, in-flight guard, 409 already-arrived, 409 retry done, 401, 400).
+- app.js `fetchTicketStatus` 401: captures venue id + ticket data before `clearCurrentTicket()` (single clear; polling stops via `clearCurrentTicket`), shows "We can't verify this ticket on this device. Rejoin the queue." (one toast only), `showRejoinScreen()` no longer clears/toasts; `joinFreshQueue()` rejoins the ticket's venue via `btnJoinFreshQueue.dataset.venueId`.
+- app.js host stand: reliability fallback is now `null` (shown as "New" / "—"), `estimated_wait_mins` default is `null` (shown as "—"); KPIs guarded against null.
+- app.js/index.html screen 3: removed "I'm at the Entrance" (index.html:1159) and "Need +5 Mins" (index.html:1222); removed `graceUntil` and its "Grace (+5m)" countdown; `hold_remaining_ms` + `performance.now()` countdown remains.
+- sw.js: notificationclick handles "arrived" → POST /api/queue/action action=arrived and "late" → action=delay, with x-access-token from notification data (never in URL); "dismiss" is a safe no-op; cache version bumped to v74.
 
 ### Git status
 Branch: main, up to date with origin/main.
@@ -31,13 +38,16 @@ Untracked: api/_history.js, firestore.rules, images/, ml/
 `npm run build` → **WaitMate build OK** (all files pass `node --check`)
 Old commit a7015ea:`api/[...path].js` → valid. Current file → valid.
 
-### recomputeQueueAggregates — explanation
-- Defined as a **standalone** function at `api/[...path].js:719` (NOT inside any other function).
-- **NOT called anywhere** in the API file — it is dead code.
-- Its body is a copy of the original `updateRestaurantAggregates` body.
-- Original `updateRestaurantAggregates` (line 679) IS called at 7 places: lines 571, 1744, 1922, 2247, 2261, 2275, 2290, 2441.
-- `recomputeReliabilityScore` (new standalone, line 703) IS called at 2 places: post-action (line ~331) and post-seat (line ~373).
-- Action needed: `recomputeQueueAggregates` should either be removed, wired into call sites, or merged back into `updateRestaurantAggregates`.
+### Source/dist mismatch (Task 1) — RESOLVED (findings only, no changes)
+- `vercel.json` buildCommand copies root source files (`index.html style.css app.js sw.js qrcode.js manifest.json logo.* favicon.svg`) to `public/`; `outputDirectory` is `public`.
+- **dist/ is NOT served in production.** Only root source files are deployed. `dist/app.js` is a stale copy not used by the build or deployment pipeline.
+- `dist/` directory preserved (not deleted) per instructions.
+
+### recomputeQueueAggregates (Task 2) — REMOVED
+- `recomputeQueueAggregates` was defined at `api/[...path].js:733` as a standalone function.
+- Functionally **identical** to `updateRestaurantAggregates` (line 679) — same body, same logic.
+- **Zero references** outside its own definition (confirmed via grep across all non-node_modules files).
+- **Removed** the unused function (lines 733-748). `updateRestaurantAggregates` and all 8 of its call sites are untouched.
 
 ### "sample" / "New" labels (reliability)
 - `verdict: "New"` at api/[...path].js:2020 (in `reliabilityFallback()`).
@@ -72,8 +82,8 @@ Old commit a7015ea:`api/[...path].js` → valid. Current file → valid.
 ## Pending Corrections from Prior Reports
 1. sw.js cache version is **v73**, not v72.
 2. Frontend files (app.js, index.html, style.css, dist/*) ARE heavily modified — the front end HAS been touched.
-3. `dinerConfirmSeatedAction` exists only in dist/app.js, not in app.js source — source/dist mismatch needs investigation.
-4. `recomputeQueueAggregates` is dead code (defined, never called).
+3. `dinerConfirmSeatedAction` exists only in dist/app.js, not in app.js source — source/dist mismatch confirmed. `dist/` is NOT served by Vercel (vercel.json copies root source to `public/`). No action needed on dist.
+4. `recomputeQueueAggregates` **removed** (was dead code, byte-identical to `updateRestaurantAggregates`).
 5. Offline join fallback `':15'` not found anywhere.
 
 ---
