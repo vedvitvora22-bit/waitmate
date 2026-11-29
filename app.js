@@ -3420,7 +3420,7 @@ function updateTicketUI() {
   } else if (isArrivedWaiting) {
     // Arrived at Venue — Waiting for Host screen
     document.title = "✓ Checked In at Entrance • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins <= 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
     document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400";
     document.getElementById('ticketStatusMsg').textContent = "You're checked in at the entrance. The host will notify you when your table is ready.";
 
@@ -3437,7 +3437,7 @@ function updateTicketUI() {
 
   } else if (isTableNear) {
     document.title = "🚨 (1) TABLE ALMOST READY • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = holdActive ? fmtHoldMs(holdRemainingMs) : `${d.estimated_remaining_mins === 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+    document.getElementById('ticketEtaCountdown').textContent = holdActive ? fmtHoldMs(holdRemainingMs) : `${d.estimated_remaining_mins <= 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
     document.getElementById('ticketEtaCountdown').className = holdActive ? "text-2xl font-black text-amber-400" : "text-2xl font-black text-slate-100";
     document.getElementById('ticketStatusMsg').textContent = holdActive ? "Your table is being held — arrive at the venue before the hold expires." : "Host is clearing a table right now. Please start heading over!";
 
@@ -3511,19 +3511,43 @@ function updateTicketUI() {
     livePassAlertCard.classList.add('hidden');
   }
 
-  // Update Arrived / Late buttons based on state — exactly two buttons:
-  //   1. "I've Arrived at the Venue" (shown until diner arrives)
-  //   2. "I'm running late (+5 min)" (shown once arrived / waiting / notified / delayed)
-  if (d.has_arrived && arrivedBtn) {
-    // Arrived: show the "+5 min late" button
-    arrivedBtn.innerHTML = `<i data-lucide="clock" class="w-4 h-4"></i> <span>I'm running late (+5 min)</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25";
-    arrivedBtn.onclick = dinerDelayAction;
-  } else if (arrivedBtn) {
-    // Not yet arrived: show the "I've Arrived at the Venue" button
-    arrivedBtn.innerHTML = `<i data-lucide="map-pin-check" class="w-4 h-4"></i> <span>I've Arrived at the Venue</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25";
-    arrivedBtn.onclick = dinerArrivedAction;
+  // Update action buttons per state:
+  //   Waiting, table not called: "I've arrived" only
+  //   Table called (hold_active), not arrived: "I've arrived" + "I'm running late (+5 min)"
+  //   Late already used, not arrived: "I've arrived" only + "Extension used" note
+  //   Arrived: no buttons; "You're checked in. The host knows you're here."
+  //   Expired/invalid token: no buttons (rejoin state handled elsewhere)
+  const lateBtn = document.getElementById('btnLateAction');
+  const extensionNote = document.getElementById('extensionUsedNote');
+  const checkedInNote = document.getElementById('checkedInNote');
+
+  // Reset all
+  if (arrivedBtn) arrivedBtn.classList.add('hidden');
+  if (lateBtn) lateBtn.classList.add('hidden');
+  if (extensionNote) extensionNote.classList.add('hidden');
+  if (checkedInNote) checkedInNote.classList.add('hidden');
+
+  const isExpired = d.status === 'expired' || d.status === 'cancelled' || d.status === 'no_show';
+  const isArrived = Boolean(d.has_arrived);
+  const isHoldActive = Boolean(d.hold_active) && !isArrived;
+  const lateAlreadyUsed = Boolean(d.hold_used) && !isArrived;
+
+  if (isExpired) {
+    // No action buttons — rejoin state
+  } else if (isArrived) {
+    // Arrived: no buttons, show checked-in note
+    if (checkedInNote) checkedInNote.classList.remove('hidden');
+  } else if (lateAlreadyUsed) {
+    // Late used: "I've arrived" only + extension note
+    if (arrivedBtn) arrivedBtn.classList.remove('hidden');
+    if (extensionNote) extensionNote.classList.remove('hidden');
+  } else if (isHoldActive) {
+    // Table called: both buttons
+    if (arrivedBtn) arrivedBtn.classList.remove('hidden');
+    if (lateBtn) lateBtn.classList.remove('hidden');
+  } else {
+    // Waiting, table not called: "I've arrived" only
+    if (arrivedBtn) arrivedBtn.classList.remove('hidden');
   }
 
   // Update SVG Progress ring

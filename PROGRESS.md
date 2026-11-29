@@ -23,6 +23,8 @@
 | sw.js cache version | sw.js:1,3 = `waitmate-v20261129-screen3-frontend-v74` | done (v73 → v74 bumped) |
 
 ### Fixes applied (this session)
+- app.js updateTicketUI: rewrote button logic to match spec — waiting/table-not-called → "I've arrived" only; table-called (hold_active) & not arrived → both buttons; late-already-used & not arrived → "I've arrived" only + "Extension used" note; arrived → no buttons + "You're checked in" note; expired/cancelled/no_show → no buttons (rejoin state). "I'm running late" never shows after arrival. Added btnLateAction, extensionUsedNote, checkedInNote elements in index.html:1266+.
+- app.js: "Due now" now shows whenever `estimated_remaining_mins <= 0` (was `=== 0` only) — lines 3423, 3440 fixed.
 - app.js `dinerArrivedAction`: 409 conflict now refetches the ticket and skips the re-send only when the server's `has_arrived` is true; on ultimate failure the optimistic arrival UI is rolled back via `rollbackArrivalOptimisticUI()`. Wrapped the transmit block in try/finally so `window.__arriveInFlight` is always reset (6 return statements: no-ticket guard, in-flight guard, 409 already-arrived, 409 retry done, 401, 400).
 - app.js `fetchTicketStatus` 401: captures venue id + ticket data before `clearCurrentTicket()` (single clear; polling stops via `clearCurrentTicket`), shows "We can't verify this ticket on this device. Rejoin the queue." (one toast only), `showRejoinScreen()` no longer clears/toasts; `joinFreshQueue()` rejoins the ticket's venue via `btnJoinFreshQueue.dataset.venueId`.
 - app.js host stand: reliability fallback is now `null` (shown as "New" / "—"), `estimated_wait_mins` default is `null` (shown as "—"); KPIs guarded against null.
