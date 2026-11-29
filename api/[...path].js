@@ -229,6 +229,14 @@ function send(response, status, data) {
   response.send(JSON.stringify(data));
 }
 
+// Public variant of send() for single-restaurant / public reads. Keeps the
+// same no-store semantics so queue information is never served stale, but
+// exists as a defined hook so GET /api/restaurants/:id no longer references
+// an undefined function (previously a 500 on every single-restaurant fetch).
+function sendPublic(response, status, data) {
+  return send(response, status, data);
+}
+
 async function parseBody(request) {
   // GET and HEAD requests have no meaningful body — skip parsing entirely
   // to avoid hanging on Vercel's request stream which may not emit "end".
@@ -1118,18 +1126,23 @@ async function route(request, response, pathParts) {
   }
 
   if (request.method === "GET" && path === "/api/restaurants") {
-    const restaurants = await ensureRestaurants();
-    const firestoreEntries = await fetchQueueEntries();
-    let queueEntries = allQueueEntries(firestoreEntries);
-    // Auto-expire stale unarrived tickets whenever queues/restaurants are loaded
-    // so active counts never include tickets past their expiration window.
-    const { entries: expiredEntries } = await expireStaleUnarrivedTickets(queueEntries);
-    queueEntries = expiredEntries;
+    // Run the three independent data fetches in parallel instead of waiting on
+    // each one sequentially. None depends on the others.
+    const [restaurants, firestoreEntriesRaw, g] = await Promise.all([
+      ensureRestaurants(),
+      fetchQueueEntries(),
+      getDocument("settings", "global_announcement")
+    ]);
     let globalAnnouncement = "";
     try {
-      const g = await getDocument("settings", "global_announcement");
       if (g && g.value !== undefined) globalAnnouncement = String(g.value);
     } catch { /* ignore */ }
+    // Stale unarrived tickets are filtered out in JavaScript only on the read
+    // path. No Firestore writes are performed here so a read never stalls on
+    // writes (matches the /api/founder/queues fix). Active-count correctness is
+    // preserved because getLiveStats / computePrototypeRestaurantMetrics count
+    // only active statuses via isStaleUnarrivedTicket / isActiveTicketStatus.
+    let queueEntries = allQueueEntries(firestoreEntriesRaw).filter(e => !isStaleUnarrivedTicket(e));
     const result = [];
     for (const restaurant of restaurants) {
       const realActive = queueEntries.filter(entry => entry.restaurant_id === restaurant.id && isActiveTicketStatus(entry.status));

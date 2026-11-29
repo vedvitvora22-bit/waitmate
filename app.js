@@ -980,8 +980,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const dataPromise = (async () => {
     try { await loadRestaurants(); } catch (err) { console.warn('Pre-load: restaurants failed', err); }
-    try { await loadActivePassData(); } catch (err) { console.warn('Pre-load: active pass failed', err); }
-    try { await preloadVenueReviews(); } catch (err) { /* non-critical */ }
+    // loadActivePassData is independent of restaurants; preloadVenueReviews
+    // needs allRestaurants (populated by loadRestaurants) but is otherwise
+    // independent, so run both in parallel after restaurants load instead of
+    // awaiting them one after the other.
+    await Promise.all([
+      (async () => { try { await loadActivePassData(); } catch (err) { console.warn('Pre-load: active pass failed', err); } })(),
+      (async () => { try { await preloadVenueReviews(); } catch (err) { /* non-critical: reviews render lazily on demand */ } })()
+    ]);
   })();
 
   try {
@@ -2462,7 +2468,7 @@ function renderRestaurantsGrid() {
         
         <!-- Image Header -->
         <div class="relative h-44 overflow-hidden bg-[#F3F4F6]">
-          ${imageFor(r) ? `<img src="${imageFor(r)}" alt="Cover photo of ${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'Cover photo of ${r.name} (placeholder)\'" width="100%" height="176">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#6B7280]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-14 h-14 mb-2" loading="lazy"><span class="text-2xl font-bold tracking-tight">${initial}</span></div>`}
+          ${imageFor(r) ? `<img src="${imageFor(r)}" alt="Cover photo of ${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" fetchpriority="low" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'Cover photo of ${r.name} (placeholder)\'" width="100%" height="176">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#6B7280]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-14 h-14 mb-2" loading="lazy" decoding="async" fetchpriority="low"><span class="text-2xl font-bold tracking-tight">${initial}</span></div>`}
           
           <!-- Gradient overlay -->
           <div class="absolute inset-0 bg-gradient-to-t from-white/60 via-transparent to-black/10"></div>
