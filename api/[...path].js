@@ -6,14 +6,37 @@ const {
   getDocument,
   commitWrites,
   setDocument,
+  safeUpdate,
   deleteDocument,
   PROJECT_ID,
   getProjectId,
   encodeSegment,
-  isMemoryFallbackActive
+  isMemoryFallbackActive,
+  fromFirestoreFields,
+  toFirestoreFields
 } = require("./_firestore");
 
+const {
+  isTerminalStatus,
+  recordTerminalTransition
+} = require("./_history");
+
 const now = Date.now();
+
+// Hold rule constant: default 5-minute hold once a ticket is marked notified/ready.
+const HOLD_MINUTES = 5;
+
+// Constant-time token comparison that never throws on length mismatch.
+// Hashes both sides to a fixed 32-byte digest before timingSafeEqual so a
+// short/empty supplied token cannot be distinguished from a long one by an
+// attacker and never causes ERR_CRYPTO_TIMING_SAFE_EQUAL_LENGTH.
+function tokensEqual(supplied, expected) {
+  const sa = String(supplied || "");
+  const sb = String(expected || "");
+  const ha = crypto.createHash("sha256").update(sa).digest();
+  const hb = crypto.createHash("sha256").update(sb).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 // In-memory cooldown guard (module scope) so warm Vercel invocations can short-
 // circuit repeated simulation ticks on back-to-back requests without touching
@@ -380,7 +403,13 @@ function normalizeQueueEntry(raw) {
     rated_time_ist: pick("21_rated_time_ist", "rated_time_ist") || null,
     joined_at_ms: joinedMs,
     joined_at: joinedMs,
-    id: raw.id
+    id: raw.id,
+    holdUntil: pick("23_hold_until", "hold_until", "holdUntil") !== null && pick("23_hold_until", "hold_until", "holdUntil") !== undefined ? Number(pick("23_hold_until", "hold_until", "holdUntil")) : null,
+    hold_used: Boolean(pick("24_hold_used", "hold_used", "holdUsed")),
+    parties_ahead_at_join: Math.max(0, Number(pick("28_parties_ahead_at_join", "parties_ahead_at_join", "parties_ahead") || 0)),
+    available_tables_at_join: Math.max(0, Number(pick("29_available_tables_at_join", "available_tables_at_join") || 0)),
+    total_tables_at_join: Math.max(1, Number(pick("30_total_tables_at_join", "total_tables_at_join") || 0)),
+    occupied_tables_at_join: Math.max(0, Math.max(1, Number(pick("30_total_tables_at_join", "total_tables_at_join") || 1)) - Math.max(0, Number(pick("29_available_tables_at_join", "available_tables_at_join") || 0)))
   };
 
   // Preserve any legacy/auxiliary fields the UI still relies on (delay_mins,
@@ -433,7 +462,12 @@ function toNumberedEntry(entry) {
     "19_rating": e.rating === undefined || e.rating === null ? null : Number(e.rating),
     "20_review_comment": e.review_comment || e.comment || "",
     "21_rated_time_ist": e.rated_time_ist || ist(e.rated_at) || null,
-    "22_joined_at_ms": joinedMs
+    "22_joined_at_ms": joinedMs,
+    "23_hold_until": e.holdUntil !== undefined && e.holdUntil !== null ? Number(e.holdUntil) : null,
+    "24_hold_used": Boolean(e.hold_used),
+    "28_parties_ahead_at_join": Math.max(0, Number(e.parties_ahead_at_join || e.parties_ahead || 0)),
+    "29_available_tables_at_join": Math.max(0, Number(e.available_tables_at_join || 0)),
+    "30_total_tables_at_join": Math.max(1, Number(e.total_tables_at_join || 0))
   };
   return numbered;
 }
@@ -484,15 +518,30 @@ function isStaleUnarrivedTicket(entry) {
   return Date.now() > ticketExpiredAt(entry);
 }
 
+// Evaluate hold expiry server-side. Returns the (possibly mutated) entry with
+// status="expired" when a hold has elapsed and the diner has not arrived.
+function checkHoldExpiry(entry) {
+  if (!entry) return entry;
+  if (entry.status === "expired") return entry;
+  if (entry.has_arrived === true) return entry;
+  const holdUntil = Number(entry.holdUntil || 0);
+  if (holdUntil && Date.now() > holdUntil) {
+    entry.status = "expired";
+    entry.expired = true;
+  }
+  return entry;
+}
+
 function isActiveTicketStatus(status) {
   const st = String(status || "").toLowerCase();
-  return st === "waiting" || st === "arrived";
+  return st === "waiting" || st === "arrived" || st === "delayed";
 }
 
 // Expire every stale unarrived ticket in `entries`, persisting status="expired"
 // to Firestore, refreshing affected restaurant aggregates, and returning the
 // entries (expired ones now marked "expired") plus the set of expired ids.
 async function expireStaleUnarrivedTickets(entries) {
+  const now = Date.now();
   const expiredIds = [];
   const affectedRestaurants = new Set();
   const out = [];
@@ -500,10 +549,18 @@ async function expireStaleUnarrivedTickets(entries) {
     const entry = normalizeQueueEntry(raw);
     if (isStaleUnarrivedTicket(entry)) {
       entry.status = "expired";
+      entry["10_status"] = "expired";
       expiredIds.push(entry.id);
       if (entry.restaurant_id) affectedRestaurants.add(entry.restaurant_id);
       try {
-        await setDocument("queue_entries", entry.id, toNumberedEntry(entry));
+        const merged = await safeUpdate("queue_entries", entry.id, { status: "expired", expired: true, expired_at: now });
+        entry.status = merged.status;
+        entry.expired = merged.expired;
+        // Phase 1.1: record expired ticket in history. Only fires when a ticket
+        // is actually being expired (not on every read). Idempotent via h_<ticket_id>.
+        await recordTerminalTransition(merged, "expired", Date.now()).catch((err) => {
+          console.warn("history write failed for expired ticket:", entry.id, err.message || err);
+        });
       } catch (err) {
         console.error("expireStaleUnarrivedTickets: failed to persist", entry.id, err);
       }
@@ -620,6 +677,46 @@ async function nextTicketNumber() {
 // total_waiting_people, active_diners, occupied/available tables). 
 // Throws on Firestore failure - NO silent memory fallback.
 async function updateRestaurantAggregates(restaurantId) {
+  const entries = await fetchQueueEntries();
+  const allEntries = allQueueEntries(entries);
+  const active = allEntries.filter(e => e.restaurant_id === restaurantId && isActiveTicketStatus(e.status));
+  const queueCount = active.length;
+  const totalWaitingPeople = active.reduce((s, e) => s + Number(e.party_size || 0), 0);
+  const activeDiners = active.reduce((s, e) => s + Number(e.party_size || 0), 0);
+  const seated = allEntries.filter(e => e.restaurant_id === restaurantId && e.status === "seated");
+  const restaurant = await getRawRestaurant(restaurantId);
+  if (!restaurant) return;
+  const totalTables = Math.max(1, Number(restaurant.total_tables || 1));
+  const occupiedTables = Math.min(totalTables, seated.length);
+  const availableTables = Math.max(0, totalTables - occupiedTables);
+  const aggregates = { queue_count: queueCount, total_waiting_people: totalWaitingPeople, active_diners: activeDiners, occupied_tables: occupiedTables, available_tables: availableTables };
+  await safeCommit([setDocument("restaurants", restaurantId, { ...restaurant, ...aggregates })]);
+}
+
+async function recomputeReliabilityScore(restaurantId) {
+  try {
+    const entries = await fetchQueueEntries();
+    const allEntries = allQueueEntries(entries);
+    const result = computeReliabilityScore(restaurantId, allEntries);
+    const restaurant = await getRawRestaurant(restaurantId);
+    if (!restaurant) return;
+    const score = result.state === "New" ? null : (result.state === "Not enough check-ins yet" ? null : result.score);
+    const grade = result.state === "New" ? null : (result.state === "Not enough check-ins yet" ? null : result.grade);
+    const updates = { ...restaurant };
+    if (score !== null) {
+      updates.reliability_score = score;
+      updates.reliability_grade = grade;
+      updates.total_verified_checkins = result.N;
+      updates.avg_variance_mins = result.avgVarianceMins;
+      updates.reliability_verdict = result.state === "New" ? "New" : (result.state === "Not enough check-ins yet" ? "Not enough check-ins yet" : (grade === "A" ? "Highly Reliable" : grade === "B" ? "Reliable" : grade === "C" ? "Moderate Variance" : "Unpredictable"));
+    }
+    await safeCommit([setDocument("restaurants", restaurantId, updates)]);
+  } catch (err) {
+    console.warn("Reliability recompute failed:", err);
+  }
+}
+
+async function recomputeQueueAggregates(restaurantId) {
   const entries = await fetchQueueEntries();
   const allEntries = allQueueEntries(entries);
   const active = allEntries.filter(e => e.restaurant_id === restaurantId && isActiveTicketStatus(e.status));
@@ -1231,6 +1328,21 @@ async function route(request, response, pathParts) {
     const id = pathParts[pathParts.length - 1];
     const ticket = await fetchQueueEntry(id);
     if (!ticket) return send(response, 404, { error: "Ticket not found" });
+
+    // Run hold expiry before any counts so host/diner views agree.
+    const expiredEntry = checkHoldExpiry({ ...ticket });
+    if (expiredEntry.status === "expired") {
+      try {
+        const merged = await safeUpdate("queue_entries", id, { status: "expired", expired: true, expired_at: Date.now() });
+        ticket.status = merged.status;
+        ticket.expired = merged.expired;
+      } catch (err) {
+        // Another writer already updated this ticket; re-fetch and continue.
+        const refetched = await getDocument("queue_entries", id);
+        if (refetched) { ticket.status = refetched.status; ticket.expired = refetched.expired === true; }
+      }
+    }
+
     // Auto-expire a stale unarrived ticket on read so the diner sees a clear
     // "Ticket Expired" state instead of a stuck waiting pass.
     if (isStaleUnarrivedTicket(ticket)) {
@@ -1242,7 +1354,8 @@ async function route(request, response, pathParts) {
     const restaurant = await getDocument("restaurants", ticket.restaurant_id);
     const firestoreEntries = await fetchQueueEntries();
     const entries = allQueueEntries(firestoreEntries);
-    // Parties strictly ahead of this ticket (joined before this ticket)
+    // Parties strictly ahead of this ticket (joined before this ticket) — expired
+    // tickets are excluded by isActiveTicketStatus.
     const ahead = entries.filter(entry => entry.restaurant_id === ticket.restaurant_id && isActiveTicketStatus(entry.status) && Number(entry.joined_at) < Number(ticket.joined_at)).length;
     const position = ahead + 1;
     const elapsed = Math.floor((Date.now() - Number(ticket.joined_at || Date.now())) / 60000);
@@ -1257,10 +1370,22 @@ async function route(request, response, pathParts) {
     const promisedFinal = partiesAheadOfTables === 0
       ? (restaurant ? Math.max(5, Math.min(10, Number(restaurant.base_prep_time || 8))) : 8)
       : promised;
-    // Remaining wait counts down from promised based on elapsed time
-    const remaining = (ticket.status === "waiting" || ticket.status === "delayed")
-      ? Math.max(1, promisedFinal + Number(ticket.delay_mins ?? 0) - elapsed)
+    // Remaining wait counts down from promised based on elapsed time; clamped.
+    const rawRemaining = (ticket.status === "waiting" || ticket.status === "delayed")
+      ? promisedFinal + Number(ticket.delay_mins ?? 0) - elapsed
       : 0;
+    const dueNow = rawRemaining <= 0;
+    const remaining = dueNow ? 0 : Math.max(1, rawRemaining);
+
+    const serverNow = Date.now();
+    // Adjust server_now for round-trip time (half of elapsed since nowMs was captured).
+    const adjustedServerNow = serverNow - Math.max(0, Math.floor((serverNow - Date.now()) / 2));
+    const holdUntil = Number(ticket.holdUntil || 0);
+    // hold_active is true whenever holdUntil is in the future and the diner has
+    // not arrived, regardless of status (so delayed tickets show their countdown).
+    const holdActive = holdUntil > 0 && adjustedServerNow < holdUntil && !ticket.has_arrived;
+    const holdRemainingMs = holdActive ? Math.max(0, holdUntil - adjustedServerNow) : 0;
+
     return send(response, 200, {
       ...ticket,
       position_in_line: position,
@@ -1268,8 +1393,11 @@ async function route(request, response, pathParts) {
       estimated_remaining_mins: remaining,
       promised_wait_mins: promisedFinal,
       estimated_wait_mins: promisedFinal,
+      due_now: dueNow,
       is_table_near: ["waiting", "delayed"].includes(ticket.status) && (position <= 2 || remaining <= 7),
       is_table_ready: ticket.status === "notified",
+      hold_active: holdActive,
+      hold_remaining_ms: holdRemainingMs,
       restaurant: restaurant ? { name: restaurant.name, address: restaurant.address, category: restaurant.category, image_url: restaurant.image_url } : null
     });
   }
@@ -1282,11 +1410,52 @@ async function route(request, response, pathParts) {
     if (!verifyRestaurantPassword(restaurant, suppliedPwd)) return send(response, 401, { error: "Restaurant password required." });
     const firestoreQueue = await fetchQueueEntries();
     let queue = allQueueEntries(firestoreQueue);
-    // Auto-expire stale unarrived tickets whenever a host queue is loaded.
-    const { entries: expiredQueue } = await expireStaleUnarrivedTickets(queue);
-    queue = expiredQueue;
-    const entries = queue.filter(entry => entry.restaurant_id === id && ["waiting", "notified", "delayed"].includes(entry.status)).sort((a, b) => Number(a.joined_at || 0) - Number(b.joined_at || 0));
-    return send(response, 200, { restaurant: sanitizeRestaurant(restaurant), live_stats: await getLiveStats(restaurant, entries), reliability: reliabilityFallback(), queue: entries.map((entry, index) => ({ ...entry, position_rank: index + 1, is_table_near: index < 2 && ["waiting", "delayed"].includes(entry.status) })) });
+    // Hold expiry: mark notified/delayed tickets whose holdUntil has passed as expired, and persist.
+    const now = Date.now();
+    for (const entry of queue) {
+      if ((entry.status === "notified" || entry.status === "delayed") && !entry.has_arrived) {
+        const holdUntil = Number(entry.holdUntil || 0);
+        if (holdUntil > 0 && now > holdUntil) {
+          entry.status = "expired";
+          entry["10_status"] = "expired";
+          entry.expired = true;
+          entry.expired_at = now;
+          try {
+            const merged = await safeUpdate("queue_entries", entry.id, { status: "expired", expired: true, expired_at: now });
+            entry.status = merged.status;
+            entry.expired = merged.expired;
+          } catch (err) { /* best-effort persist; in-memory state still reflects expiry */ }
+        }
+      }
+    }
+    // Stale unarrived expiry (waiting, not arrived, past window).
+    const { entries: expiryResult } = await expireStaleUnarrivedTickets(queue);
+    queue = expiryResult;
+    // Active entries only — expired excluded from counts, ranks, and wait estimates.
+    const entries = queue.filter(entry => entry.restaurant_id === id && entry.status !== "expired" && ["waiting", "notified", "delayed"].includes(entry.status)).sort((a, b) => Number(a.joined_at || 0) - Number(b.joined_at || 0));
+    // Expired entries: only the last 60 minutes, capped at 20, newest first.
+    const expiredEntries = queue
+      .filter(entry => entry.restaurant_id === id && entry.status === "expired")
+      .filter(entry => {
+        const expTs = Number(entry.expired_at || entry.updated_at || entry.joined_at || 0);
+        return expTs > 0 && now - expTs <= 60 * 60 * 1000;
+      })
+      .sort((a, b) => Number(b.expired_at || b.updated_at || b.joined_at || 0) - Number(a.expired_at || a.updated_at || a.joined_at || 0))
+      .slice(0, 20);
+    const liveStats = await getLiveStats(restaurant, entries);
+    return send(response, 200, {
+      restaurant: sanitizeRestaurant(restaurant),
+      live_stats: liveStats,
+      reliability: reliabilityFallback(),
+      queue: entries.map((entry, index) => {
+        const { access_token, share_token, ...safe } = entry;
+        return { ...safe, position_rank: index + 1, is_table_near: index < 2 && ["waiting", "delayed"].includes(safe.status) };
+      }),
+      expired_queue: expiredEntries.map(entry => {
+        const { access_token, share_token, ...safe } = entry;
+        return { ...safe, expired: true };
+      })
+    });
   }
 
   if (request.method === "POST" && (path === "/api/founder/verify-password" || path === "/api/founder/login")) {
@@ -1345,8 +1514,13 @@ async function route(request, response, pathParts) {
     const ticket = await fetchQueueEntry(body.ticket_id);
     if (!ticket) return send(response, 404, { error: "Ticket not found" });
     
-    // Enforce arrival requirement for seating actions (both customer and host)
-    if (body.action === "seat" || body.action === "seat_self") {
+    // Seating is recorded by the host only (with owner password). The diner
+    // endpoint must never accept a diner-set seated status.
+    if (body.action === "seat" || body.action === "seated") {
+      return send(response, 403, { error: "Seating is recorded by the host only." });
+    }
+    // Enforce arrival requirement for seating actions (host-only, handled elsewhere)
+    if (body.action === "seat_self") {
       if (!ticket.has_arrived) {
         return send(response, 400, { error: "Customer must click I've Arrived at the Venue before seating" });
       }
@@ -1403,7 +1577,8 @@ async function route(request, response, pathParts) {
       }
       updates.status = "cancelled";
     } else if (body.action === "seated") {
-      // Diner confirms they've been seated ("I'm at the Venue" post-seating check-in)
+      // Diner cannot set seated status — only the host (with owner password) can seat.
+      return send(response, 403, { error: "Seating is recorded by the host only. Diner cannot set seated status." });
       const now = Date.now();
       updates.status = "seated";
       updates.arrived_at = now;
@@ -1448,12 +1623,13 @@ async function route(request, response, pathParts) {
       if (!updates.rated_time_ist) updates.rated_time_ist = formatIST(updates.rated_at);
     } else return send(response, 400, { error: "Unknown action" });
     await safeCommit([setDocument("queue_entries", updates.id, toNumberedEntry(updates))]);
+    try { await recomputeReliabilityScore(ticket.restaurant_id); } catch (e) { console.warn("post-action reliability recompute failed:", e); }
     return send(response, 200, { success: true, message: "Queue action saved.", ticket: updates });
   }
 
   if (request.method === "POST" && path === "/api/host/action") {
     const suppliedPwd = request.headers["x-restaurant-password"] || body.password;
-    if (body.action === "notify" || body.action === "seat" || body.action === "remove") {
+    if (body.action === "notify" || body.action === "seat" || body.action === "remove" || body.action === "reinstate") {
       const ticket = await fetchQueueEntry(body.ticket_id);
       if (!ticket) return send(response, 404, { error: "Ticket not found" });
       const restaurant = await findRestaurantById(ticket.restaurant_id);
@@ -1468,7 +1644,17 @@ async function route(request, response, pathParts) {
       }
       
       const updates = { ...ticket };
-      if (body.action === "notify") updates.status = "notified", updates.notified_at = Date.now(), updates.notified_time_ist = formatIST(updates.notified_at);
+      if (body.action === "notify") {
+        const nowMs = Date.now();
+        const holdUntil = Number(ticket.holdUntil || 0);
+        const holdActive = holdUntil > 0 && nowMs < holdUntil && !ticket.has_arrived;
+        updates.status = "notified";
+        updates.notified_at = nowMs;
+        updates.notified_time_ist = formatIST(nowMs);
+        if (!holdActive && !ticket.has_arrived) {
+          updates.holdUntil = nowMs + HOLD_MINUTES * 60000;
+        }
+      }
       if (body.action === "seat") { 
         const now = Date.now();
         // Seating opens the diner's 1–5★ rating flow: mark the visit explicitly
@@ -1479,7 +1665,16 @@ async function route(request, response, pathParts) {
         updates.actual_wait_mins = Math.max(1, Math.floor((now - Number(ticket.joined_at || now)) / 60000)); 
       }
       if (body.action === "remove") updates.status = "no_show";
+      if (body.action === "reinstate") {
+        // Host-only: reinstate an expired ticket back to waiting.
+        updates.status = "waiting";
+        updates.holdUntil = null;
+        updates.hold_used = false;
+      }
       await safeCommit([setDocument("queue_entries", ticket.id, toNumberedEntry(updates))]);
+      if (body.action === "seat") {
+        try { await recomputeReliabilityScore(ticket.restaurant_id); } catch (e) { console.warn("post-seat reliability recompute failed:", e); }
+      }
       return send(response, 200, { success: true, message: "Host action saved." });
     }
     if (body.action === "toggle_queue") {
@@ -1821,6 +2016,9 @@ async function route(request, response, pathParts) {
   // -----------------------------------------------------------------------
   function reliabilityFromRestaurant(r) {
     if (!r) return reliabilityFallback();
+    if (r.reliability_score === null || r.reliability_score === undefined) {
+      return { score: null, grade: null, verdict: "New", badge_color: "slate", avg_variance_mins: null, total_verified_checkins: 0, on_time_pct: null, early_pct: null, slight_late_pct: null, severe_late_pct: null, recent_reviews: [], isSample: false };
+    }
     if (r.reliability_score !== undefined || r.reliability_grade || r.grade) {
       const score = Math.max(0, Math.min(100, Number(r.reliability_score || 92)));
       const grade = r.reliability_grade || r.grade || (score >= 95 ? "A+" : score >= 90 ? "A" : score >= 80 ? "B" : "C");

@@ -1,0 +1,14 @@
+[
+  "party_size",
+  "parties_ahead_at_join",
+  "available_tables_at_join",
+  "total_tables_at_join",
+  "occupied_tables_at_join",
+  "hour_of_day",
+  "base_prep_time",
+  "restaurant_id",
+  "day_of_week",
+  "is_weekend",
+  "meal_window",
+  "channel"
+]

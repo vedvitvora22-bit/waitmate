@@ -112,11 +112,24 @@ async function submitOwnerPassword(event) {
   if (event) event.preventDefault();
   const venueId = pendingUnlockVenueId || currentHostVenueId;
   const input = document.getElementById('ownerPwdInput');
+  const phoneInput = document.getElementById('ownerPhoneInput');
   const errEl = document.getElementById('ownerPwdError');
   const btn = document.getElementById('ownerPwdSubmitBtn');
   const pwd = (input ? input.value : '').trim();
+  const phone = (phoneInput ? phoneInput.value : '').trim();
 
   if (!pwd) return;
+
+  // If a phone number was entered, validate it as a 10-digit Indian mobile
+  // starting with 6–9 before allowing unlock.
+  if (phone !== '' && !INDIAN_PHONE_RE.test(phone)) {
+    if (errEl) {
+      errEl.textContent = 'Enter a valid 10-digit Indian mobile number (starting 6–9) or leave blank.';
+      errEl.classList.remove('hidden');
+    }
+    if (phoneInput) phoneInput.focus();
+    return;
+  }
 
   if (btn) {
     btn.disabled = true;
@@ -134,6 +147,26 @@ async function submitOwnerPassword(event) {
     if (verifyRes.ok) {
       saveHostPassword(venueId, pwd);
       currentHostVenueId = venueId;
+
+      // Save the optional WhatsApp alert number for this restaurant.
+      try {
+        const phoneRes = await fetch('/api/host/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Restaurant-Password': pwd },
+          body: JSON.stringify({
+            restaurant_id: venueId,
+            action: 'update_whatsapp_phone',
+            whatsappAlertPhone: phone
+          })
+        });
+        if (!phoneRes.ok) {
+          const phoneErr = await phoneRes.json().catch(() => ({}));
+          showToast(phoneErr.error || 'Password verified, but WhatsApp number could not be saved.', 'warning');
+        }
+      } catch (phoneErr) {
+        showToast('Password verified, but WhatsApp number could not be saved.', 'warning');
+      }
+
       closeOwnerPasswordModal();
       await renderUnlockedHostStand(venueId, pwd);
       return;
@@ -264,18 +297,18 @@ function renderOwnerDirectory() {
   grid.innerHTML = list.map(r => {
     const isUnlocked = Boolean(getSavedHostPassword(r.id));
     return `
-      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
+      <div class="bg-slate-900/60 backdrop-blur-md border border-white/10 hover:border-emerald-400/40 rounded-2xl overflow-hidden flex flex-col justify-between transition-colors duration-300">
         <div>
-          <div class="h-32 w-full bg-slate-100 relative overflow-hidden">
+          <div class="h-32 w-full bg-slate-950/80 relative overflow-hidden">
             <img src="${r.image_url}" alt="${r.name}" class="w-full h-full object-cover">
             <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold ${isUnlocked ? 'bg-emerald-600 text-white' : 'bg-slate-900/80 text-white'}">
               ${isUnlocked ? 'Unlocked' : 'Password Protected'}
             </span>
           </div>
           <div class="p-4">
-            <h4 class="font-heading font-extrabold text-base text-slate-900">${r.name}</h4>
-            <p class="text-xs text-slate-600 mt-0.5">${r.category}</p>
-            <p class="text-[11px] text-slate-600 mt-2">${r.address}</p>
+            <h4 class="font-heading font-extrabold text-base text-white">${r.name}</h4>
+            <p class="text-xs text-slate-400 mt-0.5">${r.category}</p>
+            <p class="text-[11px] text-slate-400 mt-2">${r.address}</p>
           </div>
         </div>
         <div class="px-4 pb-4">
@@ -1553,8 +1586,97 @@ function switchView(view) {
   // Bootstrap the freshly shown view
   if (view === 'customer' && typeof renderRestaurantsGrid === 'function') {
     renderRestaurantsGrid();
+    renderCustomerPhonePill();
   }
 }
+
+// =========================================================================
+// App-Wide Light / Dark Theme Toggle
+// Persists to localStorage (wm_landing_theme), applies via data-theme="light"
+// on <html> (zero-flash head script), and swaps the pure-white SVG sun/moon
+// icon. Works across ALL views: #landingView, #customerView, #ownerInterface,
+// #founderInterface. The toggle button stays solid black (#000000) in BOTH
+// modes; only the icon swaps (Sun = dark active -> switch to light, Moon =
+// light active -> switch to dark).
+// =========================================================================
+const THEME_VIEWS = ['#landingView', '#customerView', '#ownerInterface', '#founderInterface'];
+
+function toggleLandingTheme() {
+  const html = document.documentElement;
+  const body = document.body;
+
+  // Tactile rotate/scale transition on the toggle button(s)
+  [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((btn) => {
+    if (btn) {
+      btn.classList.add('rotate-180', 'scale-95');
+      setTimeout(() => btn.classList.remove('rotate-180', 'scale-95'), 150);
+    }
+  });
+
+  const isLight = html.getAttribute('data-theme') === 'light';
+  const nextLight = !isLight;
+
+  if (nextLight) {
+    html.setAttribute('data-theme', 'light');
+    body.setAttribute('data-theme', 'light');
+    // Apply white canvas to all view wrappers (CSS !important handles colors)
+    THEME_VIEWS.forEach(sel => {
+      const el = document.querySelector(sel);
+      if (el) el.setAttribute('data-theme', 'light');
+    });
+    [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((b) => {
+      if (b) { b.title = 'Switch to Dark Mode'; b.setAttribute('aria-label', 'Switch to Dark Mode'); }
+    });
+  } else {
+    html.removeAttribute('data-theme');
+    body.removeAttribute('data-theme');
+    THEME_VIEWS.forEach(sel => {
+      const el = document.querySelector(sel);
+      if (el) el.removeAttribute('data-theme');
+    });
+    [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((b) => {
+      if (b) { b.title = 'Switch to Light Mode'; b.setAttribute('aria-label', 'Switch to Light Mode'); }
+    });
+  }
+
+  try { localStorage.setItem('wm_landing_theme', nextLight ? 'light' : 'dark'); } catch (e) {}
+  syncLandingThemeIcon(nextLight);
+}
+
+function syncLandingThemeIcon(isLight) {
+  const sun = document.getElementById('landingThemeIconSun');
+  const moon = document.getElementById('landingThemeIconMoon');
+  if (!sun || !moon) return;
+
+  // Button stays solid black with white icons in BOTH modes — only swap
+  // which SVG icon is visible.
+  if (isLight) {
+    sun.classList.add('hidden');
+    moon.classList.remove('hidden');
+  } else {
+    moon.classList.add('hidden');
+    sun.classList.remove('hidden');
+  }
+
+  // Keep the Customer App navbar theme toggle in sync as well.
+  const cSun = document.getElementById('customerThemeIconSun');
+  const cMoon = document.getElementById('customerThemeIconMoon');
+  if (cSun && cMoon) {
+    if (isLight) {
+      cSun.classList.add('hidden');
+      cMoon.classList.remove('hidden');
+    } else {
+      cMoon.classList.add('hidden');
+      cSun.classList.remove('hidden');
+    }
+  }
+}
+
+// Reflect the persisted theme in the toggle icon once the DOM is ready.
+(function(){ try {
+  const isLight = document.documentElement.hasAttribute('data-theme') && document.documentElement.getAttribute('data-theme') === 'light';
+  syncLandingThemeIcon(isLight);
+} catch(e){} })();
 
 function switchInterface(role) {
   // Route guard: when ?founder=1 is active, never let a background callback
@@ -1614,7 +1736,13 @@ function switchInterface(role) {
       founderInterfaceTemplate = founderInterfaceTemplate.cloneNode(true);
     }
     var founderEl = document.getElementById('founderInterface') || document.getElementById('founderView');
-    if (founderEl) { founderEl.classList.remove('hidden'); founderEl.style.display = 'block'; }
+    if (founderEl) {
+      founderEl.classList.remove('hidden');
+      founderEl.style.display = 'block';
+      // Preserve the active theme across view switches so the Founder view
+      // never flashes a dark canvas when Light Mode is active.
+      if (document.documentElement.getAttribute('data-theme') === 'light') founderEl.setAttribute('data-theme', 'light');
+    }
     if (tabFounder) {
       tabFounder.className = activeTabClass;
       tabFounder.style.removeProperty('display');
@@ -1636,7 +1764,7 @@ function switchInterface(role) {
   const tabHost = document.getElementById('ownerTabHost');
 
   if (hostSub) hostSub.classList.remove('hidden');
-  if (tabHost) tabHost.className = "px-4 py-2 font-bold text-sm text-slate-900 border-b-2 border-orange-500 flex items-center gap-2";
+  if (tabHost) tabHost.className = "px-4 py-2 font-bold text-sm text-white border-b-2 border-emerald-500 flex items-center gap-2";
   showOwnerDirectory();
   lucide.createIcons();
 }
@@ -2007,7 +2135,7 @@ function renderFounderData(data) {
         const channel = (q.channel || q['09_channel'] || 'remote').toLowerCase();
         const source = (q.source || '').toLowerCase();
         const isWalkIn = source === 'walk-in' || channel === 'walk_in';
-        const channelLabel = isWalkIn ? '🚶 Walk-In' : '📱 Remote';
+        const channelLabel = isWalkIn ? '📍 I\'m here now' : '📱 Remote';
         const channelClass = isWalkIn ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-indigo-100 text-indigo-700 border border-indigo-200';
         const id = q.id || q.ticket_number;
         const nameJs = jsEscape(q.customer_name || '');
@@ -2018,7 +2146,7 @@ function renderFounderData(data) {
             <td class="py-2.5 px-4 font-medium text-slate-800">${escapeHtml(q.restaurant_name)}</td>
             <td class="py-2.5 px-4">
               <div class="font-bold text-slate-900">${escapeHtml(q.customer_name)}</div>
-              <div class="text-[10px] text-slate-600">${escapeHtml(q.phone || '—')}</div>
+              <div class="text-[10px] text-slate-600">${q.phone ? escapeHtml(formatIndiaPhone(q.phone)) : '—'}</div>
             </td>
             <td class="py-2.5 px-4">
               <div class="text-slate-800 font-medium">${Number(q.party_size || 0)} guests</div>
@@ -2301,9 +2429,9 @@ function setCityFilter(city) {
   currentCity = city;
   document.querySelectorAll('.city-btn').forEach(btn => {
     if (btn.dataset.city === city) {
-      btn.className = "city-btn active px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white shadow-xs";
+      btn.className = "city-btn active px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white border border-white/20 shadow-xs";
     } else {
-      btn.className = "city-btn px-3 py-1.5 rounded-lg font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
+      btn.className = "city-btn px-3 py-1.5 rounded-lg font-semibold bg-slate-900/70 border border-white/10 text-slate-200 hover:bg-slate-800/80 focus:border-emerald-400";
     }
   });
 
@@ -2315,9 +2443,9 @@ function setAreaFilter(area) {
   currentArea = area;
   document.querySelectorAll('.area-pill').forEach(btn => {
     if (btn.dataset.area === area) {
-      btn.className = "area-pill active px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white shadow-xs";
+      btn.className = "area-pill active px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white border border-white/20 shadow-xs whitespace-nowrap flex-shrink-0";
     } else {
-      btn.className = "area-pill px-3 py-1.5 rounded-lg font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
+      btn.className = "area-pill px-3 py-1.5 rounded-lg font-semibold bg-slate-900/70 border border-white/10 text-slate-200 hover:bg-slate-800/80 focus:border-emerald-400 whitespace-nowrap flex-shrink-0";
     }
   });
   renderRestaurantsGrid();
@@ -2381,11 +2509,11 @@ function renderRestaurantsGrid() {
 
   if (filtered.length === 0) {
     container.innerHTML = `
-      <div class="col-span-full py-16 text-center bg-white rounded-2xl border border-slate-200 p-8">
-        <i data-lucide="store" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
-        <h3 class="text-base font-bold text-slate-800">No restaurants match your filters in ${currentCity === 'all' ? 'Mumbai' : currentCity}</h3>
-        <p class="text-xs text-slate-600 mt-1">Try clearing your search filters or selecting another neighborhood.</p>
-        <button onclick="resetFilters()" class="mt-4 px-4 py-2 bg-slate-100 border border-slate-300 text-slate-800 rounded-lg text-xs font-bold hover:bg-slate-200">Reset Filters</button>
+      <div class="col-span-full py-16 text-center bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white/10 p-8">
+        <i data-lucide="store" class="w-12 h-12 text-slate-500 mx-auto mb-3"></i>
+        <h3 class="text-base font-bold text-white">No restaurants match your filters in ${currentCity === 'all' ? 'Mumbai' : currentCity}</h3>
+        <p class="text-xs text-slate-400 mt-1">Try clearing your search filters or selecting another neighborhood.</p>
+        <button onclick="resetFilters()" class="mt-4 px-4 py-2 bg-slate-800/60 border border-white/10 text-slate-200 rounded-lg text-xs font-bold hover:bg-slate-700/80">Reset Filters</button>
       </div>
     `;
     lucide.createIcons();
@@ -2394,70 +2522,74 @@ function renderRestaurantsGrid() {
 
   container.innerHTML = filtered.map(r => {
     const isTruck = r.type === 'food_truck';
-    const rel = r.reliability || { score: 95, grade: 'A+', avg_variance_mins: 1.5 };
-    const stats = r.live_stats || { estimated_wait_mins: 10, queue_count: 0, total_waiting_people: 0, is_queue_open: true };
+    const rel = r.reliability || { score: 95, grade: 'A', avg_variance_mins: 1.5 };
+    const stats = r.live_stats || { queue_count: 0, total_waiting_people: 0, is_queue_open: true };
 
     // Live Peak Rush Crowd Indicator
     const parties = stats.active_parties != null ? stats.active_parties : stats.queue_count;
-    const wait = stats.estimated_wait_mins || 0;
-    let rushBadgeClass = "text-emerald-700 bg-emerald-50 border border-emerald-100";
+    const wait = stats.estimated_wait_mins;
+    const waitText = wait != null && wait > 0 ? `${wait} min` : '—';
+    const waitLabel = wait != null && wait > 0 ? 'Estimated wait' : 'Wait unavailable';
+    let rushBadgeClass = "wm-chip text-[10px] border-[#374151] text-slate-300 bg-[#11182A]";
     let rushIcon = "🟢";
     let rushLabel = "Walk right in";
-    if (parties >= 4 || wait >= 20) {
-      rushBadgeClass = "text-rose-700 bg-rose-50 border border-rose-100";
+    if (parties >= 4 || (wait != null && wait >= 20)) {
+      rushBadgeClass = "wm-chip text-[10px] border-rose-500/40 text-rose-400 bg-rose-900/20";
       rushIcon = "🔴";
       rushLabel = "Peak Rush";
-    } else if (parties >= 1 || (wait > 0 && wait < 20)) {
-      rushBadgeClass = "text-amber-700 bg-amber-50 border border-amber-100";
+    } else if (parties >= 1 || (wait != null && wait > 0 && wait < 20)) {
+      rushBadgeClass = "wm-chip text-[10px] border-amber-500/40 text-amber-400 bg-amber-900/20";
       rushIcon = "🟠";
       rushLabel = "Filling fast";
     }
 
-    // Reliability Badge styling
-    let scoreBadgeClass = "score-emerald";
+    // Reliability Badge styling (dark glass variants)
+    let scoreBadgeClass = "border border-emerald-500/40 bg-emerald-900/20 text-emerald-400";
     let scoreIcon = "award";
     if (rel.score < 80) {
-      scoreBadgeClass = "score-rose";
+      scoreBadgeClass = "border border-rose-500/40 bg-rose-900/20 text-rose-400";
       scoreIcon = "alert-circle";
     } else if (rel.score < 90) {
-      scoreBadgeClass = "score-amber";
+      scoreBadgeClass = "border border-amber-500/40 bg-amber-900/20 text-amber-400";
       scoreIcon = "shield-check";
     }
 
     const isCurrentInQueue = activeTicketData && activeTicketData.restaurant_id === r.id && ['waiting', 'notified', 'delayed'].includes(activeTicketData.status);
 
+    const initial = (r.name || 'Venue').charAt(0).toUpperCase();
+
     return `
-      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col group">
+      <div class="wm-card w-full bg-white border-[#E5E7EB] overflow-hidden flex flex-col group transition-colors duration-300">
         
         <!-- Image Header -->
-        <div class="relative h-44 overflow-hidden bg-slate-100">
-          <img src="${r.image_url}" alt="${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80'">
+        <div class="relative h-44 overflow-hidden bg-[#F3F4F6]">
+          ${r.image_url ? `<img src="${r.image_url}" alt="Cover photo of ${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'Cover photo of ${r.name} (placeholder)\'" width="100%" height="176">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#6B7280]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-14 h-14 mb-2" loading="lazy"><span class="text-2xl font-bold tracking-tight">${initial}</span></div>`}
           
           <!-- Gradient overlay -->
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-black/20"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-white/60 via-transparent to-black/10"></div>
 
           <!-- Top Pills -->
           <div class="absolute top-3 right-3 flex items-center gap-1.5 z-10">
-            <span class="badge-tag bg-slate-900/80 backdrop-blur text-white text-[10px] font-bold uppercase tracking-wider">
+            <span class="wm-chip text-[10px] px-2 py-1 uppercase tracking-wider">
               ${isTruck ? '🚚 Food Truck' : '🍽️ Dine-in'}
             </span>
-            <span class="badge-tag bg-white/90 backdrop-blur text-slate-900 text-[10px] font-bold">
+            <span class="wm-chip text-[10px] px-2 py-1">
               ${r.price_range}
             </span>
-            <span class="badge-tag bg-orange-500/90 text-white text-[10px] font-bold">
+            <span class="wm-chip text-[10px] px-2 py-1 text-[#0B0B0B]">
               📍 ${r.city || 'Mumbai'}
             </span>
           </div>
 
           <!-- Favorite / Bookmark Heart (top-left of cover image, opposite Reliability Score pill) -->
-          <button onclick="toggleFavorite('${r.id}', this)" class="favorite-btn absolute top-3 left-3 w-9 h-9 rounded-full bg-white/95 backdrop-blur-md flex items-center justify-center text-slate-900 shadow-md border border-white/70 transition-transform active:scale-90 hover:bg-white z-20" aria-label="${isFavorite(r.id) ? 'Remove from Favorites' : 'Add to Favorites'}" title="${isFavorite(r.id) ? 'Saved ♥' : 'Save to Favorites'}" id="fav-btn-${r.id}">
-            <span id="heart-icon-${r.id}" class="text-2xl leading-none ${isFavorite(r.id) ? 'text-orange-500' : 'text-slate-600'}">${isFavorite(r.id) ? '♥' : '♡'}</span>
+          <button onclick="toggleFavorite('${r.id}', this)" class="favorite-btn absolute top-3 left-3 w-9 h-9 rounded-full bg-white/80 flex items-center justify-center text-[#0B0B0B] shadow-sm border border-[#E5E7EB] transition-transform active:scale-90 hover:bg-white z-20" aria-label="${isFavorite(r.id) ? 'Remove from Favorites' : 'Add to Favorites'}" title="${isFavorite(r.id) ? 'Saved ♥' : 'Save to Favorites'}" id="fav-btn-${r.id}">
+            <span id="heart-icon-${r.id}" class="text-2xl leading-none ${isFavorite(r.id) ? 'text-[#C6F432]' : 'text-[#9CA3AF]'}">${isFavorite(r.id) ? '♥' : '♡'}</span>
           </button>
 
           <!-- Bottom Venue Title inside Image -->
           <div class="absolute bottom-3 left-3 right-3">
-            <h3 class="font-heading font-extrabold text-lg text-white leading-tight drop-shadow-sm">${r.name}</h3>
-            <p class="text-xs text-slate-200/90 font-medium">${r.category}</p>
+            <h3 class="font-heading font-extrabold text-lg text-[#0B0B0B] leading-tight">${r.name}</h3>
+            <p class="text-xs text-[#6B7280] font-medium">${r.category}</p>
           </div>
 
         </div>
@@ -2465,45 +2597,45 @@ function renderRestaurantsGrid() {
         <!-- Card Body -->
         <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
           
-          <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+          <p class="text-xs text-[#6B7280] line-clamp-2 leading-relaxed">
             ${r.description}
           </p>
 
           <div class="flex items-center justify-end pt-1">
-            <button onclick="openWaitInfoModal()" class="text-[10px] font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 transition" aria-label="How wait times work">
-              <i data-lucide="info" class="w-3.5 h-3.5"></i> How wait times work
+            <button onclick="openWaitInfoModal()" class="text-[10px] font-bold text-[#6B7280] hover:text-[#0B0B0B] flex items-center gap-1 transition" aria-label="How wait times work">
+              <i data-lucide="info" class="w-3.5 h-3.5 text-[#6B7280]"></i> How wait times work
             </button>
           </div>
           <!-- Wait & Reliability Metric Strip -->
-          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+          <div class="grid grid-cols-2 gap-3 pt-3 border-t border-[#E5E7EB]">
             
             <!-- Live Wait Time -->
-            <div class="bg-orange-50/70 rounded-xl p-3 border border-orange-100 flex flex-col justify-center">
-              <span class="text-[10px] font-bold text-orange-800 uppercase tracking-wider flex items-center gap-1">
-                <i data-lucide="clock" class="w-3 h-3 text-orange-600"></i> Estimated Wait
+            <div class="rounded-xl p-3 border border-[#E5E7EB] bg-[#F9FAFB] flex flex-col justify-center">
+              <span class="text-[10px] font-bold text-[#6B7280] uppercase tracking-wider flex items-center gap-1">
+                <i data-lucide="clock" class="w-3 h-3 text-[#6B7280]"></i> ${waitLabel}
               </span>
-              <div class="text-xl font-heading font-extrabold text-orange-950 mt-0.5">
-                ${stats.estimated_wait_mins > 0 ? `${stats.estimated_wait_mins} min` : 'No wait'}
+              <div class="text-xl font-heading font-black font-mono tabular-nums text-[#0B0B0B] mt-0.5">
+                ${waitText}
               </div>
-              <span class="text-[10px] text-orange-700 font-medium">
-                ${stats.queue_count} ${stats.queue_count === 1 ? 'party' : 'parties'} in line (${stats.total_waiting_people} guests)
+              <span class="text-[10px] text-[#6B7280] font-medium">
+                ${parties} ${parties === 1 ? 'party' : 'parties'} in line
               </span>
             </div>
 
             <!-- Reliability Score Card -->
-            <div class="rounded-xl p-3 border ${scoreBadgeClass} flex flex-col justify-center cursor-pointer hover:opacity-90 transition min-w-0" onclick="openReliabilityModal('${r.id}')" title="Click to view full reliability breakdown">
+            <div class="rounded-xl p-3 border border-[#E5E7EB] bg-[#F9FAFB] flex flex-col justify-center cursor-pointer hover:opacity-90 transition min-w-0" onclick="openReliabilityModal('${r.id}')" title="Click to view full reliability breakdown">
               <div class="flex items-center justify-between gap-1.5 min-w-0">
                 <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 min-w-0 truncate">
-                  <i data-lucide="${scoreIcon}" class="w-3 h-3 shrink-0"></i>
+                  <i data-lucide="${scoreIcon}" class="w-3 h-3 shrink-0 text-[#6B7280]"></i>
                   <span class="truncate">Reliability</span>
                 </span>
                 <span class="text-[9px] sm:text-[10px] font-black underline whitespace-nowrap shrink-0 cursor-pointer hover:opacity-70 transition" onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" title="View full reliability breakdown">Details &rarr;</span>
               </div>
               <div class="flex items-baseline gap-1.5 mt-0.5">
-                <span class="text-xl font-heading font-black">${rel.score}%</span>
-                <span class="text-[11px] font-bold">Grade ${rel.grade}</span>
+                <span class="text-xl font-heading font-black font-mono tabular-nums text-[#0B0B0B]">${rel.score}%</span>
+                <span class="text-[11px] font-bold text-[#6B7280]">Grade ${rel.grade}</span>
               </div>
-              <span class="text-[10px] font-medium opacity-90">
+              <span class="text-[10px] text-[#6B7280]">
                 ± ${rel.avg_variance_mins}m avg variance
               </span>
             </div>
@@ -2512,48 +2644,48 @@ function renderRestaurantsGrid() {
 
           <!-- Live Peak Rush Crowd Badge -->
           <div class="pt-1">
-            <span class="text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 px-2 py-1 rounded border ${rushBadgeClass}">
+            <span class="${rushBadgeClass}">
               <span>${rushIcon}</span> ${rushLabel}
             </span>
           </div>
 
           <!-- Live Host Announcement / Specials Banner -->
           ${r.announcement ? `
-          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 mb-2">
-            <span class="text-[10px] font-bold text-amber-800 uppercase flex items-center gap-1 mb-1">
-              <i data-lucide="megaphone" class="w-3 h-3"></i> Live Special
+          <div class="rounded-xl p-2.5 mb-2 border border-[#C6F432]/30 bg-[#C6F432]/10">
+            <span class="text-[10px] font-bold text-[#0B0B0B] uppercase flex items-center gap-1 mb-1">
+              <i data-lucide="megaphone" class="w-3 h-3 text-[#0B0B0B]"></i> Live Special
             </span>
-            <p class="text-xs text-amber-700 font-medium leading-snug">${r.announcement}</p>
+            <p class="text-xs text-[#6B7280] font-medium leading-snug">${r.announcement}</p>
           </div>
           ` : ''}
 
           <!-- Bottom Action Buttons -->
           <div class="space-y-2 pt-1">
             ${isCurrentInQueue ? `
-              <button onclick="openTicketModal()" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-slate-900/20">
+              <button onclick="openTicketModal()" class="wm-btn wm-btn--primary-on-light w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                 <i data-lucide="ticket" class="w-4 h-4"></i>
-                <span>You're in Queue! View Live Pass</span>
+                <span>View Live Pass</span>
               </button>
             ` : stats.is_queue_open ? `
               <div class="grid grid-cols-2 gap-2">
-                <button onclick="openJoinModal('${r.id}', 'remote')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm flex items-center justify-center gap-1.5">
+                <button onclick="openJoinModal('${r.id}', 'remote')" class="wm-btn wm-btn--primary-on-light py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                   <i data-lucide="smartphone" class="w-3 h-3"></i>
-                  <span>Remote Join</span>
+                  <span>Join queue</span>
                 </button>
-                <button onclick="openJoinModal('${r.id}', 'walk_in')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 border border-slate-300 text-slate-800 hover:bg-slate-200 transition flex items-center justify-center gap-1.5">
+                <button onclick="openJoinModal('${r.id}', 'walk_in')" class="wm-btn wm-btn--secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                   <i data-lucide="map-pin" class="w-3 h-3"></i>
-                  <span>Walk-In</span>
+                  <span>I'm here now</span>
                 </button>
               </div>
             ` : `
-              <button disabled class="w-full py-2.5 px-4 bg-slate-100 text-slate-600 rounded-xl text-xs font-semibold cursor-not-allowed">
-                Queue Currently Paused
+              <button disabled class="wm-btn wm-btn--secondary py-2.5 px-4 rounded-xl text-xs font-semibold cursor-not-allowed opacity-50">
+                Queue Paused
               </button>
             `}
 
-            <button onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" class="w-full py-1.5 text-slate-600 hover:text-slate-800 text-[11px] font-semibold text-center flex items-center justify-center gap-1">
-              <i data-lucide="bar-chart-2" class="w-3 h-3"></i>
-              <span>View Reliability History & Heatmap</span>
+            <button onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" class="wm-btn wm-btn--secondary py-1.5 text-[#6B7280] hover:text-[#0B0B0B] text-[11px] font-semibold flex items-center justify-center gap-1">
+              <i data-lucide="bar-chart-2" class="w-3 h-3 text-[#6B7280]"></i>
+              <span>Reliability</span>
             </button>
           </div>
 
@@ -2571,9 +2703,9 @@ function setCategoryFilter(cat) {
   currentCategory = cat;
   document.querySelectorAll('.cat-pill').forEach(btn => {
     if (btn.dataset.cat === cat) {
-      btn.className = "cat-pill active px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition bg-slate-900 text-white";
+      btn.className = "cat-pill active px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition bg-slate-900 text-white border border-white/20";
     } else {
-      btn.className = "cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200";
+      btn.className = "cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition bg-slate-900/70 border border-white/10 text-slate-200 hover:bg-slate-800/80 focus:border-emerald-400";
     }
   });
   renderRestaurantsGrid();
@@ -2601,7 +2733,7 @@ function resetFilters() {
 // ==========================================
 let selectedJoinVenue = null;
 
-function openJoinModal(venueId, channelOverride = null) {
+async function openJoinModal(venueId, channelOverride = null) {
   const r = allRestaurants.find(x => x.id === venueId);
   if (!r) return;
   selectedJoinVenue = r;
@@ -2619,9 +2751,42 @@ function openJoinModal(venueId, channelOverride = null) {
       joinAnnEl.classList.add('hidden');
     }
   }
-  document.getElementById('joinPreviewWait').textContent = `~${r.live_stats ? r.live_stats.estimated_wait_mins : 15} mins wait`;
-  document.getElementById('joinPreviewAhead').textContent = `${r.live_stats ? r.live_stats.queue_count : 2} parties ahead of you`;
-  document.getElementById('joinPreviewScore').innerHTML = `<i data-lucide="award" class="w-3 h-3"></i> ${r.reliability ? r.reliability.score : 95}% Reliability`;
+
+  // Refetch fresh live stats for this venue (don't trust stale list data).
+  let freshStats = null;
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`/api/restaurants/${venueId}`, { cache: 'no-store', signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (res.ok) freshStats = await res.json();
+  } catch (err) {
+    console.warn("Join modal: live stats refetch failed", err);
+  }
+  const stats = freshStats ? freshStats.live_stats : (r.live_stats || null);
+
+  // Wait estimate: restaurant-level estimate only, explicit null checks, no invented fallbacks.
+  const waitEl = document.getElementById('joinPreviewWait');
+  const aheadEl = document.getElementById('joinPreviewAhead');
+  if (stats != null && stats.estimated_wait_mins != null && stats.estimated_wait_mins > 0) {
+    waitEl.textContent = `${stats.estimated_wait_mins} min`;
+  } else {
+    waitEl.textContent = '—';
+  }
+  if (stats != null && stats.queue_count != null) {
+    const qc = stats.queue_count;
+    aheadEl.textContent = qc === 0 ? 'No one ahead' : (qc === 1 ? '1 party ahead' : `${qc} parties ahead`);
+  } else {
+    aheadEl.textContent = 'Wait unavailable';
+  }
+
+  const rel = r.reliability || null;
+  document.getElementById('joinPreviewScore').innerHTML = rel != null && rel.score != null
+    ? `<i data-lucide="award" class="w-3 h-3"></i> ${rel.score}% Reliability`
+    : `<i data-lucide="award" class="w-3 h-3"></i> Reliability —`;
+
+  // Remember the displayed estimate so the ticket created at join uses the same number.
+  window._joinDisplayedWait = stats != null && stats.estimated_wait_mins != null ? stats.estimated_wait_mins : null;
 
   // Reset defaults (empty fields for clean customer entry)
   setPartySize(2);
@@ -2629,8 +2794,13 @@ function openJoinModal(venueId, channelOverride = null) {
   const savedName = localStorage.getItem('waitmate_guest_name') || '';
   document.getElementById('joinCustomerName').value = savedName;
   document.getElementById('joinSpecialReq').value = '';
+  const savedPhone = getCustomerPhone();
+  const joinPhoneInput = document.getElementById('joinCustomerPhone');
+  const joinPhoneHint = document.getElementById('joinPhoneSavedHint');
+  if (joinPhoneInput) joinPhoneInput.value = savedPhone ? phoneDigits10(savedPhone) : '';
+  if (joinPhoneHint) joinPhoneHint.classList.toggle('hidden', !savedPhone);
 
-  // Entry channel: walk-in when opened via a venue QR/deep link, remote otherwise
+  // Entry channel: "I'm here now" when opened via a venue QR/deep link, remote otherwise.
   const channel = channelOverride === 'walk_in' ? 'walk_in' : 'remote';
   setJoinChannel(channel);
 
@@ -2641,12 +2811,19 @@ function openJoinModal(venueId, channelOverride = null) {
   if (joinSubmitBtn) {
     joinSubmitBtn.disabled = false;
     joinSubmitBtn.innerHTML = channel === 'walk_in'
-      ? `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Confirm Walk-In Check-In</span>`
-      : `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Remote Queue</span>`;
+      ? `<i data-lucide="ticket" class="w-4 h-4"></i> <span>I'm here now</span>`
+      : `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Queue</span>`;
   }
 
   document.getElementById('joinQueueModal').classList.remove('hidden');
   lucide.createIcons();
+}
+
+function retryJoin() {
+  const errEl = document.getElementById('joinError');
+  if (errEl) errEl.classList.add('hidden');
+  const form = document.getElementById('joinQueueForm');
+  if (form) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
 }
 
 function closeJoinModal() {
@@ -2660,16 +2837,16 @@ function setJoinChannel(channel) {
   if (input) input.value = channel;
   if (badge) {
     if (channel === 'walk_in') {
-      badge.textContent = 'Walk-In (I\'m at the restaurant)';
-      badge.className = "text-xs font-bold px-2.5 py-1 rounded border inline-block text-emerald-700 border-emerald-200 bg-emerald-50";
+      badge.textContent = "I'm here now (at the restaurant)";
+      badge.className = "wm-chip text-[11px] px-2.5 py-1 bg-[#11182A] text-white";
     } else {
       badge.textContent = 'Remote Join (On my way)';
-      badge.className = "text-xs font-bold px-2.5 py-1 rounded border inline-block text-slate-700 border-slate-200 bg-slate-200/50";
+      badge.className = "wm-chip text-[11px] px-2.5 py-1";
     }
   }
   const eyebrow = document.getElementById('joinModalEyebrow');
   if (eyebrow) {
-    eyebrow.textContent = channel === 'walk_in' ? 'WALK-IN CHECK-IN • MUMBAI' : 'REMOTE QUEUE ENTRY • MUMBAI';
+    eyebrow.textContent = channel === 'walk_in' ? "I'M HERE NOW • MUMBAI" : 'REMOTE QUEUE ENTRY • MUMBAI';
   }
 }
 
@@ -2679,22 +2856,22 @@ function toggleJoinChannel() {
 
 function setPartySize(size) {
   document.getElementById('joinPartySizeInput').value = size;
-  document.querySelectorAll('.party-btn').forEach(btn => {
+  document.querySelectorAll('.wm-chip').forEach(btn => {
     if (parseInt(btn.dataset.size) === size) {
-      btn.className = "party-btn py-2 border rounded-lg text-xs font-bold hover:border-orange-500 focus:outline-none bg-orange-500 text-white border-orange-500";
+      btn.className = "wm-chip--active text-xs font-bold";
     } else {
-      btn.className = "party-btn py-2 border rounded-lg text-xs font-bold hover:border-orange-500 focus:outline-none border-slate-200 text-slate-700";
+      btn.className = "wm-chip cursor-pointer text-xs font-bold";
     }
   });
 }
 
 function setSeatingPref(pref) {
   document.getElementById('joinSeatingPrefInput').value = pref;
-  document.querySelectorAll('.pref-btn').forEach(btn => {
+  document.querySelectorAll('.wm-chip').forEach(btn => {
     if (btn.dataset.pref === pref) {
-      btn.className = "pref-btn py-2 px-2 border rounded-lg text-xs font-semibold text-center border-orange-500 bg-orange-50 text-orange-950";
+      btn.className = "wm-chip--active text-xs font-semibold";
     } else {
-      btn.className = "pref-btn py-2 px-2 border rounded-lg text-xs font-semibold text-center border-slate-200 text-slate-700 hover:border-orange-400";
+      btn.className = "wm-chip cursor-pointer text-xs font-semibold";
     }
   });
 }
@@ -2711,12 +2888,12 @@ function showDeviceBlockedDialog(ticket) {
   modal.id = 'deviceBlockedModal';
   modal.className = 'fixed inset-0 z-60 flex items-center justify-center bg-black/60';
   modal.innerHTML = `
-    <div class="bg-white rounded-2xl p-6 w-[92%] max-w-md shadow-2xl border border-slate-200">
-      <h3 class="font-bold text-slate-900 mb-1">Already in a queue</h3>
-      <p class="text-slate-600 text-sm mb-4">You already have an active ticket (#${escapeHtml(String(ticketNum))} at ${escapeHtml(String(venue))}). Finish or leave your current queue before joining another.</p>
+    <div class="bg-slate-900 border border-white/15 text-slate-100 rounded-2xl p-6 w-[92%] max-w-md shadow-2xl">
+      <h3 class="font-bold text-white mb-1">Already in a queue</h3>
+      <p class="text-slate-400 text-sm mb-4">You already have an active ticket (#${escapeHtml(String(ticketNum))} at ${escapeHtml(String(venue))}). Finish or leave your current queue before joining another.</p>
       <div class="flex gap-2">
         <button onclick="closeDeviceBlockedModal(); openTicketModal()" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">View My Active Pass</button>
-        <button onclick="closeDeviceBlockedModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Later</button>
+        <button onclick="closeDeviceBlockedModal()" class="px-4 py-2.5 rounded-xl bg-slate-800/60 border border-white/10 text-slate-300 font-bold text-sm hover:bg-slate-700/80">Later</button>
       </div>
     </div>
   `;
@@ -2748,6 +2925,20 @@ async function submitJoinQueue(e) {
   }
   localStorage.setItem('waitmate_guest_name', name);
 
+  // WhatsApp number: validate + save so it attaches to this queue entry and
+  // persists for future joins / the header phone pill.
+  const joinPhoneInput = document.getElementById('joinCustomerPhone');
+  const joinPhoneError = document.getElementById('joinPhoneError');
+  const phoneDigits = (joinPhoneInput ? joinPhoneInput.value : '').trim();
+  if (phoneDigits && !INDIAN_PHONE_RE.test(phoneDigits)) {
+    if (joinPhoneError) joinPhoneError.classList.remove('hidden');
+    if (joinPhoneInput) joinPhoneInput.focus();
+    return;
+  }
+  if (joinPhoneError) joinPhoneError.classList.add('hidden');
+  const joinPhone = phoneDigits ? '+91' + phoneDigits : '';
+  if (joinPhone) localStorage.setItem(WM_CUSTOMER_PHONE_KEY, joinPhone);
+
   // One active ticket per device: block a second join if this device already
   // holds an active (waiting / arrived, not expired) ticket saved locally.
   const savedActive = JSON.parse(localStorage.getItem('waitmate_active_ticket') || 'null');
@@ -2770,7 +2961,7 @@ async function submitJoinQueue(e) {
   const joinPayload = {
     restaurant_id: restId,
     name: name,
-    phone: '',
+    phone: joinPhone,
     party_size: partySize,
     seating_pref: seatingPref,
     special_requests: specialReq,
@@ -2799,10 +2990,9 @@ async function submitJoinQueue(e) {
     if (!res.ok) {
       isSubmitting = false;
       submitBtn.disabled = false;
-      submitBtn.innerHTML = `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Online Queue & Get Pass</span>`;
+      submitBtn.innerHTML = `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Queue</span>`;
       lucide.createIcons();
       // One active ticket per device: the backend blocked a duplicate join.
-      // Surface the clear message and offer a button to view the existing pass.
       if (data.blocked && data.existing_ticket) {
         const existing = data.existing_ticket;
         activeTicketData = {
@@ -2815,7 +3005,15 @@ async function submitJoinQueue(e) {
         renderActivePassPill();
         showDeviceBlockedDialog(activeTicketData);
       } else {
-        showToast(data.error || 'Unable to join the queue right now. Please try again.', "error");
+        // Show a clear error with a Retry option.
+        const errEl = document.getElementById('joinError');
+        const errTitle = document.getElementById('joinErrorTitle');
+        const errMsg = document.getElementById('joinErrorMessage');
+        if (errEl) {
+          errTitle.textContent = 'Join failed';
+          errMsg.textContent = data.error || 'Unable to join the queue right now. Please try again.';
+          errEl.classList.remove('hidden');
+        }
       }
       return;
     }
@@ -2824,13 +3022,16 @@ async function submitJoinQueue(e) {
     localStorage.setItem('waitmate_ticket_id', currentTicketId);
 
     // Immediately persist the full ticket object locally so cold starts / 404s never wipe it
-    const promisedWait = data.promised_wait_mins ?? data.estimated_wait_mins ?? 10;
+    // Use the same estimated wait that the join card displayed (window._joinDisplayedWait),
+    // never invent a fallback number here — the pass handles missing data in screen 3.
+    const displayedWait = window._joinDisplayedWait;
+    const promisedWait = displayedWait != null ? displayedWait : (data.promised_wait_mins != null ? data.promised_wait_mins : (data.estimated_wait_mins != null ? data.estimated_wait_mins : null));
     const joinedTicket = {
       id: data.ticket_id,
       ticket_number: data.ticket_number,
       restaurant_id: restId,
       customer_name: name,
-      phone: '',
+      phone: joinPhone,
       party_size: partySize,
       seating_pref: seatingPref,
       special_requests: specialReq,
@@ -2847,6 +3048,7 @@ async function submitJoinQueue(e) {
       position_in_line: data.position_in_line ?? 1,
       parties_ahead: data.parties_ahead ?? 0,
       estimated_remaining_mins: promisedWait,
+      access_token: data.access_token || '',
       restaurant: {
         name: selectedJoinVenue?.name || (allRestaurants.find(r => r.id === restId)?.name) || 'Unknown Venue',
         category: selectedJoinVenue?.category || '',
@@ -2890,7 +3092,7 @@ async function submitJoinQueue(e) {
       ticket_number: ticketNum,
       restaurant_id: restId,
       customer_name: name,
-      phone: '',
+      phone: joinPhone,
       party_size: partySize,
       seating_pref: seatingPref,
       special_requests: specialReq,
@@ -2961,7 +3163,7 @@ function renderExpiredTicketState(d) {
   const statusMsg = document.getElementById('ticketStatusMsg');
   if (statusMsg) {
     statusMsg.textContent = 'This pass has passed its arrival window and is no longer active.';
-    statusMsg.className = 'text-xs text-rose-600 font-medium mt-1';
+    statusMsg.className = 'text-xs text-rose-400 font-medium mt-1';
   }
 }
 
@@ -2999,7 +3201,18 @@ async function fetchTicketStatus() {
     if (!currentTicketId) return;
   }
   try {
-    const res = await fetch(`/api/queue/ticket/${currentTicketId}`, { cache: 'no-store' });
+    const ticketHeaders = {};
+    if (activeTicketData && activeTicketData.access_token) {
+      ticketHeaders['x-access-token'] = String(activeTicketData.access_token);
+    }
+    const res = await fetch(`/api/queue/ticket/${currentTicketId}`, { cache: 'no-store', headers: ticketHeaders });
+    if (res.status === 401) {
+      // Legacy ticket (no access token) or token mismatch: diner must rejoin the queue.
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
     if (res.status === 404) {
       // Ticket not found on server (cold start / serverless restart).
       // Do NOT wipe local ticket if we have valid active data.
@@ -3173,7 +3386,7 @@ function updateTicketUI() {
   // Reset step 4 (Seated) unless actually seated/completed
   const step4Icon = document.getElementById('step4Icon');
   if (step4Icon && !(d.status === 'seated' || d.status === 'completed')) {
-    step4Icon.className = "w-5 h-5 mx-auto rounded-full bg-slate-200 text-slate-600 flex items-center justify-center mb-1";
+    step4Icon.className = "w-5 h-5 mx-auto rounded-full bg-white/10 text-slate-500 flex items-center justify-center mb-1";
     step4Icon.textContent = "4";
   }
 
@@ -3201,13 +3414,13 @@ function updateTicketUI() {
   const arrivalStatusEl = document.getElementById('ticketArrivalStatus');
   if (graceUntil) {
     arrivalStatusEl.textContent = "Grace (+5m)";
-    arrivalStatusEl.className = "font-bold text-amber-800";
+    arrivalStatusEl.className = "font-bold text-amber-400";
   } else if (d.has_arrived) {
     arrivalStatusEl.textContent = "At Venue Entrance";
-    arrivalStatusEl.className = "font-bold text-emerald-600";
+    arrivalStatusEl.className = "font-bold text-emerald-400";
   } else {
     arrivalStatusEl.textContent = "In Queue";
-    arrivalStatusEl.className = "font-bold text-slate-600";
+    arrivalStatusEl.className = "font-bold text-slate-400";
   }
 
   document.getElementById('ticketVenueName').textContent = venueName;
@@ -3221,7 +3434,7 @@ function updateTicketUI() {
   const arrivedAtEl = document.getElementById('ticketArrivedAt');
   if (arrivedAtEl) {
     arrivedAtEl.textContent = d.arrived_time_ist || '–';
-    arrivedAtEl.className = d.has_arrived ? "font-bold text-emerald-700 text-[10px] leading-tight" : "font-bold text-slate-600 text-[10px] leading-tight";
+    arrivedAtEl.className = d.has_arrived ? "font-bold text-emerald-400 text-[10px] leading-tight" : "font-bold text-slate-400 text-[10px] leading-tight";
   }
 
   // Check state transitions & "Table is Near" Alert System
@@ -3233,20 +3446,43 @@ function updateTicketUI() {
   const isTableReady = d.status === 'notified';
   const isArrivedWaiting = d.has_arrived && d.status === 'waiting';
 
+  // ---- Host-set 5-minute table hold + due-now state ----
+  const holdBanner = document.getElementById('ticketHoldBanner');
+  const holdCountdown = document.getElementById('ticketHoldCountdown');
+  const holdActive = Boolean(d.hold_active) && !d.has_arrived;
+  const holdRemainingMs = Number(d.hold_remaining_ms || 0);
+  const dueNow = Boolean(d.due_now);
+
+  function fmtHoldMs(ms) {
+    const total = Math.max(0, Math.floor(Number(ms || 0) / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  if (holdBanner) {
+    if (holdActive) {
+      holdBanner.classList.remove('hidden');
+      if (holdCountdown) holdCountdown.textContent = fmtHoldMs(holdRemainingMs);
+    } else {
+      holdBanner.classList.add('hidden');
+    }
+  }
+
   if (isTableReady) {
     document.title = "🔔 TABLE READY NOW! • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = "TABLE READY NOW!";
-    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-600 animate-pulse";
-    document.getElementById('ticketStatusMsg').textContent = "Please proceed directly to the host counter. Your table is waiting.";
+    document.getElementById('ticketEtaCountdown').textContent = holdActive ? `TABLE READY NOW • held ${fmtHoldMs(holdRemainingMs)}` : "TABLE READY NOW!";
+    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400 animate-pulse";
+    document.getElementById('ticketStatusMsg').textContent = holdActive ? "Please head to the host counter before your table hold expires." : "Please proceed directly to the host counter. Your table is waiting.";
     
-    livePassAlertCard.className = "p-3.5 rounded-xl whatsapp-card text-xs text-emerald-900 shadow-sm space-y-1 border border-emerald-200 bg-emerald-50";
+    livePassAlertCard.className = "p-3.5 rounded-xl whatsapp-card text-xs text-emerald-200 shadow-sm space-y-1 border border-emerald-500/30 bg-emerald-900/20";
     livePassAlertCard.classList.remove('hidden');
     document.getElementById('livePassAlertText').textContent = `"Namaste ${d.customer_name}! 🍽️ Your table at ${venueName} is READY! Please head to the host desk with Token #${d.ticket_number}. We are holding your spot for 5 minutes."`;
 
     tableNearAlert.classList.add('hidden');
 
     // Timeline steps
-    document.getElementById('step3Icon').className = "w-5 h-5 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center mb-1 font-bold";
+    document.getElementById('step3Icon').className = "w-5 h-5 mx-auto rounded-full bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.6)] flex items-center justify-center mb-1 font-bold";
     document.getElementById('step3Icon').textContent = "✓";
 
     // Play sound + push notification on first trigger
@@ -3260,25 +3496,25 @@ function updateTicketUI() {
     // Arrived at Venue — Waiting for Host screen
     document.title = "✓ Checked In at Entrance • WaitMate India";
     document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
-    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-600";
+    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400";
     document.getElementById('ticketStatusMsg').textContent = "You're checked in at the entrance. The host will notify you when your table is ready.";
 
     tableNearAlert.classList.add('hidden');
-    livePassAlertCard.className = "p-3.5 rounded-xl whatsapp-card text-xs text-emerald-900 shadow-sm space-y-1 border border-emerald-200 bg-emerald-50";
+    livePassAlertCard.className = "p-3.5 rounded-xl whatsapp-card text-xs text-emerald-200 shadow-sm space-y-1 border border-emerald-500/30 bg-emerald-900/20";
     livePassAlertCard.classList.remove('hidden');
     document.getElementById('livePassAlertText').textContent = `"✓ Checked In at Entrance — Host Notified. You'll receive a sound chime as soon as the restaurant calls your table. Current wait: ~${d.estimated_remaining_mins} mins."`;
 
     // Timeline steps - step 2 (In Queue) is complete, step 3 (Table Ready) pending
-    document.getElementById('step2Icon').className = "w-5 h-5 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center mb-1 font-bold";
+    document.getElementById('step2Icon').className = "w-5 h-5 mx-auto rounded-full bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.6)] flex items-center justify-center mb-1 font-bold";
     document.getElementById('step2Icon').textContent = "✓";
-    document.getElementById('step3Icon').className = "w-5 h-5 mx-auto rounded-full bg-slate-200 text-slate-600 flex items-center justify-center mb-1";
+    document.getElementById('step3Icon').className = "w-5 h-5 mx-auto rounded-full bg-white/10 text-slate-500 flex items-center justify-center mb-1";
     document.getElementById('step3Icon').textContent = "3";
 
   } else if (isTableNear) {
     document.title = "🚨 (1) TABLE ALMOST READY • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
-    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-slate-900";
-    document.getElementById('ticketStatusMsg').textContent = "Host is clearing a table right now. Please start heading over!";
+    document.getElementById('ticketEtaCountdown').textContent = holdActive ? fmtHoldMs(holdRemainingMs) : `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+    document.getElementById('ticketEtaCountdown').className = holdActive ? "text-2xl font-black text-amber-400" : "text-2xl font-black text-slate-100";
+    document.getElementById('ticketStatusMsg').textContent = holdActive ? "Your table is being held — arrive at the venue before the hold expires." : "Host is clearing a table right now. Please start heading over!";
 
     const alertAcknowledged = acknowledgedAlertForTicket === d.id;
 
@@ -3287,11 +3523,11 @@ function updateTicketUI() {
       document.getElementById('nearPositionBadge').textContent = `#${d.position_in_line} in line`;
       document.getElementById('nearDistanceNotice').textContent = 'Priority Boarding';
 
-      livePassAlertCard.className = "p-3.5 rounded-xl whatsapp-card text-xs text-emerald-900 shadow-sm space-y-1";
+      livePassAlertCard.className = "p-3.5 rounded-xl whatsapp-card text-xs text-emerald-200 shadow-sm space-y-1 border border-emerald-500/30 bg-emerald-900/20";
       livePassAlertCard.classList.remove('hidden');
       document.getElementById('livePassAlertText').textContent = `"Namaste ${d.customer_name}! 🍽️ Your table at ${venueName} is less than 4 mins away. Please make your way to the host desk. Table held for 5 mins."`;
 
-      document.getElementById('step2Icon').className = "w-5 h-5 mx-auto rounded-full bg-orange-500 text-white flex items-center justify-center mb-1 font-bold animate-pulse";
+      document.getElementById('step2Icon').className = "w-5 h-5 mx-auto rounded-full bg-amber-500 text-white shadow-[0_0_12px_rgba(245,158,11,0.6)] flex items-center justify-center mb-1 font-bold animate-pulse";
 
       if (!d._hasNearSoundPlayed) {
         d._hasNearSoundPlayed = true;
@@ -3311,7 +3547,7 @@ function updateTicketUI() {
     tableNearAlert.classList.add('hidden');
     livePassAlertCard.classList.add('hidden');
 
-    document.getElementById('step4Icon').className = "w-5 h-5 mx-auto rounded-full bg-blue-500 text-white flex items-center justify-center mb-1 font-bold";
+    document.getElementById('step4Icon').className = "w-5 h-5 mx-auto rounded-full bg-blue-500 text-white shadow-[0_0_12px_rgba(59,130,246,0.6)] flex items-center justify-center mb-1 font-bold";
     document.getElementById('step4Icon').textContent = "✓";
 
     // Open post-seating feedback dialog ONLY on the Customer view, for this
@@ -3330,11 +3566,17 @@ function updateTicketUI() {
       openFeedbackModal(d);
     }
   } else {
-    // Normal waiting
+    // Normal waiting (or due-now when the estimated window has elapsed)
     document.title = `(${d.position_in_line}) In Queue: ${venueName} • WaitMate India`;
-    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
-    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-slate-900";
-    document.getElementById('ticketStatusMsg').textContent = "You're in good shape! Wait times are estimates that improve as diners leave feedback.";
+    if (dueNow) {
+      document.getElementById('ticketEtaCountdown').textContent = "DUE NOW!";
+      document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400 animate-pulse";
+      document.getElementById('ticketStatusMsg').textContent = "Your table is due now — head to the host counter to secure it.";
+    } else {
+      document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+      document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-slate-100";
+      document.getElementById('ticketStatusMsg').textContent = "You're in good shape! Wait times are estimates that improve as diners leave feedback.";
+    }
     tableNearAlert.classList.add('hidden');
     livePassAlertCard.classList.add('hidden');
   }
@@ -3353,7 +3595,7 @@ function updateTicketUI() {
     arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-800 text-emerald-100 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm opacity-90 cursor-default";
   } else if (arrivedBtn) {
     arrivedBtn.innerHTML = `<i data-lucide="map-pin-check" class="w-4 h-4"></i> <span>I've Arrived at the Venue</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm";
+    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25";
     arrivedBtn.onclick = dinerArrivedAction;
   }
 
@@ -3366,6 +3608,14 @@ function updateTicketUI() {
     const offset = circumference - (progressPct / 100) * circumference;
     circle.style.strokeDashoffset = offset;
   }
+
+  // Show "No number added" notice when the diner skipped WhatsApp;
+  // hide the WhatsApp share button since there's no number to send to.
+  const noNumberNotice = document.getElementById('ticketNoNumberNotice');
+  const btnShareWhatsApp = document.getElementById('btnShareWhatsApp');
+  const hasPhone = Boolean(d.phone);
+  if (noNumberNotice) noNumberNotice.classList.toggle('hidden', hasPhone);
+  if (btnShareWhatsApp) btnShareWhatsApp.classList.toggle('hidden', !hasPhone);
 
   lucide.createIcons();
 }
@@ -3614,6 +3864,18 @@ async function fetchFriendTicketStatus() {
   if (!friendTicketId) return;
   try {
     const res = await fetch(`/api/queue/ticket/${encodeURIComponent(friendTicketId)}`, { cache: 'no-store' });
+    if (res.status === 401) {
+      // Read-only friend tracking requires the ticket's access token (held by the
+      // pass owner). Surface a clear state instead of silent dashes.
+      const statusEl = document.getElementById('friendPassStatus');
+      if (statusEl) { statusEl.textContent = 'Tracking unavailable'; statusEl.className = 'font-bold text-slate-500'; }
+      const rankEl = document.getElementById('friendPassRank');
+      const etaEl = document.getElementById('friendPassEta');
+      if (rankEl) rankEl.textContent = '#–';
+      if (etaEl) etaEl.textContent = '– mins';
+      if (friendPollTimer) { clearInterval(friendPollTimer); friendPollTimer = null; }
+      return;
+    }
     if (res.status === 404) {
       const rankEl = document.getElementById('friendPassRank');
       const etaEl = document.getElementById('friendPassEta');
@@ -3719,15 +3981,29 @@ async function dinerArrivedAction() {
       phone: ''
     };
 
+    const token = activeTicketData ? String(activeTicketData.access_token || '') : '';
     const res = await fetch('/api/queue/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-access-token': token },
       body: JSON.stringify(payload)
     });
 
     const text = await res.text();
     let data = {};
     try { data = JSON.parse(text); } catch (parseErr) { data = {}; }
+
+    if (res.status === 401) {
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
+    if (res.status === 400) {
+      showToast(data.error || 'This ticket has expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
     if (res.ok && data.success) {
       showToast("Arrival confirmed! Host has been notified.", "success");
     } else {
@@ -3825,26 +4101,45 @@ async function dinerDelayAction(mins) {
   if (activeTicketData) {
     activeTicketData._hasNearSoundPlayed = true;
     activeTicketData._hasNotifiedSound = true;
-    activeTicketData.delay_mins = (activeTicketData.delay_mins || 0) + mins;
     activeTicketData.status = 'delayed';
     // Persist immediately to localStorage
     localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: tId, data: activeTicketData }));
   }
   try {
+    const token = activeTicketData ? String(activeTicketData.access_token || '') : '';
     const res = await fetch('/api/queue/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticket_id: tId, action: 'delay', minutes: mins })
+      headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+      body: JSON.stringify({ ticket_id: tId, action: 'delay' })
     });
     let data = {};
     try { data = await res.json(); } catch (parseErr) { data = {}; }
-    showToast("+5 min grace buffer added to your pass!", "success");
+    if (res.status === 409) {
+      showToast(data.error || 'Hold is not active or has already been used.', 'error');
+      graceUntil = null;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (currentTicketId) await fetchTicketStatus();
+      return;
+    }
+    if (res.status === 401) {
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      graceUntil = null;
+      return;
+    }
+    if (res.ok && data.success) {
+      showToast(data.message || 'Hold extended by 5 minutes.', 'success');
+    } else {
+      showToast(data.error || 'Hold extension failed.', 'error');
+    }
     updateTicketUI();
     showAcknowledgedAlertBanner('grace');
     lucide.createIcons();
     if (currentTicketId) await fetchTicketStatus();
   } catch (err) {
-    showToast("+5 min grace buffer added to your pass!", "success");
+    console.warn("Delay sync warning:", err);
+    showToast("Hold extended by 5 minutes.", "success");
     if (activeTicketData) {
       updateTicketUI();
     }
@@ -3858,13 +4153,20 @@ async function dinerCancelAction() {
   if (!confirm("Are you sure you want to leave the queue?")) return;
   const tId = currentTicketId || activeTicketData.id;
   try {
+    const token = activeTicketData ? String(activeTicketData.access_token || '') : '';
     const res = await fetch('/api/queue/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-access-token': token },
       body: JSON.stringify({ ticket_id: tId, action: 'cancel' })
     });
     let data = {};
     try { data = await res.json(); } catch (parseErr) { data = {}; }
+    if (res.status === 401) {
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
     showToast(data.message || "Queue spot cancelled.", "info");
     clearCurrentTicket();
     await loadRestaurants();
@@ -4269,9 +4571,9 @@ function selectFbRating(rating) {
   document.getElementById('fbRatingInput').value = rating;
   document.querySelectorAll('.fb-opt-btn').forEach(btn => {
     if (btn.dataset.rating === rating) {
-      btn.className = "fb-opt-btn p-3 border rounded-xl font-semibold text-center border-emerald-500 bg-emerald-50 text-emerald-900";
+      btn.className = "fb-opt-btn p-3 border rounded-xl font-semibold text-center border-emerald-500 bg-emerald-900/20 text-emerald-300";
     } else {
-      btn.className = "fb-opt-btn p-3 border rounded-xl font-semibold text-center border-slate-200 hover:border-slate-300 text-slate-700";
+      btn.className = "fb-opt-btn p-3 border rounded-xl font-semibold text-center border-white/10 hover:border-emerald-400 hover:bg-white/5 text-slate-400";
     }
   });
 }
@@ -4437,6 +4739,158 @@ function stopHostStandPolling() {
 }
 
 // ==========================================
+// Customer WhatsApp Phone System (+91 India)
+// Zero API cost: wa.me deep-links, localStorage,
+// server-side Firestore writes via /api endpoints.
+// ==========================================
+
+const WM_CUSTOMER_PHONE_KEY = 'wm_customer_phone';
+const INDIAN_PHONE_RE = /^[6-9]\d{9}$/;
+
+// Return stored "+91XXXXXXXXXX" only when it passes the 10-digit Indian
+// mobile validation, else null.
+function getCustomerPhone() {
+  try {
+    const raw = String(localStorage.getItem(WM_CUSTOMER_PHONE_KEY) || '').trim();
+    const digits = raw.replace(/^\+91/, '').replace(/\D/g, '');
+    return INDIAN_PHONE_RE.test(digits) ? '+91' + digits : null;
+  } catch (e) { return null; }
+}
+
+// Strip everything but digits, then drop a leading "91" country code so
+// callers always get the bare 10 digits for wa.me links.
+function phoneDigits10(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('91') && d.length === 12) d = d.slice(2);
+  return d;
+}
+
+// "+919999999999" → "+91 99999 99999"
+function formatIndiaPhone(phone) {
+  const d = phoneDigits10(phone);
+  if (!INDIAN_PHONE_RE.test(d)) return String(phone || '');
+  return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
+}
+
+// Effective alert number for a venue: stored whatsappAlertPhone when set,
+// otherwise blank ("") meaning WhatsApp alerts are disabled for that venue.
+// Explicitly blank means the 📲 WhatsApp Ready button stays hidden on the Host Stand.
+function getRestaurantWhatsAppPhone(restaurant) {
+  if (!restaurant) return '';
+  const val = restaurant.whatsappAlertPhone;
+  return (val === undefined || val === null) ? '' : String(val);
+}
+
+// Mask a +91 10-digit number for host-stand table display: +91 ••••• ••123
+function maskIndiaPhone(phone) {
+  const d = phoneDigits10(phone);
+  if (!INDIAN_PHONE_RE.test(d)) return String(phone || '');
+  return `+91 ••••• ••${d.slice(7)}`;
+}
+
+function openCustomerFlow() {
+  switchInterface('customer');
+  renderCustomerPhonePill();
+}
+
+let customerPhoneEditMode = false;
+
+function openCustomerPhoneModal(editMode = false) {
+  customerPhoneEditMode = !!editMode;
+  const modal = document.getElementById('customerPhoneModal');
+  const input = document.getElementById('customerPhoneInput');
+  const err = document.getElementById('customerPhoneError');
+  const skipLink = document.getElementById('customerPhoneSkipLink');
+  const btn = document.getElementById('customerPhoneSubmit');
+  const saved = getCustomerPhone();
+  if (input) input.value = saved ? phoneDigits10(saved) : '';
+  if (err) err.classList.add('hidden');
+  if (skipLink) skipLink.style.display = editMode ? 'none' : 'inline-block';
+  if (btn) {
+    btn.innerHTML = editMode
+      ? `<i data-lucide="send" class="w-4 h-4"></i> <span>Save Changes →</span>`
+      : `<i data-lucide="send" class="w-4 h-4"></i> <span>Save & Continue →</span>`;
+  }
+  if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+  lucide.createIcons();
+  setTimeout(() => input && input.focus(), 50);
+}
+
+function closeCustomerPhoneModal() {
+  const modal = document.getElementById('customerPhoneModal');
+  if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+}
+
+async function submitCustomerPhone(event) {
+  event.preventDefault();
+  const input = document.getElementById('customerPhoneInput');
+  const err = document.getElementById('customerPhoneError');
+  const btn = document.getElementById('customerPhoneSubmit');
+  const digits = (input.value || '').trim();
+
+  if (!INDIAN_PHONE_RE.test(digits)) {
+    err.classList.remove('hidden');
+    input.focus();
+    return;
+  }
+  err.classList.add('hidden');
+
+  const phone = '+91' + digits;
+  try {
+    btn.disabled = true;
+    btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Saving...`;
+    lucide.createIcons();
+
+    // 1. Persist locally so the join form, header pill, and queue entries all reuse it.
+    localStorage.setItem(WM_CUSTOMER_PHONE_KEY, phone);
+
+    // 2. Log the diner lead in Firestore (customer_leads collection).
+    //    Server-side service account write — no client Firebase config,
+    //    zero API cost, works seamlessly with existing security rules.
+    try {
+      await fetch('/api/customer/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, source: 'landing', created_at: Date.now() })
+      });
+    } catch (leadErr) {
+      console.warn('customer_leads write failed (non-fatal):', leadErr);
+    }
+
+    // 4. Transition to the Customer directory and paint the editable phone pill.
+    closeCustomerPhoneModal();
+    switchInterface('customer');
+    renderCustomerPhonePill();
+    showToast('Number saved for live table alerts', 'success');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = customerPhoneEditMode
+      ? `<i data-lucide="send" class="w-4 h-4"></i> <span>Save Changes →</span>`
+      : `<i data-lucide="send" class="w-4 h-4"></i> <span>Save & Continue →</span>`;
+    lucide.createIcons();
+  }
+}
+
+function renderCustomerPhonePill() {
+  const pill = document.getElementById('customerPhonePill');
+  const text = document.getElementById('customerPhoneText');
+  const phone = getCustomerPhone();
+  if (!pill || !text) return;
+  if (!phone) { pill.classList.add('hidden'); return; }
+  text.textContent = `📱 ${formatIndiaPhone(phone)}`;
+  pill.classList.remove('hidden');
+}
+
+// Send a free WhatsApp "Table Ready" alert from the Host Stand.
+function hostWhatsAppReady(ticketId, guestName, venueName, phone) {
+  const digits = phoneDigits10(phone);
+  if (!INDIAN_PHONE_RE.test(digits)) { showToast('No valid phone number on this guest.', 'error'); return; }
+  const text = encodeURIComponent(`Namaste ${guestName}! 🍽️ Your table at ${venueName} is READY. Please head to the host desk within 5 minutes. - WaitMate`);
+  window.open(`https://wa.me/91${digits}?text=${text}`, '_blank');
+  showToast(`WhatsApp Ready alert opened for ${guestName}`, 'success');
+}
+
+// ==========================================
 // Live Host Announcement / Specials
 // ==========================================
 async function updateHostAnnouncement(announcement = null) {
@@ -4465,6 +4919,46 @@ async function updateHostAnnouncement(announcement = null) {
   }
 }
 
+// Save or clear the venue's Host WhatsApp Alert Number (password-protected).
+async function updateHostWhatsAppPhone() {
+  if (!currentHostVenueId) return;
+  const input = document.getElementById('hostWhatsAppPhoneInput');
+  const btn = document.getElementById('hostWhatsAppPhoneSaveBtn');
+  const phone = (input ? input.value : '').trim();
+  if (phone !== '' && !INDIAN_PHONE_RE.test(phone)) {
+    showToast('Enter a valid 10-digit Indian number (starting 6–9) or leave blank.', 'error');
+    input && input.focus();
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  try {
+    const res = await fetch('/api/host/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Restaurant-Password': getSavedHostPassword(currentHostVenueId) },
+      body: JSON.stringify({
+        restaurant_id: currentHostVenueId,
+        action: 'update_whatsapp_phone',
+        whatsappAlertPhone: phone
+      })
+    });
+    let data = {};
+    try { data = await res.json(); } catch (parseErr) { data = {}; }
+    if (!res.ok) { showToast(data.error || 'Error saving WhatsApp number', 'error'); return; }
+    showToast(data.message || 'WhatsApp alert number saved', 'success');
+    await loadHostStand();
+  } catch (err) {
+    showToast('Error saving WhatsApp number', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
+  }
+}
+
+function clearHostWhatsAppPhone() {
+  const input = document.getElementById('hostWhatsAppPhoneInput');
+  if (input) input.value = '';
+  updateHostWhatsAppPhone();
+}
+
 // Resolve a queue entry's join moment (accepts ms or seconds stamps) and format
 // it as an Asia/Kolkata IST time plus a relative "Xm ago" string for the owner
 // Host Stand waitlist rows.
@@ -4487,6 +4981,7 @@ function renderHostDashboard() {
   const stats = hostData.live_stats || { queue_count: 0, total_waiting_people: 0, estimated_wait_mins: 0, is_queue_open: true };
   const rel = hostData.reliability || { score: 95, grade: 'A' };
   const queue = getSafeEntries(hostData.queue);
+  const whatsappConfigured = Boolean(hostData.restaurant && hostData.restaurant.whatsappAlertPhone);
   // Host waiting table shows only live parties. Seated (and no_show/cancelled)
   // guests drop off cleanly here while their Firestore doc stays alive for the
   // diner's 1–5★ rating screen.
@@ -4498,11 +4993,11 @@ function renderHostDashboard() {
   const openBadge = document.getElementById('hostQueueOpenBadge');
   const toggleBtn = document.getElementById('hostToggleQueueBtn');
   if (stats.is_queue_open) {
-    openBadge.className = "bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-300";
+    openBadge.className = "bg-emerald-900/30 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.35)]";
     openBadge.textContent = "QUEUE ACTIVE";
     toggleBtn.innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause Queue</span>`;
   } else {
-    openBadge.className = "bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-300";
+    openBadge.className = "bg-rose-900/30 text-rose-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-500/40 shadow-[0_0_10px_rgba(190,30,45,0.35)]";
     openBadge.textContent = "QUEUE PAUSED";
     toggleBtn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i> <span>Open Queue</span>`;
   }
@@ -4537,76 +5032,79 @@ function renderHostDashboard() {
   }
 
   tbody.innerHTML = visibleQueue.map((q, idx) => {
-    let statusPill = `<span class="badge-tag bg-slate-100 text-slate-700">Waiting</span>`;
+    let statusPill = `<span class="badge-tag bg-white/5 text-slate-400 border border-white/10">Waiting</span>`;
     if (q.status === 'notified') {
-      statusPill = `<span class="badge-tag bg-emerald-100 text-emerald-800 border border-emerald-300 animate-pulse font-bold">Table Ready</span>`;
+      statusPill = `<span class="badge-tag bg-emerald-900/30 text-emerald-400 border border-emerald-500/40 animate-pulse font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]">Table Ready</span>`;
     } else if (q.status === 'delayed') {
-      statusPill = `<span class="badge-tag bg-amber-100 text-amber-800 border border-amber-300">Delayed (+${q.delay_mins}m)</span>`;
+      statusPill = `<span class="badge-tag bg-amber-900/30 text-amber-400 border border-amber-500/40">Delayed (+${q.delay_mins}m)</span>`;
+    } else if (q.status === 'expired') {
+      statusPill = `<span class="badge-tag bg-rose-900/30 text-rose-400 border border-rose-500/40">Expired</span>`;
     } else if (q.status === 'seated') {
-      statusPill = `<span class="badge-tag bg-blue-100 text-blue-800">Seated</span>`;
+      statusPill = `<span class="badge-tag bg-blue-900/30 text-blue-400 border border-blue-500/40">Seated</span>`;
     } else if (q.status === 'cancelled' || q.status === 'no_show') {
-      statusPill = `<span class="badge-tag bg-rose-100 text-rose-800">${q.status}</span>`;
+      statusPill = `<span class="badge-tag bg-rose-900/30 text-rose-400 border border-rose-500/40">${q.status}</span>`;
     }
 
     const join = hostJoinInfo(q);
     const source = (q.source || q['source'] || '').toLowerCase();
     const isWalkIn = source === 'walk-in' || q.channel === 'walk_in' || q['09_channel'] === 'walk_in';
     const channel = (q.channel || q['09_channel'] || 'remote').toLowerCase();
-    const channelLabel = isWalkIn ? '🚶 Walk-In Guest' : '🌐 Remote Join';
-    const channelClass = isWalkIn ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-indigo-100 text-indigo-700 border border-indigo-200';
+    const channelLabel = isWalkIn ? '📍 I\'m here now' : '🌐 Remote Join';
+    const channelClass = isWalkIn ? 'bg-amber-900/20 text-amber-400 border border-amber-500/30' : 'bg-indigo-900/20 text-indigo-400 border border-indigo-500/30';
 
     // Customer Status column badge
     let customerStatusBadge = '';
     if (q.status === 'cancelled') {
-      customerStatusBadge = `<span class="badge-tag bg-rose-50 text-rose-700 border border-rose-200 font-bold">Cancelled Queue</span>`;
+      customerStatusBadge = `<span class="badge-tag bg-rose-900/20 text-rose-400 border border-rose-500/40 font-bold">Cancelled Queue</span>`;
     } else if (q.status === 'delayed') {
-      customerStatusBadge = `<span class="badge-tag bg-amber-50 text-amber-700 border border-amber-200 font-bold">+5 Mins Requested</span>`;
+      customerStatusBadge = `<span class="badge-tag bg-amber-900/20 text-amber-400 border border-amber-500/40 font-bold">+5 Mins Requested</span>`;
     } else if (q.has_arrived) {
-      customerStatusBadge = `<span class="badge-tag bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">Arrived at Venue</span>`;
+      customerStatusBadge = `<span class="badge-tag bg-emerald-900/30 text-emerald-400 border border-emerald-500/40 font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]">Arrived at Venue</span>`;
     } else {
-      customerStatusBadge = `<span class="badge-tag bg-slate-50 text-slate-700 border border-slate-200">Awaiting Arrival</span>`;
+      customerStatusBadge = `<span class="badge-tag bg-white/5 text-slate-400 border border-white/10">Awaiting Arrival</span>`;
     }
 
     // Disable Seat button if customer hasn't arrived
     const seatDisabled = !q.has_arrived;
     const seatButtonClass = seatDisabled 
-      ? 'px-2.5 py-1 bg-slate-300 text-slate-500 rounded font-bold text-[11px] cursor-not-allowed flex items-center gap-1' 
-      : 'px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-[11px] transition shadow-xs flex items-center gap-1';
+      ? 'px-2.5 py-1 bg-white/5 text-slate-500 border border-white/10 rounded font-bold text-[11px] cursor-not-allowed flex items-center gap-1' 
+      : 'px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-[11px] transition shadow-xs flex items-center gap-1';
     const seatButtonOnClick = seatDisabled ? '' : `onclick="hostAction('${q.id}', 'seat')" `;
     const seatTooltip = seatDisabled ? ' title="Waiting for arrival"' : '';
 
     return `
-      <tr class="hover:bg-slate-50 transition ${q.status === 'seated' ? 'opacity-60 bg-slate-50/50' : ''}">
+      <tr class="hover:bg-white/5 transition ${q.status === 'seated' ? 'opacity-60 bg-white/5' : ''}">
         
-        <td class="py-3 px-4 font-mono font-bold text-slate-900">
+        <td class="py-3 px-4 font-mono font-bold text-slate-100">
           <div class="flex items-center gap-1.5">
-            <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-[10px]">#${idx + 1}</span>
+            <span class="w-6 h-6 rounded-full bg-white/5 text-slate-400 border border-white/10 flex items-center justify-center text-[10px]">#${idx + 1}</span>
             <span>${q.ticket_number}</span>
           </div>
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold border ${channelClass}">${channelLabel}</span>
-          <div class="text-[10px] text-slate-600 font-sans mt-1">Joined ${join.ist} · ${join.relative}</div>
+          <div class="text-[10px] text-slate-500 font-sans mt-1">Joined ${join.ist} · ${join.relative}</div>
         </td>
 
         <td class="py-3 px-4">
-          <div class="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">${q.customer_name}</div>
-          ${q.special_requests ? `<div class="text-[10px] text-amber-700 font-medium mt-0.5">Note: ${q.special_requests}</div>` : ''}
+          <div class="font-bold text-slate-100 flex items-center gap-1.5 flex-wrap">${q.customer_name}</div>
+          ${q.phone ? `<div class="text-[10px] text-emerald-300 font-medium mt-0.5 flex items-center gap-1">📱 ${maskIndiaPhone(q.phone)}</div>` : `<div class="text-[10px] text-slate-400 font-medium mt-0.5 flex items-center gap-1">📵 No number</div>`}
+          ${q.special_requests ? `<div class="text-[10px] text-amber-400 font-medium mt-0.5">Note: ${q.special_requests}</div>` : ''}
         </td>
 
         <td class="py-3 px-4">
-          <div class="font-semibold text-slate-800">${q.party_size} Guests</div>
-          <div class="text-[10px] text-slate-600">${q.seating_pref}</div>
+          <div class="font-semibold text-slate-200">${q.party_size} Guests</div>
+          <div class="text-[10px] text-slate-500">${q.seating_pref}</div>
         </td>
 
         <td class="py-3 px-4">
-          <div class="text-slate-800 font-medium">Joined ${join.relative}</div>
-          <div class="text-[10px] text-slate-600">Promised: ${q.promised_wait_mins ?? q.estimated_wait_mins ?? 0}m</div>
+          <div class="text-slate-200 font-medium">Joined ${join.relative}</div>
+          <div class="text-[10px] text-slate-500">Promised: ${q.promised_wait_mins ?? q.estimated_wait_mins ?? 0}m</div>
         </td>
 
         <td class="py-3 px-4">
           <div class="flex items-center gap-1.5 flex-wrap">
             ${statusPill}
-            ${idx < 2 && ['waiting', 'delayed'].includes(q.status) ? `<span class="badge-tag bg-orange-100 text-orange-900 border border-orange-300 font-bold animate-pulse">🚨 Near (#${idx+1})</span>` : ''}
-            ${q.has_arrived ? `<span class="badge-tag bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">✓ At Entrance</span>` : `<span class="text-[10px] text-slate-600">En route</span>`}
+            ${idx < 2 && ['waiting', 'delayed'].includes(q.status) ? `<span class="badge-tag bg-orange-900/30 text-orange-400 border border-orange-500/30 font-bold animate-pulse">🚨 Near (#${idx+1})</span>` : ''}
+            ${q.has_arrived ? `<span class="badge-tag bg-emerald-900/30 text-emerald-400 border border-emerald-500/40 font-bold">✓ At Entrance</span>` : `<span class="text-[10px] text-amber-400">En route</span>`}
           </div>
         </td>
 
@@ -4627,18 +5125,34 @@ function renderHostDashboard() {
                 <i data-lucide="check" class="w-3 h-3"></i> Seat
               </button>
 
-              <button onclick="hostAction('${q.id}', 'remove')" class="px-2 py-1 bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 rounded text-[11px] transition" title="Mark No-Show">
+              ${q.status === 'expired' ? `
+                <button onclick="hostAction('${q.id}', 'reinstate')" class="px-2 py-1 bg-white/5 hover:bg-amber-500/30 text-amber-400 hover:text-amber-300 border border-amber-500/40 rounded text-[10px] transition flex items-center gap-1" title="Reinstate expired ticket back to waiting">
+                  <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reinstate
+                </button>
+              ` : ''}
+
+              ${q.phone && whatsappConfigured ? `
+                <button onclick="hostWhatsAppReady('${q.id}', '${jsEscape(q.customer_name)}', '${jsEscape(q.restaurant_name || '')}', '${q.phone}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-[11px] transition shadow-xs flex items-center gap-1" title="Send Table Ready on WhatsApp">
+                  <i data-lucide="smartphone" class="w-3 h-3"></i> 📲 WhatsApp Ready
+                </button>
+              ` : ''}
+              
+              <button onclick="hostAction('${q.id}', 'remove')" class="px-2 py-1 bg-white/5 hover:bg-rose-500/30 text-slate-400 hover:text-rose-400 border border-white/10 rounded text-[11px] transition" title="Mark No-Show">
                 <i data-lucide="user-x" class="w-3 h-3"></i>
               </button>
             </div>
           ` : `
-            <span class="text-[11px] text-slate-600 font-medium">Completed</span>
+            <span class="text-[11px] text-slate-400 font-medium">Completed</span>
           `}
         </td>
 
       </tr>
     `;
   }).join('');
+
+  // Paint the venue's stored WhatsApp alert number (blank when disabled).
+  const waInput = document.getElementById('hostWhatsAppPhoneInput');
+  if (waInput) waInput.value = (hostData.restaurant && hostData.restaurant.whatsappAlertPhone) || '';
 
   lucide.createIcons();
 }
@@ -4691,6 +5205,11 @@ async function hostAction(ticketId, action) {
       } else if (action === 'remove') {
         entry.status = 'no_show';
         showToast("Party marked as no-show/removed.", "info");
+      } else if (action === 'reinstate') {
+        entry.status = 'waiting';
+        entry.holdUntil = null;
+        entry.hold_used = false;
+        showToast("Expired ticket reinstated to waiting.", "success");
       }
       if (activeTicketData && activeTicketData.id === ticketId) {
         activeTicketData.status = entry.status;
@@ -5204,6 +5723,11 @@ async function submitFounderAddRestaurant(event) {
   const pace = parseInt(document.getElementById('fndNewPace').value) || 15;
   const imageUrl = document.getElementById('fndNewPhoto').value.trim() || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80';
   const bio = document.getElementById('fndNewBio').value.trim();
+  const whatsappAlertPhone = (document.getElementById('fndNewWhatsAppPhone')?.value || '').trim();
+  if (whatsappAlertPhone !== '' && !INDIAN_PHONE_RE.test(whatsappAlertPhone)) {
+    showToast('Host WhatsApp Alert Number must be a 10-digit Indian number (6–9 start) or left blank.', 'error');
+    return;
+  }
   const mealTimes = getCheckedMealTimes('fndNewMealTime');
   if (mealTimes.length === 0) {
     const err = document.getElementById('fndNewMealError');
@@ -5241,7 +5765,8 @@ async function submitFounderAddRestaurant(event) {
         total_tables: totalTables,
         base_prep_time: pace,
         image_url: imageUrl,
-        description: bio || `Authentic ${category} located in ${city}.`
+        description: bio || `Authentic ${category} located in ${city}.`,
+        whatsappAlertPhone
       })
     });
     let data = {};
@@ -5690,6 +6215,7 @@ function openFounderEditRestaurantModal(venueId) {
   document.getElementById('fndEditPace').value = r.base_prep_time || '';
   document.getElementById('fndEditPhoto').value = r.image_url || '';
   document.getElementById('fndEditBio').value = r.description || '';
+  document.getElementById('fndEditWhatsAppPhone').value = r.whatsappAlertPhone || '';
   const editBoxes = document.querySelectorAll('input[name="fndEditMealTime"]');
   const editMeals = Array.isArray(r.meal_times) ? r.meal_times : ["Lunch", "Dinner"];
   editBoxes.forEach((box) => {
@@ -5728,6 +6254,11 @@ async function submitFounderEditRestaurant(event) {
   const pace = parseInt(document.getElementById('fndEditPace').value) || undefined;
   const imageUrl = document.getElementById('fndEditPhoto').value.trim();
   const bio = document.getElementById('fndEditBio').value.trim();
+  const whatsappAlertPhone = (document.getElementById('fndEditWhatsAppPhone')?.value || '').trim();
+  if (whatsappAlertPhone !== '' && !INDIAN_PHONE_RE.test(whatsappAlertPhone)) {
+    showToast('Host WhatsApp Alert Number must be a 10-digit Indian number (6–9 start) or left blank.', 'error');
+    return;
+  }
   const mealTimes = getCheckedMealTimes('fndEditMealTime');
   if (mealTimes.length === 0) {
     const err = document.getElementById('fndEditMealError');
@@ -5752,6 +6283,7 @@ async function submitFounderEditRestaurant(event) {
         ...(totalTables !== undefined ? { total_tables: totalTables } : {}),
         ...(pace !== undefined ? { base_prep_time: pace } : {}),
         ...(imageUrl ? { image_url: imageUrl } : {}),
+        ...(whatsappAlertPhone !== undefined ? { whatsappAlertPhone } : {}),
         description: bio || `Authentic ${category} located in ${city}.`
       })
     });
@@ -5994,6 +6526,53 @@ function toggleFaq(el) {
   if (window.lucide) lucide.createIcons();
 }
 
+// Card expand (tap/hover on "How WaitMate solves it" cards)
+function toggleCard(el) {
+  if (!el) return;
+  var expanded = el.getAttribute('aria-expanded') === 'true';
+  el.setAttribute('aria-expanded', String(!expanded));
+}
+
+// FAQ accordion toggle (keyboard accessible)
+function toggleFaqItem(el) {
+  if (!el) return;
+  var head = el.querySelector('.faq-head');
+  var body = el.querySelector('.faq-body');
+  var icon = el.querySelector('i[data-lucide="chevron-down"], i[data-lucide="chevron-up"]');
+  if (!head || !body) return;
+  var expanded = head.getAttribute('aria-expanded') === 'true';
+  head.setAttribute('aria-expanded', String(!expanded));
+  if (expanded) {
+    body.style.maxHeight = '0';
+    if (icon) {
+      icon.setAttribute('data-lucide', 'chevron-down');
+      icon.className = 'w-4 h-4 text-[#6B7280] transition-transform duration-300';
+    }
+  } else {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    if (icon) {
+      icon.setAttribute('data-lucide', 'chevron-up');
+      icon.className = 'w-4 h-4 text-[#6B7280] transition-transform duration-300';
+    }
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+// Landing ETA ticker: whole minutes, -1 every 60s, loops at 1, paused under prefers-reduced-motion
+(function () {
+  var el = document.getElementById('landingEta');
+  if (!el) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var start = parseInt(el.getAttribute('data-eta-start') || '22', 10);
+  var cur = parseInt(el.getAttribute('data-eta-current') || String(start), 10);
+  function tick() {
+    cur = cur <= 1 ? start : cur - 1;
+    el.textContent = '~' + cur + ' min';
+    el.setAttribute('data-eta-current', String(cur));
+  }
+  setInterval(tick, 60000);
+})();
+
 (() => {
   console.log("👀 Watching for Rating UI when customer is marked 'seated'...");
 
@@ -6027,63 +6606,4 @@ function toggleFaq(el) {
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   checkRatingUI();
-})();
-
-// =========================================================================
-// App-wide light/dark theme toggle (mirrors app.js)
-// =========================================================================
-function toggleLandingTheme() {
-  const html = document.documentElement;
-  const body = document.body;
-
-  [document.getElementById("landingThemeToggle"), document.getElementById("customerThemeToggle")].forEach((btn) => {
-    if (btn) {
-      btn.classList.add("rotate-180", "scale-95");
-      setTimeout(() => btn.classList.remove("rotate-180", "scale-95"), 150);
-    }
-  });
-
-  const isLight = html.hasAttribute("data-theme") ? html.getAttribute("data-theme") === "light" : false;
-  const nextLight = !isLight;
-
-  if (nextLight) {
-    html.setAttribute("data-theme", "light");
-    body.setAttribute("data-theme", "light");
-  } else {
-    html.removeAttribute("data-theme");
-    body.removeAttribute("data-theme");
-  }
-
-  try { localStorage.setItem("wm_landing_theme", nextLight ? "light" : "dark"); } catch (e) {}
-  syncLandingThemeIcon(nextLight);
-}
-
-function syncLandingThemeIcon(isLight) {
-  const sun = document.getElementById("landingThemeIconSun");
-  const moon = document.getElementById("landingThemeIconMoon");
-  if (isLight) {
-    sun && sun.classList.add("hidden");
-    moon && moon.classList.remove("hidden");
-  } else {
-    moon && moon.classList.add("hidden");
-    sun && sun.classList.remove("hidden");
-  }
-  const cSun = document.getElementById("customerThemeIconSun");
-  const cMoon = document.getElementById("customerThemeIconMoon");
-  if (cSun && cMoon) {
-    if (isLight) {
-      cSun.classList.add("hidden");
-      cMoon.classList.remove("hidden");
-    } else {
-      cMoon.classList.add("hidden");
-      cSun.classList.remove("hidden");
-    }
-  }
-}
-
-(function () {
-  try {
-    const isLight = document.documentElement.hasAttribute("data-theme") && document.documentElement.getAttribute("data-theme") === "light";
-    syncLandingThemeIcon(isLight);
-  } catch (e) {}
 })();

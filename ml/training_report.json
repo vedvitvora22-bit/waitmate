@@ -1,0 +1,116 @@
+{
+  "simulated": true,
+  "dataset_label": "simulated_v1",
+  "n_real_records_available": 0,
+  "n_total_records": 860,
+  "n_seated_eligible": 600,
+  "n_censored_records": 260,
+  "n_train": 480,
+  "n_test": 120,
+  "features": [
+    "party_size",
+    "parties_ahead_at_join",
+    "available_tables_at_join",
+    "total_tables_at_join",
+    "occupied_tables_at_join",
+    "hour_of_day",
+    "base_prep_time",
+    "restaurant_id",
+    "day_of_week",
+    "is_weekend",
+    "meal_window",
+    "channel"
+  ],
+  "target": "actual_wait_mins",
+  "model": "RandomForestRegressor (n_estimators=100, max_depth=15)",
+  "baseline": "DummyRegressor (mean)",
+  "existing_eta_formula": "partiesAhead * (basePrep * 0.6), clamped [5,60]",
+  "split_strategy": "time-based (by joined_at_ms), 80/20",
+  "data_leakage_check": {
+    "actual_wait_mins_used_as_feature": false,
+    "terminal_timestamps_used_as_feature": false,
+    "promised_wait_mins_used_as_feature": false,
+    "outcome_type_used_as_feature": false
+  },
+  "metrics": {
+    "ml_model": {
+      "mae": 5.93094988136863,
+      "rmse": 9.30198391975049,
+      "r2": 0.9331969112350915
+    },
+    "dummy_baseline": {
+      "mae": 27.573958333333334,
+      "rmse": 36.00605104431136,
+      "r2": -0.0009130696468364619
+    },
+    "existing_eta": {
+      "mae": 13.366666666666667,
+      "rmse": 23.26764563365476,
+      "r2": 0.5820250483013722
+    }
+  },
+  "per_restaurant": {
+    "rest-1": {
+      "n": 8,
+      "mae": 2.0686421356421345,
+      "rmse": 2.999051514658024
+    },
+    "rest-10": {
+      "n": 17,
+      "mae": 2.983847480950422,
+      "rmse": 4.155771856702507
+    },
+    "rest-11": {
+      "n": 9,
+      "mae": 4.854784832451498,
+      "rmse": 6.9676825276970815
+    },
+    "rest-12": {
+      "n": 12,
+      "mae": 5.1010342412217415,
+      "rmse": 6.494792749025405
+    },
+    "rest-2": {
+      "n": 9,
+      "mae": 9.216479597562921,
+      "rmse": 10.139405354436605
+    },
+    "rest-3": {
+      "n": 10,
+      "mae": 3.509735714285715,
+      "rmse": 5.392834366530911
+    },
+    "rest-4": {
+      "n": 7,
+      "mae": 13.705067821067829,
+      "rmse": 21.488253073257837
+    },
+    "rest-5": {
+      "n": 12,
+      "mae": 4.344853445165946,
+      "rmse": 5.300058148414413
+    },
+    "rest-6": {
+      "n": 16,
+      "mae": 7.987788014069259,
+      "rmse": 11.425281933713174
+    },
+    "rest-7": {
+      "n": 5,
+      "mae": 1.4849056721056773,
+      "rmse": 1.887168319655332
+    },
+    "rest-8": {
+      "n": 8,
+      "mae": 7.470380501442994,
+      "rmse": 9.185876906747756
+    },
+    "rest-9": {
+      "n": 7,
+      "mae": 11.203199558378127,
+      "rmse": 14.676080775552888
+    }
+  },
+  "production_ready": false,
+  "reason": "Trained on simulated data only. No real Firestore records were accessed."
+}

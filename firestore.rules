@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ---------------------------------------------------------------------------
+    // WaitMate Firestore security rules (Phase 1: ML data-collection readiness)
+    // ---------------------------------------------------------------------------
+    // WaitMate's frontend does NOT use a client-side Firebase SDK. All data
+    // access goes through the /api/* Vercel proxy, which authenticates with the
+    // Firebase service account. Service-account requests bypass security rules
+    // entirely, so these rules are defense-in-depth: they govern any direct
+    // client (mobile/web) SDK access and ensure no collection is accidentally
+    // writable or readable from the client if one were added later.
+    //
+    // Existing collections are preserved; only two new collections are added:
+    //   queue_history      — real historical queue records (Phase 1)
+    //   queue_history_test — test records, clearly separated from real data
+
+    // --- Existing collections (preserved unchanged) --------------------------
+
+    match /restaurants/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /queue_entries/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /reviews/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /settings/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    match /customer_leads/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    match /counters/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // --- New Phase 1 history collections -------------------------------------
+
+    match /queue_history/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    match /queue_history_test/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Catch-all: deny any direct client access to anything not listed above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

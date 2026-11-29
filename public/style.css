@@ -1,0 +1,1048 @@
+/* WaitMate Custom Styling & Micro-interactions */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
+
+:root {
+  /* WaitMate India design tokens (Phase 1).
+   * Palette: near-black page bg #0B0B0B, white cards, gray scale.
+   * ONE accent color #C6F432 (lime) — main button, live dot, wait-time numbers only.
+   * Status colors are clearly different from the accent and never rely on color alone.
+   * --wm-text-primary / --wm-text-secondary kept exactly as before (used by app.js / index.html).
+   */
+  --wm-bg-page: #0B0B0B;
+  --wm-bg-card: #FFFFFF;
+  --wm-fg: #11181A;
+  --wm-fg-muted: #6B7280;   /* secondary text on white cards */
+  --wm-fg-sub: #9CA3AF;     /* dark backgrounds only */
+  --wm-border: #E5E7EB;
+  --wm-border-strong: #D1D5DB;
+  --wm-accent: #C6F432;
+  --wm-accent-fg: #0B0B0B;
+  --wm-accent-hover: #B4E81E;
+  --wm-status-ready: #047857;
+  --wm-status-near: #C2410C;
+  --wm-status-late: #BE123C;
+  --wm-status-no-show: #64748B;
+  --wm-text-primary: #ffffff;
+  --wm-text-secondary: #f1f5f9;
+  --wm-text-xs: 12px;
+  --wm-text-sm: 14px;
+  --wm-text-base: 16px;
+  --wm-text-lg: 18px;
+  --wm-text-xl: 20px;
+  --wm-text-2xl: 24px;
+  --wm-text-3xl: 30px;
+  --wm-text-4xl: 36px;
+  --wm-space-1: 4px;
+  --wm-space-2: 8px;
+  --wm-space-3: 12px;
+  --wm-space-4: 16px;
+  --wm-space-6: 24px;
+  --wm-space-8: 32px;
+  --wm-space-12: 48px;
+  --wm-radius-sm: 6px;
+  --wm-radius-md: 10px;
+  --wm-radius-lg: 16px;
+  --wm-radius-full: 9999px;
+  --wm-shadow-sm: 0 1px 2px rgba(0,0,0,0.06);
+  --wm-shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+  --wm-shadow-lg: 0 10px 30px rgba(0,0,0,0.10);
+  --wm-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --wm-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* Smooth scroll, reduced when user prefers no motion */
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background-color: #f8fafc;
+  color: #0f172a;
+  min-height: 100dvh;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.font-heading {
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+}
+
+/* ==========================================
+   WaitMate Design System — reusable components (Phase 1)
+   Additive only: .wm-* classes are defined here but are not applied to
+   any existing markup, so this phase changes nothing visually.
+   ========================================== */
+
+/* Text scale (body minimum 16px via var(--wm-text-base)) */
+.wm-text-base { font-size: var(--wm-text-base); line-height: 1.5; }
+.wm-text-lg { font-size: var(--wm-text-lg); line-height: 1.4; font-weight: 700; }
+.wm-text-xl { font-size: var(--wm-text-xl); line-height: 1.3; font-weight: 700; }
+.wm-text-2xl { font-size: var(--wm-text-2xl); line-height: 1.2; font-weight: 700; }
+.wm-text-3xl { font-size: var(--wm-text-3xl); line-height: 1.1; font-weight: 800; }
+.wm-text-4xl { font-size: var(--wm-text-4xl); line-height: 1.05; font-weight: 800; }
+
+/* Buttons */
+.wm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: none;
+  border-radius: var(--wm-radius-md);
+  font-size: var(--wm-text-base);
+  font-weight: 600;
+  padding: var(--wm-space-3) var(--wm-space-6);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+}
+.wm-btn:active { transform: scale(0.98); }
+.wm-btn:focus-visible {
+  outline: 2px solid var(--wm-accent);
+  outline-offset: 2px;
+}
+
+/* Host queue row action buttons: primary actions (Notify, Seat) get 44px touch target */
+#hostQueueTableBody button.host-btn-44 {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Secondary row actions: compact */
+#hostQueueTableBody button.host-btn-compact {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wm-btn--primary {
+  background-color: var(--wm-accent);
+  color: var(--wm-accent-fg);
+  border: 1px solid #0B0B0B;
+}
+.wm-btn--primary:hover { background-color: var(--wm-accent-hover); }
+
+/* Primary button on white cards: black fill, white text */
+.wm-btn--primary-on-light {
+  background-color: #0B0B0B;
+  color: #FFFFFF;
+}
+.wm-btn--primary-on-light:hover { background-color: #11181A; }
+
+.wm-btn--secondary {
+  background-color: transparent;
+  color: var(--wm-fg);
+  border: 1px solid var(--wm-border);
+}
+.wm-btn--secondary:hover { background-color: #F9FAFB; }
+
+/* Card */
+.wm-card {
+  background-color: var(--wm-bg-card);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-lg);
+  box-shadow: var(--wm-shadow-sm);
+}
+
+/* Card (dark variant) — for lime numbers on dark bg (contrast-safe) */
+.wm-card--dark {
+  background-color: #0B0B0B;
+  border: 1px solid #1F2937;
+  border-radius: var(--wm-radius-lg);
+  box-shadow: var(--wm-shadow-sm);
+  color: #FFFFFF;
+}
+.wm-card--dark .text-slate-600,
+.wm-card--dark .text-slate-700,
+.wm-card--dark label { color: #E5E7EB !important; }
+.wm-card--dark .font-extrabold { color: #FFFFFF !important; }
+
+/* Card variants */
+.wm-card--dark {
+  background-color: var(--wm-bg-page);
+  color: var(--wm-text-primary);
+  border: 1px solid #1f2937;
+}
+
+/* Status indicators */
+.wm-status--expired {
+  color: var(--wm-status-no-show);
+  font-weight: 600;
+}
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--wm-radius-full);
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+  background-color: #F3F4F6;
+  color: var(--wm-fg);
+  border: 1px solid var(--wm-border);
+}
+.wm-chip:focus-visible {
+  outline: 2px solid var(--wm-accent);
+  outline-offset: 2px;
+}
+.wm-chip--active {
+  background-color: #0B0B0B;
+  color: #FFFFFF;
+  border-color: #374151;
+}
+
+/* Input */
+.wm-input {
+  display: block;
+  width: 100%;
+  padding: var(--wm-space-3) var(--wm-space-4);
+  font-size: var(--wm-text-base);
+  color: var(--wm-fg);
+  background-color: var(--wm-bg-card);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-md);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.wm-input::placeholder { color: var(--wm-fg-muted); opacity: 1; }
+.wm-input:focus {
+  border-color: var(--wm-accent);
+  box-shadow: 0 0 0 3px rgba(198, 244, 50, 0.15);
+}
+.wm-input:focus-visible {
+  outline: 2px solid var(--wm-accent);
+  outline-offset: 2px;
+}
+
+/* Status badges — icon + text, never color alone */
+.wm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--wm-radius-full);
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.wm-status__icon { width: 1em; height: 1em; display: inline-block; }
+.wm-status__text { line-height: 1; }
+
+.wm-status--ready {
+  background-color: rgba(4, 120, 87, 0.10);
+  color: var(--wm-status-ready);
+  border-color: rgba(4, 120, 87, 0.30);
+}
+.wm-status--near {
+  background-color: rgba(194, 65, 12, 0.10);
+  color: var(--wm-status-near);
+  border-color: rgba(194, 65, 12, 0.30);
+}
+.wm-status--late {
+  background-color: rgba(190, 18, 60, 0.10);
+  color: var(--wm-status-late);
+  border-color: rgba(190, 18, 60, 0.30);
+}
+.wm-status--no-show {
+  background-color: rgba(100, 116, 139, 0.10);
+  color: var(--wm-status-no-show);
+  border-color: rgba(100, 116, 139, 0.30);
+}
+.wm-status--expired {
+  background-color: rgba(190, 18, 60, 0.10);
+  color: var(--wm-status-late);
+  border-color: rgba(190, 18, 60, 0.30);
+}
+.wm-status--waiting {
+  background-color: rgba(100, 116, 139, 0.10);
+  color: var(--wm-fg-muted);
+  border-color: rgba(100, 116, 139, 0.30);
+}
+.wm-status--seated {
+  background-color: rgba(4, 120, 87, 0.10);
+  color: var(--wm-status-ready);
+  border-color: rgba(4, 120, 87, 0.30);
+}
+
+/* Status mapping (existing app statuses → new classes; not applied yet):
+   waiting   → .wm-status--waiting   (neutral gray)
+   notified  → .wm-status--near      (amber)
+   delayed   → .wm-status--late      (rose)
+   seated    → .wm-status--seated    (green)
+   cancelled → .wm-status--no-show   (gray)
+*/
+
+/* Live dot — accent color pulse; disabled under prefers-reduced-motion */
+.wm-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--wm-radius-full);
+  background-color: var(--wm-accent);
+  box-shadow: 0 0 10px rgba(198, 244, 50, 0.8);
+  animation: soft-pulse 2s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-live-dot { animation: none !important; }
+}
+
+/* --wm-fg-sub (#9CA3AF) is for dark backgrounds only.
+   --wm-fg-muted (#6B7280) is for secondary text on white cards. -- */
+
+/* Glassmorphism effects */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.glass-dark {
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(51, 65, 85, 0.6);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Pulse animation for live queues */
+@keyframes soft-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.85;
+  }
+}
+
+.live-pulse {
+  animation: soft-pulse 2s infinite ease-in-out;
+}
+
+/* Reliability Score Badge Glows */
+.score-emerald {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  color: #065f46;
+  border-color: #6ee7b7;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.15);
+}
+
+.score-green {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  color: #166534;
+  border-color: #86efac;
+}
+
+.score-amber {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.score-rose {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  color: #9f1239;
+  border-color: #fda4af;
+}
+
+/* Ticket Notch Cutout */
+.ticket-container {
+  position: relative;
+  background: #0b1120;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 1.25rem;
+  box-sizing: border-box;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(16, 185, 129, 0.25);
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+}
+
+.ticket-clip {
+  position: relative;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.ticket-notch-left, .ticket-notch-right {
+  position: absolute;
+  top: 58%;
+  width: 24px;
+  height: 24px;
+  background-color: #060913;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+}
+.ticket-notch-left {
+  left: -12px;
+}
+.ticket-notch-right {
+  right: -12px;
+}
+
+.ticket-divider {
+  border-top: 2px dashed rgba(255, 255, 255, 0.1);
+}
+
+/* Progress Ring Animation */
+.progress-ring__circle {
+  transition: stroke-dashoffset 0.8s ease-in-out;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+/* Mobile Frame Mockup */
+.phone-mockup-wrapper {
+  max-width: 440px;
+  margin: 0 auto;
+  border-radius: 40px;
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.25), 0 0 0 10px #1e293b;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+/* Table Near Alert Pulses & Animations */
+@keyframes urgent-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(249, 115, 22, 0);
+  }
+}
+
+.table-near-pulse {
+  animation: urgent-pulse 1.8s infinite;
+}
+
+@keyframes radar-ripple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.radar-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 2px solid #ea580c;
+  animation: radar-ripple 2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+  pointer-events: none;
+}
+
+/* WhatsApp Notification Preview */
+.whatsapp-card {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-left: 4px solid #10b981;
+}
+
+.badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Modal animation */
+.modal-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.6);
+  transition: opacity 0.25s ease-out;
+}
+
+.modal-content {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease-out;
+}
+
+/* Favorite Heart Pop Animation */
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.5) rotate(-15deg); }
+  100% { transform: scale(1); }
+}
+
+.favorite-btn.liking {
+  animation: heartPop 0.22s ease-out;
+}
+
+.favorite-btn.liking .heart-fill {
+  color: #f97316 !important;
+}
+
+
+/* Border clipping fixes */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+  margin: 0;
+}
+
+/* body min-height / safe-area insets merged into the single body rule above */
+
+/* Prevent wide content from pushing borders off-screen */
+.flex > *, .grid > * { min-width: 0; }
+
+/* Cards/tables: keep borders visible while allowing inner scroll */
+.overflow-x-auto { -webkit-overflow-scrolling: touch; }
+
+/* Utility: stop parents from prematurely clipping rounded borders, box
+   shadows, focus rings, or decorative notches on cards, headers and modals. */
+.overflow-visible { overflow: visible !important; }
+.overflow-x-visible { overflow-x: visible !important; }
+.overflow-y-visible { overflow-y: visible !important; }
+
+/* Password reveal toggle */
+input[type="password"], input[type="text"].pw-reveal {
+  padding-right: 44px;
+}
+input::-ms-reveal, input::-ms-clear {
+  display: none;
+}
+button[aria-label="Toggle password visibility"] {
+  z-index: 20;
+  cursor: pointer;
+  pointer-events: auto;
+}
+button[aria-label="Toggle password visibility"] svg,
+button[aria-label="Toggle password visibility"] i {
+  pointer-events: none;
+}
+
+/* ==========================================
+   App Launch Splash Screen
+   ========================================== */
+.splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  background: #0f172a;
+  color: #ffffff;
+  transition: opacity 0.3s ease;
+  -webkit-transition: opacity 0.3s ease;
+  will-change: opacity;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+.splash-overlay.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-overlay.is-hidden {
+  display: none;
+}
+
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  text-align: center;
+  padding: 1.5rem;
+  max-width: 90vw;
+}
+
+.splash-logo {
+  width: 96px;
+  height: 96px;
+  max-width: 96px;
+  max-height: 96px;
+  display: block;
+  border-radius: 22px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 24px rgba(15, 23, 42, 0.18));
+  animation: splashLogoPulse 0.75s ease-in-out infinite;
+}
+
+@keyframes splashLogoPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.92;
+  }
+}
+
+.splash-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.splash-title {
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.splash-title-accent {
+  color: #10b981;
+}
+
+.splash-badge {
+  display: inline-block;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.25rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid #6ee7b7;
+  text-transform: uppercase;
+}
+
+.splash-tagline {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #cbd5e1;
+  letter-spacing: 0.01em;
+}
+
+.splash-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.splash-loader-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #F97316;
+  animation: splashBounce 0.75s ease-in-out infinite;
+}
+
+.splash-loader-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.splash-loader-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes splashBounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-7px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo,
+  .splash-loader-dot {
+    animation: none !important;
+  }
+}
+
+/* ==========================================
+   Mobile Top Navbar (max-width 767px)
+   ========================================== */
+@media (max-width: 767px) {
+  header > .max-w-7xl {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
+
+/* Keep toggle buttons on a single line everywhere */
+#tabCustomer,
+#tabOwner {
+  white-space: nowrap;
+}
+
+/* Mumbai Area pills: single horizontal scrollable row */
+.area-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  /* Inner padding clears screen edges so the first/last pill borders are
+     never sliced off on narrow or notched mobile screens. */
+  padding: 8px max(16px, env(safe-area-inset-left)) 8px max(16px, env(safe-area-inset-right));
+  border-radius: 9999px;
+  white-space: nowrap;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.area-pill-row::-webkit-scrollbar {
+  display: none;
+}
+/* Hide scrollbars on horizontal pill rows without sacrificing scrollability */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.area-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ==========================================
+   WaitMate 3-View Redesign — Landing Page Components
+   ========================================== */
+.feature-card {
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.feature-card:hover {
+  transform: translateY(-2px);
+}
+.feature-body {
+  transition: max-height 0.4s ease;
+}
+.faq-item {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.faq-item:hover {
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.10);
+}
+.faq-body {
+  transition: max-height 0.4s ease;
+}
+.timeline-wrap {
+  position: relative;
+}
+
+/* ==========================================
+   Futuristic landing hero — obsidian canvas &
+   live ambient motion (grid + radar pulse)
+   ========================================== */
+@keyframes wmDrift {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.6; }
+  33% { transform: translate(14px, -10px) scale(1.08); opacity: 1; }
+  66% { transform: translate(-10px, 16px) scale(0.92); opacity: 0.5; }
+}
+.wm-drift {
+  animation: wmDrift 10s ease-in-out infinite;
+}
+
+@keyframes wmGridMove {
+  from { background-position: 0 0; }
+  to { background-position: 56px 56px; }
+}
+.wm-grid {
+  animation: wmGridMove 24s linear infinite;
+}
+
+@keyframes wmRadar {
+  0% { transform: scale(0.9); opacity: 0; }
+  40% { opacity: 0.5; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.wm-radar {
+  animation: wmRadar 7s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+}
+
+@keyframes wmShimmer {
+  to { background-position: 220% center; }
+}
+.wm-shimmer {
+  background: linear-gradient(90deg, #10b981, #22d3ee, #10b981);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: wmShimmer 5s linear infinite;
+}
+
+@keyframes wmFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+.wm-scroll-cue {
+  animation: wmFloat 3s ease-in-out infinite;
+}
+
+/* Scroll-reveal fade-up (IntersectionObserver toggles .revealed) */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 700ms ease, transform 700ms ease;
+}
+.reveal.revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+.reveal-hover {
+  transition: border-color 300ms ease, box-shadow 300ms ease, transform 200ms ease;
+}
+.reveal-hover:hover {
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  box-shadow: 0 0 34px rgba(16, 185, 129, 0.14) !important;
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-drift, .wm-grid, .wm-radar, .wm-shimmer, .wm-scroll-cue, .live-pulse {
+    animation: none !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none !important;
+  }
+}
+
+/* =========================================================================
+   App-Wide Light Theme — All-White Canvas with White Cards
+   Triggered by `data-theme="light"` on <html> / <body>.
+   Applies to ALL views: #landingView, #customerView, #ownerInterface,
+   #founderInterface.
+   Page canvas = pure white #FFFFFF. All content boxes/cards = #FFFFFF
+   with crisp borders (1px solid #CBD5E1) and soft shadows
+   (0 4px 16px rgba(0,0,0,0.06)). Headings/numbers = #0F172A, body text
+   = #1E293B, emerald accents = #059669. Dark mode untouched.
+   ========================================================================= */
+
+/* Zero-flash: apply light canvas at root before paint */
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+
+/* Page wrappers: pure white canvas (all views) */
+html[data-theme="light"] #mainContainer,
+html[data-theme="light"] #landingView,
+html[data-theme="light"] #customerView,
+html[data-theme="light"] #ownerInterface,
+html[data-theme="light"] #founderInterface {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+
+/* Section wrappers → white canvas (all views) */
+html[data-theme="light"] section,
+html[data-theme="light"] header,
+html[data-theme="light"] footer {
+  background-color: #FFFFFF !important;
+}
+
+/* Smooth full-page theme transition */
+html[data-theme="light"] #landingView,
+html[data-theme="light"] #customerView,
+html[data-theme="light"] #ownerInterface,
+html[data-theme="light"] #founderInterface,
+html[data-theme="light"] #landingView *,
+html[data-theme="light"] #customerView *,
+html[data-theme="light"] #ownerInterface *,
+html[data-theme="light"] #founderInterface * {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+/* ── ALL CONTENT BOXES / CARDS → WHITE with crisp border + soft shadow ── */
+html[data-theme="light"] [class*="bg-slate-"]:not(body),
+html[data-theme="light"] [class*="bg-[#060913]"],
+html[data-theme="light"] [class*="bg-emerald-950/"],
+html[data-theme="light"] .bg-emerald-500,
+html[data-theme="light"] .bg-white,
+html[data-theme="light"] [class*="bg-white/"],
+html[data-theme="light"] .glass-dark {
+  background-color: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* Ticket modal: hardcoded #0b1120 canvas (not a Tailwind class) */
+html[data-theme="light"] .ticket-container {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06) !important;
+}
+html[data-theme="light"] .ticket-notch-left,
+html[data-theme="light"] .ticket-notch-right {
+  background-color: #FFFFFF !important;
+}
+
+/* Dark gradient stops on cards (from/via/to-slate, from/to-[#060913]) —
+   not bg-* classes, so they need their own override → white. */
+html[data-theme="light"] [class*="from-slate-"],
+html[data-theme="light"] [class*="via-slate-"],
+html[data-theme="light"] [class*="to-slate-"],
+html[data-theme="light"] [class*="from-[#060913]"],
+html[data-theme="light"] [class*="to-[#060913]"] {
+  background-image: none !important;
+  background-color: #FFFFFF !important;
+}
+
+/* Crisp hairline borders on white cards */
+html[data-theme="light"] [class*="border-white/"],
+html[data-theme="light"] .border-slate-800,
+html[data-theme="light"] .border-slate-900,
+html[data-theme="light"] .border-slate-950,
+html[data-theme="light"] .border-slate-200,
+html[data-theme="light"] [class*="divide-white/"],
+html[data-theme="light"] [class*="divide-slate-"] {
+  border-color: #CBD5E1 !important;
+}
+
+/* ── PAGE-LEVEL TEXT on white canvas ── */
+/* Universal darken: headings, body copy, labels, numbers → legible on white
+   (beats inline styles; accent classes re-applied below). */
+html[data-theme="light"] * { color: #0F172A !important; }
+
+/* Hardcoded white toggle icons stay white on the black toggle button */
+html[data-theme="light"] #landingThemeToggle svg {
+  fill: #FFFFFF !important;
+  stroke: #FFFFFF !important;
+}
+
+/* Descriptions / body copy → #1E293B */
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .text-slate-300,
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500,
+html[data-theme="light"] .text-slate-600 {
+  color: #1E293B !important;
+}
+
+/* Emerald accents → #059669 (interactive actions stay obvious) */
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-400,
+html[data-theme="light"] .text-emerald-500,
+html[data-theme="light"] .text-emerald-600,
+html[data-theme="light"] .text-emerald-700,
+html[data-theme="light"] .text-emerald-900,
+html[data-theme="light"] .text-emerald-950,
+html[data-theme="light"] .text-cyan-400 {
+  color: #059669 !important;
+}
+html[data-theme="light"] .text-emerald-300 svg,
+html[data-theme="light"] .text-emerald-400 svg,
+html[data-theme="light"] .text-cyan-400 svg {
+  fill: #059669 !important;
+  stroke: #059669 !important;
+}
+
+/* White text on colored accents (emerald/orange/indigo buttons, pills,
+   gradients) stays white so the accents stay high-contrast. */
+html[data-theme="light"] .bg-emerald-600,
+html[data-theme="light"] .bg-orange-500,
+html[data-theme="light"] .bg-indigo-600,
+html[data-theme="light"] [class*="from-emerald"],
+html[data-theme="light"] [class*="to-emerald"],
+html[data-theme="light"] [class*="from-orange"],
+html[data-theme="light"] [class*="to-orange"] {
+  color: #FFFFFF !important;
+}
+
+/* ── Form placeholders ── */
+html[data-theme="light"] ::placeholder { color: #64748b !important; opacity: 1 !important; }
+html[data-theme="light"] ::-webkit-input-placeholder { color: #64748b !important; }
+html[data-theme="light"] ::-moz-placeholder { color: #64748b !important; }
+
+/* Ambient motion toned down for the light canvas */
+html[data-theme="light"] .wm-grid {
+  background-image: linear-gradient(to_right,rgba(16,185,129,0.015) 1px,transparent 1px),linear-gradient(to_bottom,rgba(16,185,129,0.015) 1px,transparent 1px) !important;
+  opacity: 0.5 !important;
+}
+html[data-theme="light"] .wm-radar { border-color: rgba(16,185,129,0.06) !important; }
+
+/* Toggle off emerald glows that compete with the light canvas */
+html[data-theme="light"] [class*="shadow-emerald"] { box-shadow: none !important; }
+
+/* ── Theme toggle button: SOLID BLACK in BOTH modes ── */
+#landingThemeToggle {
+  background-color: #000000 !important;
+  border-color: rgba(255,255,255,0.20) !important;
+  color: #FFFFFF !important;
+}
+#landingThemeToggle:hover {
+  border-color: rgba(255,255,255,0.50) !important;
+}
+html[data-theme="light"] #landingThemeToggle,
+html:not([data-theme="light"]) #landingThemeToggle {
+  background-color: #000000 !important;
+  border-color: rgba(255,255,255,0.20) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] #landingThemeToggle:hover,
+html:not([data-theme="light"]) #landingThemeToggle:hover {
+  border-color: rgba(255,255,255,0.50) !important;
+  color: #FFFFFF !important;
+}
+
+/* SVG icon swap — pure white icons in both modes */
+html[data-theme="light"] #landingThemeIconSun { display: none !important; }
+html[data-theme="light"] #landingThemeIconMoon { display: block !important; }
+html:not([data-theme="light"]) #landingThemeIconSun { display: block !important; }
+html:not([data-theme="light"]) #landingThemeIconMoon { display: none !important; }
+
+/* Customer App "Back to Overview" icon button — clean in both themes */
+html[data-theme="light"] #customerView .wm-back-btn {
+  background-color: #f1f5f9 !important;
+  border-color: rgba(226,232,240,0.70) !important;
+  color: #475569 !important;
+}
+html[data-theme="light"] #customerView .wm-back-btn:hover {
+  background-color: #e2e8f0 !important;
+  border-color: rgba(226,232,240,0.85) !important;
+  color: #0f172a !important;
+}
+
+

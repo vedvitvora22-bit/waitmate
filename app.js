@@ -229,30 +229,41 @@ function detectNewHostJoins(venueId) {
 }
 
 async function renderUnlockedHostStand(venueId, pwd) {
+  hostLoadStatus = 'loading';
+  const tbody = document.getElementById('hostQueueTableBody');
+  if (tbody) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" class="py-16 text-center">
+          <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-400"></i>
+          <p class="text-xs text-slate-400">Loading queue…</p>
+        </td>
+      </tr>
+    `;
+    if (window.lucide) lucide.createIcons();
+  }
   try {
-    const res = await fetch(`/api/host/queue/${venueId}`, {
+    const res = await fetchWithTimeout(`/api/host/queue/${venueId}`, {
       headers: { 'X-Restaurant-Password': pwd },
       cache: 'no-store'
     });
     if (res.status === 401) {
       clearHostPassword(venueId);
       openOwnerPasswordModal(venueId);
+      hostLoadStatus = 'error';
       return;
     }
     if (!res.ok) {
       let errMsg = 'Host API unavailable';
       try { const e = await res.json(); if (e && e.error) errMsg = e.error; } catch { /* ignore parse */ }
-      showToast(errMsg, 'error');
       throw new Error(errMsg);
     }
     let raw = {};
     try { raw = await res.json(); } catch (parseErr) { raw = {}; }
-    // If the backend returned an error-shaped body (e.g. { error: "..." }),
-    // surface it and fall back to local mock data instead of crashing.
     if (raw && typeof raw === 'object' && raw.error && !raw.restaurant && !raw.queue) {
-      showToast(raw.error || 'Host API returned an error.', 'error');
       throw new Error(raw.error || 'Host API error');
     }
+    hostLoadStatus = 'loaded';
     hostData = {
       restaurant: raw.restaurant || null,
       live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: 10, is_queue_open: true },
@@ -260,14 +271,17 @@ async function renderUnlockedHostStand(venueId, pwd) {
       queue: getSafeEntries(raw.queue)
     };
   } catch (err) {
-    const r = (allRestaurants || []).find(x => x.id === venueId) || (typeof fallbackRestaurants !== 'undefined' ? fallbackRestaurants : {});
-    const q = (typeof localMockQueues !== 'undefined' && localMockQueues[venueId]) ? localMockQueues[venueId] : [];
+    console.warn("Host stand API failed:", err);
+    hostLoadStatus = 'error';
     hostData = {
-      restaurant: r,
-      live_stats: r.live_stats || { queue_count: 0, estimated_wait_mins: 10, is_queue_open: true },
-      reliability: r.reliability || { score: 95, grade: 'A+' },
-      queue: getSafeEntries(q)
+      restaurant: (allRestaurants || []).find(x => x.id === venueId) || { name: 'Venue', address: '', category: '', image_url: '' },
+      live_stats: { queue_count: 0, estimated_wait_mins: 0, is_queue_open: false },
+      reliability: { score: 95, grade: 'A+' },
+      queue: []
     };
+    if (tbody) {
+      renderTableListError('hostQueueTableBody', "Couldn't load the queue. Check your connection and try again.", () => renderUnlockedHostStand(venueId, pwd));
+    }
   }
   detectNewHostJoins(venueId);
   const dirEl = document.getElementById('ownerVenueDirectory');
@@ -293,22 +307,50 @@ function showOwnerDirectory() {
 function renderOwnerDirectory() {
   const grid = document.getElementById('ownerDirectoryGrid');
   if (!grid) return;
-  const list = (allRestaurants && allRestaurants.length) ? allRestaurants : (typeof fallbackRestaurants !== 'undefined' ? fallbackRestaurants : []);
+
+  // Loading: restaurants still being fetched (initial load) → spinner, never empty.
+  if (!restaurantsLoaded && !restaurantsError) {
+    grid.innerHTML = `
+      <div class="col-span-full py-16 text-center bg-[#060913]">
+        <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-400"></i>
+        <p class="text-xs text-slate-400">Loading restaurant list…</p>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+  // Error: the fetch failed → permanent inline error with Retry, not an empty list.
+  if (restaurantsError) {
+    renderListError('ownerDirectoryGrid', "Couldn't load the restaurant list.", loadRestaurants);
+    return;
+  }
+  const list = allRestaurants;
+  if (list.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-full py-16 text-center bg-[#060913]">
+        <i data-lucide="inbox" class="w-12 h-12 text-slate-700 mx-auto mb-3"></i>
+        <h3 class="text-base font-bold text-white">No restaurants yet</h3>
+        <p class="text-xs text-slate-400 mt-1">Register a venue from the Founder center to appear here.</p>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
   grid.innerHTML = list.map(r => {
     const isUnlocked = Boolean(getSavedHostPassword(r.id));
     return `
       <div class="bg-slate-900/60 backdrop-blur-md border border-white/10 hover:border-emerald-400/40 rounded-2xl overflow-hidden flex flex-col justify-between transition-colors duration-300">
         <div>
           <div class="h-32 w-full bg-slate-950/80 relative overflow-hidden">
-            <img src="${r.image_url}" alt="${r.name}" class="w-full h-full object-cover">
-            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold ${isUnlocked ? 'bg-emerald-600 text-white' : 'bg-slate-900/80 text-white'}">
+            ${imageFor(r) ? `<img src="${imageFor(r)}" alt="${r.name}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'${escapeHtml(r.name)} placeholder\'>` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#9CA3AF]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-10 h-10 mb-2"><span class="text-xl font-bold tracking-tight">${(r.name || 'Venue').charAt(0).toUpperCase()}</span></div>`}
+            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full text-xs font-bold ${isUnlocked ? 'bg-emerald-600 text-white' : 'bg-slate-900/80 text-white'}">
               ${isUnlocked ? 'Unlocked' : 'Password Protected'}
             </span>
           </div>
           <div class="p-4">
             <h4 class="font-heading font-extrabold text-base text-white">${r.name}</h4>
             <p class="text-xs text-slate-400 mt-0.5">${r.category}</p>
-            <p class="text-[11px] text-slate-400 mt-2">${r.address}</p>
+            <p class="text-xs text-slate-400 mt-2">${r.address}</p>
           </div>
         </div>
         <div class="px-4 pb-4">
@@ -393,6 +435,9 @@ async function ensureHostAccess(venueId) {
 
 // Global Application State
 let allRestaurants = [];
+let restaurantsLoaded = false;
+let restaurantsError = false;
+let hostLoadStatus = 'idle'; // idle | loading | loaded | error
 let currentCategory = 'all';
 let currentCity = 'all';
 let currentArea = 'all';
@@ -412,9 +457,15 @@ let isSubmitting = false;   // submission lock for the Join Queue submit button
 let pollTimer = null;
 
 let acknowledgedAlertForTicket = null;
-let graceUntil = null;
+let ticketRequestId = 0;
+let pollBackoffMs = 15000;
 let lastTicketStatus = null;
 let selectedRestaurantId = null;
+
+// Hold countdown: computed from hold_remaining_ms minus time elapsed since the
+// response arrived (performance.now()). Never mixes phone clock with server_now.
+let holdRemainingAtArrivalMs = 0;
+let holdResponseArrivalPerfMs = 0;
 
 let currentHostVenueId = 'rest-1';
 let currentVenueQrId = null;
@@ -535,10 +586,12 @@ window.WaitMateBoot = (function () {
     var params = new URLSearchParams(window.location.search);
     if (params.get('founder') === '1') return true;
     if (params.get('ticket')) return true;
+    if (params.get('share')) return true;
     if (params.get('venue')) return true;
     var hash = (window.location.hash || '').toLowerCase();
     var path = (window.location.pathname || '/').toLowerCase();
     if (path === '/founder' || path.endsWith('/founder') || hash === '#founder') return true;
+    if (path.startsWith('/share/')) return true;
     return false;
   }
 
@@ -546,10 +599,12 @@ window.WaitMateBoot = (function () {
     var params = new URLSearchParams(window.location.search);
     var founder = params.get('founder') === '1';
     var ticket = params.get('ticket');
+    var share = params.get('share');
     var venue = params.get('venue');
     var hash = (window.location.hash || '').toLowerCase();
     var path = (window.location.pathname || '/').toLowerCase();
     var isFounderPath = path === '/founder' || path.endsWith('/founder') || hash === '#founder';
+    var isSharePath = path.startsWith('/share/');
     // Founder deep-links are handled in WaitMateBoot.start() (before the
     // splash hides) so the customer view never flashes. Only venue/ticket
     // deep-links are resolved here.
@@ -557,9 +612,18 @@ window.WaitMateBoot = (function () {
       try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
       if (typeof openJoinModal === 'function') openJoinModal(venue, 'walk_in');
     }
-    if (ticket && !(founder || isFounderPath)) {
+    if (share && !(founder || isFounderPath)) {
+      try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+      if (typeof openShareView === 'function') openShareView(share);
+    } else if (ticket && !(founder || isFounderPath)) {
       try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
       if (typeof openFriendPassTracker === 'function') openFriendPassTracker(ticket);
+    }
+    if (isSharePath && !(founder || isFounderPath)) {
+      try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+      var segs = window.location.pathname.split('/');
+      var token = segs[segs.length - 1];
+      if (token && typeof openShareView === 'function') openShareView(token);
     }
   }
 
@@ -897,7 +961,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  allRestaurants = JSON.parse(JSON.stringify(fallbackRestaurants));
+  allRestaurants = [];
   renderRestaurantsGrid();
 
   // Splash / landing are controlled exclusively by the inline boot script
@@ -983,448 +1047,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   lucide.createIcons();
 });
 
-// Seed / Fallback data focused on popular Indian dining hotspots
-const fallbackRestaurants = [
-  {
-    id: "rest-1",
-    name: "The Rameshwaram Cafe",
-    category: "Iconic South Indian & Filter Coffee",
-    type: "restaurant",
-    city: "Mumbai",
-    address: "Linking Road, Bandra West, Mumbai",
-    distance_km: 0.8,
-    price_range: "₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800&auto=format&fit=crop&q=80",
-    description: "Famous for crispy Ghee Podi Butter Dosa, Medu Vada, and authentic filter coffee. Ultra-fast token turnover with legendary standing crowds.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 96,
-      grade: "A+",
-      verdict: "Highly Reliable",
-      badge_color: "emerald",
-      avg_variance_mins: 1.9,
-      total_verified_checkins: 31,
-      on_time_pct: 77,
-      early_pct: 16,
-      slight_late_pct: 7,
-      severe_late_pct: 0,
-      recent_reviews: [
-        { promised: 10, actual: 9, rating: "spot_on", note: "Token called exactly when estimated. Sizzling hot ghee dosa ready!", time_ago: "10m ago" },
-        { promised: 15, actual: 12, rating: "faster", note: "Got in earlier than expected, host service was super efficient.", time_ago: "1h ago" },
-        { promised: 12, actual: 13, rating: "spot_on", note: "Filter coffee and podi idli was ready right on cue!", time_ago: "3h ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-2",
-    name: "Meghana Foods (Biryani & Andhra Meals)",
-    category: "Spicy Andhra Biryani & Thalis",
-    type: "restaurant",
-    city: "Mumbai",
-    address: "Senapati Bapat Marg, Lower Parel, Mumbai",
-    distance_km: 1.6,
-    price_range: "₹₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80",
-    description: "Legendary for Boneless Chicken Biryani, Paneer Biryani, and traditional Andhra meals. Massive weekend queues with high table turnover.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 92,
-      grade: "A",
-      verdict: "Very Dependable",
-      badge_color: "emerald",
-      avg_variance_mins: 2.8,
-      total_verified_checkins: 45,
-      on_time_pct: 71,
-      early_pct: 13,
-      slight_late_pct: 14,
-      severe_late_pct: 2,
-      recent_reviews: [
-        { promised: 20, actual: 23, rating: "slight_delay", note: "Slight wait for family AC booth, but Andhra biryani was phenomenal.", time_ago: "35m ago" },
-        { promised: 25, actual: 21, rating: "faster", note: "Host bumped us up as our party of 2 fit a high table immediately.", time_ago: "2h ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-3",
-    name: "Bademiya Street Kebab Truck & Rolls",
-    category: "Late-Night Charcoal Kebabs & Baida Roti",
-    type: "food_truck",
-    city: "Mumbai",
-    address: "Tulloch Road, Colaba, Mumbai",
-    distance_km: 0.5,
-    price_range: "₹₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&auto=format&fit=crop&q=80",
-    description: "Mumbai's iconic street food institution. Open-air charcoal-grilled mutton seekh, chicken bhuna rolls, and buttery rumali rotis.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 94,
-      grade: "A",
-      verdict: "Reliable Street Turnover",
-      badge_color: "emerald",
-      avg_variance_mins: 1.5,
-      total_verified_checkins: 52,
-      on_time_pct: 82,
-      early_pct: 10,
-      slight_late_pct: 8,
-      severe_late_pct: 0,
-      recent_reviews: [
-        { promised: 10, actual: 9, rating: "spot_on", note: "Rolls were piping hot and handed over as soon as token showed #1.", time_ago: "45m ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-4",
-    name: "Toit Brewpub & Kitchen",
-    category: "Craft Microbrewery & Woodfired Pizza",
-    type: "restaurant",
-    city: "Mumbai",
-    address: "Mathuradas Mill Compound, Lower Parel, Mumbai",
-    distance_km: 1.2,
-    price_range: "₹₹₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=800&auto=format&fit=crop&q=80",
-    description: "Mumbai's pioneer craft brewery famous for Tin Man, Basmati Blonde, and woodfired sourdough pizzas. High demand on weekend evenings.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 84,
-      grade: "B",
-      verdict: "Moderate Rush Delays",
-      badge_color: "amber",
-      avg_variance_mins: 5.4,
-      total_verified_checkins: 38,
-      on_time_pct: 55,
-      early_pct: 8,
-      slight_late_pct: 26,
-      severe_late_pct: 11,
-      recent_reviews: [
-        { promised: 30, actual: 35, rating: "slight_delay", note: "Table held up due to lingering group, but host kept us updated.", time_ago: "1h ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-5",
-    name: "Chai Sutta Bar & Bun Maska Express",
-    category: "Kulhad Chai, Bun Maska & Samosas",
-    type: "food_truck",
-    city: "Mumbai",
-    address: "Juhu Tara Road, Juhu, Mumbai",
-    distance_km: 0.4,
-    price_range: "₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=800&auto=format&fit=crop&q=80",
-    description: "Steaming hot ginger-elaichi kulhad chai, butter-loaded bun maska, and hot samosas. Ultra-rapid pickup queue popular among students.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 97,
-      grade: "A+",
-      verdict: "Highly Reliable",
-      badge_color: "emerald",
-      avg_variance_mins: 1.2,
-      total_verified_checkins: 30,
-      on_time_pct: 87,
-      early_pct: 10,
-      slight_late_pct: 3,
-      severe_late_pct: 0,
-      recent_reviews: [
-        { promised: 5, actual: 4, rating: "spot_on", note: "Fresh chai and bun maska handed over in 4 mins flat!", time_ago: "15m ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-6",
-    name: "Punjab Grill & Royal Tandoor",
-    category: "North Indian, Dal Makhani & Kebabs",
-    type: "restaurant",
-    city: "Mumbai",
-    address: "Palladium Mall, Lower Parel, Mumbai",
-    distance_km: 3.2,
-    price_range: "₹₹₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&auto=format&fit=crop&q=80",
-    description: "Opulent North Indian dining with slow-simmered Dal Makhani and tandoori platters. Highly volatile peak Saturday dinner queues.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 72,
-      grade: "C",
-      verdict: "Unpredictable Peak Waits",
-      badge_color: "rose",
-      avg_variance_mins: 12.0,
-      total_verified_checkins: 29,
-      on_time_pct: 34,
-      early_pct: 7,
-      slight_late_pct: 31,
-      severe_late_pct: 28,
-      recent_reviews: [
-        { promised: 35, actual: 52, rating: "severe_delay", note: "Quoted 35 mins, took nearly an hour during Saturday 9 PM rush.", time_ago: "2h ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-7",
-    name: "Britannia & Co. Restaurant",
-    category: "Parsi & Irani Heritage",
-    type: "restaurant",
-    city: "Mumbai",
-    address: "Wakefield House, Ballard Estate, Fort, Mumbai",
-    distance_km: 1.5,
-    price_range: "₹₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=800&auto=format&fit=crop&q=80",
-    description: "Legendary 1923 Parsi cafe famous for Mutton Berry Pulao, Sali Boti, and Caramel Custard.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 95,
-      grade: "A+",
-      verdict: "Highly Reliable",
-      badge_color: "emerald",
-      avg_variance_mins: 1.1,
-      total_verified_checkins: 42,
-      on_time_pct: 81,
-      early_pct: 12,
-      slight_late_pct: 7,
-      severe_late_pct: 0,
-      recent_reviews: [
-        { promised: 18, actual: 17, rating: "spot_on", note: "Mutton Berry Pulao arrived right on token time.", time_ago: "30m ago" },
-        { promised: 22, actual: 20, rating: "faster", note: "Sali Boti table ready earlier than quoted.", time_ago: "2h ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-8",
-    name: "Kyani & Co. Bakery & Cafe",
-    category: "Irani Cafe & Bakery",
-    type: "restaurant",
-    city: "Mumbai",
-    address: "Jer Mahal Estate, Dhobi Talao, Marine Lines, Mumbai",
-    distance_km: 0.6,
-    price_range: "₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&auto=format&fit=crop&q=80",
-    description: "Iconic South Mumbai Irani bakery serving fresh Bun Maska, Keema Pav, Mawa Cake, and Irani Chai.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 94,
-      grade: "A",
-      verdict: "Reliable Irani Turnover",
-      badge_color: "emerald",
-      avg_variance_mins: 1.4,
-      total_verified_checkins: 38,
-      on_time_pct: 79,
-      early_pct: 11,
-      slight_late_pct: 9,
-      severe_late_pct: 1,
-      recent_reviews: [
-        { promised: 12, actual: 11, rating: "spot_on", note: "Bun maska and Irani chai served piping hot on cue.", time_ago: "20m ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-9",
-    name: "Prithvi Cafe",
-    category: "Cafe & Outdoor Bistro",
-    type: "restaurant",
-    city: "Mumbai",
-    address: "Janki Kutir, Juhu Church Road, Juhu, Mumbai",
-    distance_km: 2.1,
-    price_range: "₹₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80",
-    description: "Bamboo-shaded theatre courtyard cafe in Juhu known for Irish Coffee, Suleimani Chai, and Amritsari Paratha.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 91,
-      grade: "A",
-      verdict: "Highly Reliable",
-      badge_color: "green",
-      avg_variance_mins: 2.3,
-      total_verified_checkins: 33,
-      on_time_pct: 73,
-      early_pct: 15,
-      slight_late_pct: 9,
-      severe_late_pct: 3,
-      recent_reviews: [
-        { promised: 15, actual: 16, rating: "spot_on", note: "Irish Coffee and paratha arrived right when promised.", time_ago: "55m ago" },
-        { promised: 18, actual: 21, rating: "slight_delay", note: "Weekend brunch crowd ran about 3 minutes late.", time_ago: "4h ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-10",
-    name: "Sardar Pav Bhaji Express Truck",
-    category: "Mumbai Street Food & Pav Bhaji",
-    type: "food_truck",
-    city: "Mumbai",
-    address: "Tardeo Road Junction, Mumbai Central, Mumbai",
-    distance_km: 2.8,
-    price_range: "₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1606491956689-2ea866880c84?w=800&auto=format&fit=crop&q=80",
-    description: "High-turnover Mumbai street food counter famous for extra-butter Pav Bhaji and Masala Tawa Pulao.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 89,
-      grade: "B",
-      verdict: "Moderate Variance",
-      badge_color: "amber",
-      avg_variance_mins: 4.0,
-      total_verified_checkins: 51,
-      on_time_pct: 62,
-      early_pct: 8,
-      slight_late_pct: 22,
-      severe_late_pct: 8,
-      recent_reviews: [
-        { promised: 8, actual: 10, rating: "slight_delay", note: "Lunch rush pav bhaji took 2 extra minutes, worth the wait.", time_ago: "15m ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-11",
-    name: "Juhu Tawa Junction",
-    category: "Pav Bhaji & Tawa Pulao",
-    type: "food_truck",
-    city: "Mumbai",
-    address: "Juhu Chowpatty, Juhu, Mumbai",
-    distance_km: 3.5,
-    price_range: "₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=800&auto=format&fit=crop&q=80",
-    description: "Legendary Juhu Chowpatty street food truck serving butter-loaded Pav Bhaji, Masala Tawa Pulao, and grilled sandwiches.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 94,
-      grade: "A",
-      verdict: "Reliable Beachside Turnover",
-      badge_color: "emerald",
-      avg_variance_mins: 1.8,
-      total_verified_checkins: 26,
-      on_time_pct: 77,
-      early_pct: 15,
-      slight_late_pct: 8,
-      severe_late_pct: 0,
-      recent_reviews: [
-        { promised: 9, actual: 8, rating: "spot_on", note: "Pav bhaji arrived right on time, butter was fresh!", time_ago: "5m ago" },
-        { promised: 12, actual: 10, rating: "faster", note: "Tawa pulao ready quicker than quoted. Great beach snack.", time_ago: "1h ago" }
-      ]
-    }
-  },
-  {
-    id: "rest-12",
-    name: "Bandra Woodfire Truck",
-    category: "Wood-Fired Pizza & Artisanal Sandwiches",
-    type: "food_truck",
-    city: "Mumbai",
-    address: "Chapel Road, Bandra West, Mumbai",
-    distance_km: 1.0,
-    price_range: "₹₹",
-    meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"],
-    image_url: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80",
-    description: "Gourmet wood-fired Neapolitan pizzas with fresh mozzarella, basil, and spicy fermented hot honey drizzle.",
-    live_stats: {
-      queue_count: 0,
-      total_waiting_people: 0,
-      estimated_wait_mins: 0,
-      algorithmic_wait_mins: 0,
-      has_manual_override: false,
-      is_queue_open: true
-    },
-    reliability: {
-      score: 88,
-      grade: "B",
-      verdict: "Artisan Quality With Some Variance",
-      badge_color: "amber",
-      avg_variance_mins: 4.5,
-      total_verified_checkins: 20,
-      on_time_pct: 55,
-      early_pct: 18,
-      slight_late_pct: 22,
-      severe_late_pct: 5,
-      recent_reviews: [
-        { promised: 18, actual: 22, rating: "slight_delay", note: "Pizza needed extra wood-fire time for perfect crust char.", time_ago: "25m ago" },
-        { promised: 15, actual: 12, rating: "faster", note: "Margherita came out early! Hot honey drizzle is a game changer.", time_ago: "2h ago" }
-      ]
-    }
-  }
-];
 
 // Local mock queues for offline or immediate client responsiveness
 // EMPTIED: no simulated / AI / fake guests are seeded. Only real human
@@ -1565,7 +1187,8 @@ function switchView(view) {
     landing: document.getElementById('landingView'),
     customer: document.getElementById('customerView'),
     host: document.getElementById('ownerInterface'),
-    founder: document.getElementById('founderInterface')
+    founder: document.getElementById('founderInterface'),
+    share: document.getElementById('shareView')
   };
   Object.keys(views).forEach(function (key) {
     var el = views[key];
@@ -1588,6 +1211,56 @@ function switchView(view) {
     renderRestaurantsGrid();
     renderCustomerPhonePill();
   }
+}
+
+// Open the read-only share view for a given share token (no stored token needed).
+// Fetches rank/wait/status only — never access_token — and renders no action buttons.
+async function openShareView(token) {
+  if (!token) {
+    showToast('No share token provided.', 'error');
+    switchView('landing');
+    return;
+  }
+  document.getElementById('shareView').classList.remove('hidden');
+  document.getElementById('shareView').style.display = 'block';
+  document.getElementById('landingView').classList.add('hidden');
+  document.getElementById('landingView').style.display = 'none';
+  document.getElementById('customerView').classList.add('hidden');
+  document.getElementById('customerView').style.display = 'none';
+  document.getElementById('ownerInterface').classList.add('hidden');
+  document.getElementById('ownerInterface').style.display = 'none';
+  document.getElementById('founderInterface').classList.add('hidden');
+  document.getElementById('founderInterface').style.display = 'none';
+  currentView = 'share';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (window.lucide) lucide.createIcons();
+
+  try {
+    const res = await fetch(`/api/queue/share/${encodeURIComponent(token)}`, { cache: 'no-store' });
+    if (res.status === 404) {
+      document.getElementById('shareRank').textContent = '#–';
+      document.getElementById('shareEta').textContent = '– mins';
+      document.getElementById('shareStatus').textContent = 'Not found';
+      document.getElementById('shareStatus').className = 'font-bold text-rose-500';
+      document.getElementById('shareTicketNumber').textContent = '#–';
+      document.getElementById('shareRestaurantName').textContent = '–';
+      return;
+    }
+    const data = await res.json();
+    document.getElementById('shareRank').textContent = '#' + (data.position_in_line ?? '–');
+    document.getElementById('shareEta').textContent = (data.estimated_remaining_mins ?? data.promised_wait_mins ?? '–') + ' mins';
+    document.getElementById('shareStatus').textContent = (data.status || 'waiting').charAt(0).toUpperCase() + (data.status || 'waiting').slice(1);
+    document.getElementById('shareTicketNumber').textContent = '#' + (data.ticket_number || '–');
+    document.getElementById('shareRestaurantName').textContent = data.restaurant_name || '–';
+  } catch (err) {
+    console.warn('Share view fetch failed:', err);
+  }
+}
+
+function closeShareView() {
+  document.getElementById('shareView').classList.add('hidden');
+  document.getElementById('shareView').style.display = 'none';
+  switchView('landing');
 }
 
 // =========================================================================
@@ -1871,21 +1544,62 @@ async function submitNewRestaurant(e) {
 let founderRestaurantsCache = [];
 let founderQueuesCache = [];
 let founderReviewsCache = [];
+let founderLoadStatus = 'idle'; // idle | loading | loaded | error
 let founderQueueView = 'active';
 let globalAnnouncementText = '';
+
+// Render loading rows into all three founder tables so none flashes empty first.
+function renderFounderLoadingRows() {
+  const tables = ['fndRestaurantsTable', 'fndLiveQueuesTable', 'fndRecentReviewsList'];
+  tables.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (id === 'fndRecentReviewsList') {
+      el.innerHTML = `<p class="text-slate-400 text-xs italic text-center py-8">Loading reviews…</p>`;
+    } else {
+      const cols = id === 'fndLiveQueuesTable' ? 8 : 5;
+      el.innerHTML = `<tr><td colspan="${cols}" class="py-16 text-center"><i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-400"></i><p class="text-xs text-slate-400">Loading…</p></td></tr>`;
+    }
+    if (window.lucide) lucide.createIcons();
+  });
+}
+
+// Render error rows into all three founder tables (permanent, with Retry).
+function renderFounderErrorRows() {
+  const tables = ['fndRestaurantsTable', 'fndLiveQueuesTable', 'fndRecentReviewsList'];
+  tables.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (id === 'fndRecentReviewsList') {
+      el.innerHTML = `<p class="text-xs text-rose-400 text-center py-8">Couldn't load reviews. <button class="ml-2 text-emerald-400 text-xs font-bold underline" aria-label="Retry reviews">Retry</button></p>`;
+      const btn = el.querySelector('button');
+      if (btn) btn.addEventListener('click', loadFounderDashboard);
+    } else {
+      const cols = id === 'fndLiveQueuesTable' ? 8 : 5;
+      el.innerHTML = `<tr><td colspan="${cols}" class="py-16 text-center"><i data-lucide="wifi-off" class="w-8 h-8 mx-auto mb-2 text-rose-400"></i><div class="text-base font-bold text-white">Couldn't load this</div><p class="text-xs text-slate-400 mt-1">Check your connection.</p><button class="mt-3 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" aria-label="Retry">Retry</button></td></tr>`;
+      const btn = el.querySelector('button');
+      if (btn) btn.addEventListener('click', loadFounderDashboard);
+    }
+    if (window.lucide) lucide.createIcons();
+  });
+}
 
 async function loadFounderDashboard() {
   if (!isFounderUnlocked()) { openFounderLoginModal(); return; }
   const headers = founderHeaders();
+  founderLoadStatus = 'loading';
+  // Render loading rows into every founder table so none flashes empty first.
+  renderFounderLoadingRows();
   let data = null;
   let analytics401 = false;
+  let founderFailed = false;
   try {
     const [analyticsRes, restaurantsRes, queuesRes, reviewsRes, settingsRes] = await Promise.allSettled([
-      fetch('/api/founder/analytics', { headers, cache: 'no-store' }),
-      fetch('/api/founder/restaurants', { headers, cache: 'no-store' }),
-      fetch('/api/founder/queues', { headers, cache: 'no-store' }),
-      fetch('/api/founder/reviews', { headers, cache: 'no-store' }),
-      fetch('/api/founder/settings', { headers, cache: 'no-store' })
+      fetchWithTimeout('/api/founder/analytics', { headers, cache: 'no-store' }),
+      fetchWithTimeout('/api/founder/restaurants', { headers, cache: 'no-store' }),
+      fetchWithTimeout('/api/founder/queues', { headers, cache: 'no-store' }),
+      fetchWithTimeout('/api/founder/reviews', { headers, cache: 'no-store' }),
+      fetchWithTimeout('/api/founder/settings', { headers, cache: 'no-store' })
     ]);
 
     if (analyticsRes.status === 'fulfilled') {
@@ -1932,14 +1646,18 @@ async function loadFounderDashboard() {
     ];
     for (const [name, res] of endpointChecks) {
       if (res.status === 'rejected') {
+        founderFailed = true;
         console.error(`[Founder] /api/founder/${name} request failed:`, res.reason);
       } else if (!res.value.ok) {
+        founderFailed = true;
         console.error(`[Founder] /api/founder/${name} returned HTTP ${res.value.status}`);
       }
     }
   } catch (err) {
+    founderFailed = true;
     console.error("Founder dashboard load failed:", err);
   }
+  founderLoadStatus = founderFailed ? 'error' : 'loaded';
   // Build the live summary from whichever source actually populated data, so the
   // dashboard never stays blank when the analytics endpoint is slow or returns
   // an error. Founder caches (dedicated endpoints) take priority.
@@ -2022,6 +1740,8 @@ function setFounderText(id, value) {
 }
 
 function renderFounderData(data) {
+  if (founderLoadStatus === 'loading') { renderFounderLoadingRows(); return; }
+  if (founderLoadStatus === 'error') { renderFounderErrorRows(); return; }
   const sum = data.summary || {};
   setFounderText('fndTotalVenues', sum.total_restaurants || 0);
   const venuesForOpen = data.restaurants || founderRestaurantsCache || [];
@@ -2051,27 +1771,27 @@ function renderFounderData(data) {
           <tr class="hover:bg-slate-50 transition">
             <td class="py-3 px-4">
               <div class="font-bold text-slate-900">${escapeHtml(r.name)}</div>
-              <div class="text-[11px] text-slate-600">📍 ${escapeHtml(r.city || 'Mumbai')} • ${escapeHtml(r.category || '')}</div>
+              <div class="text-xs text-slate-600">📍 ${escapeHtml(r.city || 'Mumbai')} • ${escapeHtml(r.category || '')}</div>
             </td>
             <td class="py-3 px-4">
-              <span class="badge-tag bg-slate-100 text-slate-700 uppercase font-semibold text-[10px]">
+              <span class="badge-tag bg-slate-100 text-slate-700 uppercase font-semibold text-xs">
                 ${r.type === 'food_truck' ? '🚚 Food Truck' : '🍽️ Dine-in'}
               </span>
               <span class="font-bold text-slate-700 ml-1">${escapeHtml(r.price_range)}</span>
               <div class="mt-1.5 flex flex-wrap gap-1">
-                ${((r.meal_times || ['Lunch','Dinner']).map((m) => `<span class="meal-tag px-1.5 py-0.5 rounded text-[9px] font-bold border bg-orange-50 text-orange-800 border-orange-100">${escapeHtml(m)}</span>`).join(''))}
+                ${((r.meal_times || ['Lunch','Dinner']).map((m) => `<span class="meal-tag px-1.5 py-0.5 rounded text-xs font-bold border bg-orange-50 text-orange-800 border-orange-100">${escapeHtml(m)}</span>`).join(''))}
               </div>
             </td>
             <td class="py-3 px-4">
               <div class="font-bold text-slate-900">${stats.queue_count} parties (${stats.total_waiting_people || 0} guests)</div>
-              <div class="text-[10px] text-slate-600">Wait: ~${stats.estimated_wait_mins}m ${stats.has_manual_override ? '<span class="text-orange-600 font-bold ml-1">Manual Override</span>' : ''}</div>
+              <div class="text-xs text-slate-600">Wait: ~${stats.estimated_wait_mins}m ${stats.has_manual_override ? '<span class="text-orange-600 font-bold ml-1">Manual Override</span>' : ''}</div>
             </td>
             <td class="py-3 px-4">
               <div class="flex items-center gap-1.5">
                 <span class="font-black ${rel.score >= 85 ? 'text-emerald-700' : rel.score >= 75 ? 'text-amber-700' : 'text-rose-700'}">${rel.score}%</span>
-                <span class="badge-tag ${rel.score >= 85 ? 'bg-emerald-50 text-emerald-800' : rel.score >= 75 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'} text-[10px] font-bold">Grade ${rel.grade}</span>
+                <span class="badge-tag ${rel.score >= 85 ? 'bg-emerald-50 text-emerald-800' : rel.score >= 75 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'} text-xs font-bold">Grade ${rel.grade}</span>
               </div>
-              <div class="text-[10px] text-slate-600">± ${rel.avg_variance_mins || 1.5}m variance</div>
+              <div class="text-xs text-slate-600">± ${rel.avg_variance_mins || 1.5}m variance</div>
             </td>
             <td class="py-3 px-4 text-right">
               <div class="flex items-center justify-end gap-1.5">
@@ -2098,16 +1818,16 @@ function renderFounderData(data) {
                 </button>
               </div>
               <div class="flex items-center justify-end gap-1.5 mt-1">
-                <input type="number" id="fnd-wait-${id}" min="0" max="180" placeholder="Wait" class="w-16 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] focus:ring-1 focus:ring-orange-500 focus:outline-none">
-                <button onclick="founderSetManualWait('${id}')" class="px-2 py-1 bg-orange-50 text-orange-700 rounded text-[10px] font-bold hover:bg-orange-100 border border-orange-200 transition">Set Wait</button>
-                <input type="number" id="fnd-score-${id}" min="0" max="100" placeholder="Score" class="w-14 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] focus:ring-1 focus:ring-emerald-500 focus:outline-none">
-                <button onclick="founderSetReliability('${id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded text-[10px] font-bold hover:bg-emerald-100 border border-emerald-200 transition">Set Score</button>
-                <button onclick="founderRecalculateReliability('${id}')" class="px-2 py-1 bg-slate-50 text-slate-600 rounded text-[10px] font-bold hover:bg-slate-100 border border-slate-200 transition">Recalc</button>
+                <input type="number" id="fnd-wait-${id}" min="0" max="180" placeholder="Wait" class="w-16 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                <button onclick="founderSetManualWait('${id}')" class="px-2 py-1 bg-orange-50 text-orange-700 rounded text-xs font-bold hover:bg-orange-100 border border-orange-200 transition">Set Wait</button>
+                <input type="number" id="fnd-score-${id}" min="0" max="100" placeholder="Score" class="w-14 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none">
+                <button onclick="founderSetReliability('${id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded text-xs font-bold hover:bg-emerald-100 border border-emerald-200 transition">Set Score</button>
+                <button onclick="founderRecalculateReliability('${id}')" class="px-2 py-1 bg-slate-50 text-slate-600 rounded text-xs font-bold hover:bg-slate-100 border border-slate-200 transition">Recalc</button>
               </div>
               <div class="flex items-center justify-end gap-1.5 mt-1">
-                <input type="text" id="fnd-ann-${id}" placeholder="Announcement" class="w-32 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-[10px] focus:ring-1 focus:ring-amber-500 focus:outline-none">
-                <button onclick="founderSetAnnouncement('${id}')" class="px-2 py-1 bg-amber-50 text-amber-700 rounded text-[10px] font-bold hover:bg-amber-100 border border-amber-200 transition">Publish</button>
-                <button onclick="founderSetAnnouncement('${id}', '')" class="px-2 py-1 bg-slate-100 text-slate-600 rounded text-[10px] hover:bg-slate-200 border border-slate-200 transition">Clear</button>
+                <input type="text" id="fnd-ann-${id}" placeholder="Announcement" class="w-32 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none">
+                <button onclick="founderSetAnnouncement('${id}')" class="px-2 py-1 bg-amber-50 text-amber-700 rounded text-xs font-bold hover:bg-amber-100 border border-amber-200 transition">Publish</button>
+                <button onclick="founderSetAnnouncement('${id}', '')" class="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs hover:bg-slate-200 border border-slate-200 transition">Clear</button>
               </div>
             </td>
           </tr>
@@ -2135,7 +1855,7 @@ function renderFounderData(data) {
         const channel = (q.channel || q['09_channel'] || 'remote').toLowerCase();
         const source = (q.source || '').toLowerCase();
         const isWalkIn = source === 'walk-in' || channel === 'walk_in';
-        const channelLabel = isWalkIn ? '🚶 Walk-In' : '📱 Remote';
+        const channelLabel = isWalkIn ? '📍 I\'m here now' : '📱 Remote';
         const channelClass = isWalkIn ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-indigo-100 text-indigo-700 border border-indigo-200';
         const id = q.id || q.ticket_number;
         const nameJs = jsEscape(q.customer_name || '');
@@ -2146,39 +1866,39 @@ function renderFounderData(data) {
             <td class="py-2.5 px-4 font-medium text-slate-800">${escapeHtml(q.restaurant_name)}</td>
             <td class="py-2.5 px-4">
               <div class="font-bold text-slate-900">${escapeHtml(q.customer_name)}</div>
-              <div class="text-[10px] text-slate-600">${q.phone ? escapeHtml(formatIndiaPhone(q.phone)) : '—'}</div>
+              <div class="text-xs text-slate-600">${q.phone ? escapeHtml(formatIndiaPhone(q.phone)) : '—'}</div>
             </td>
             <td class="py-2.5 px-4">
               <div class="text-slate-800 font-medium">${Number(q.party_size || 0)} guests</div>
-              <div class="text-[10px] text-slate-600">Promised ~${q.promised_wait_mins || q.estimated_wait_mins || 0}m</div>
+              <div class="text-xs text-slate-600">Promised ~${q.promised_wait_mins || q.estimated_wait_mins || 0}m</div>
             </td>
             <td class="py-2.5 px-4">${statusBadge}</td>
             <td class="py-2.5 px-4 text-center">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${channelClass}">${channelLabel}</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold border ${channelClass}">${channelLabel}</span>
             </td>
             <td class="py-2.5 px-4 text-center">
-              <div class="text-[10px] text-slate-600 font-sans">${escapeHtml(q.joined_time_ist || '—')}</div>
-              <div class="text-[10px] ${q.notified_time_ist ? 'text-emerald-700 font-medium' : 'text-slate-600'}">${escapeHtml(q.notified_time_ist || '—')}</div>
+              <div class="text-xs text-slate-600 font-sans">${escapeHtml(q.joined_time_ist || '—')}</div>
+              <div class="text-xs ${q.notified_time_ist ? 'text-emerald-700 font-medium' : 'text-slate-600'}">${escapeHtml(q.notified_time_ist || '—')}</div>
             </td>
             <td class="py-2.5 px-4 text-right">
               <div class="flex items-center justify-end gap-1.5">
                 ${q.status !== 'notified' && q.status !== 'seated' && q.status !== 'no_show' && q.status !== 'cancelled' ? `
-                  <button onclick="founderQueueAction('${id}', 'notify')" class="px-2 py-1 bg-orange-500 hover:bg-orange-600 text-white rounded text-[10px] font-bold transition shadow-xs flex items-center gap-1">
+                  <button onclick="founderQueueAction('${id}', 'notify')" class="px-2 py-1 bg-orange-500 hover:bg-orange-600 text-white rounded text-xs font-bold transition shadow-xs flex items-center gap-1">
                     <i data-lucide="bell" class="w-2.5 h-2.5"></i> Notify
                   </button>
                 ` : ''}
                 ${q.status !== 'seated' && q.status !== 'no_show' && q.status !== 'cancelled' ? `
-                  <button onclick="founderQueueAction('${id}', 'seat')" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold transition shadow-xs flex items-center gap-1">
+                  <button onclick="founderQueueAction('${id}', 'seat')" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold transition shadow-xs flex items-center gap-1">
                     <i data-lucide="check" class="w-2.5 h-2.5"></i> Seat
                   </button>
                 ` : ''}
-                <button onclick="founderQueueAction('${id}', 'remove')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-[10px] font-bold transition flex items-center gap-1" title="Mark no-show / remove">
+                <button onclick="founderQueueAction('${id}', 'remove')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-bold transition flex items-center gap-1" title="Mark no-show / remove">
                   <i data-lucide="user-x" class="w-2.5 h-2.5"></i> Remove
                 </button>
-                <button onclick="founderEditPartySize('${id}')" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-[10px] font-bold hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1">
+                <button onclick="founderEditPartySize('${id}')" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-bold hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1">
                   <i data-lucide="edit-3" class="w-2.5 h-2.5"></i> Size
                 </button>
-                <button onclick="founderReorderTicket('${id}', '${jsEscape(q.restaurant_id || '')}')" class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded text-[10px] font-bold hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1" title="Move to a new position in line">
+                <button onclick="founderReorderTicket('${id}', '${jsEscape(q.restaurant_id || '')}')" class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded text-xs font-bold hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1" title="Move to a new position in line">
                   <i data-lucide="arrows-up-down" class="w-2.5 h-2.5"></i> Order
                 </button>
               </div>
@@ -2200,7 +1920,7 @@ function renderFounderData(data) {
   if (reviewList) {
     if (reviews.length > 0) {
       reviewList.innerHTML = `
-        <table class="w-full text-left text-[10px]">
+        <table class="w-full text-left text-xs">
           <thead>
             <tr class="text-slate-500 font-bold uppercase tracking-wider mb-2 border-b border-slate-200 pb-1">
               <th class="pb-1 pr-2">Guest</th>
@@ -2226,10 +1946,10 @@ ${reviews.map(rev => {
                   <td class="py-2 px-2 text-slate-600 italic max-w-[34px] overflow-hidden text-overflow-ellipsis whitespace-nowrap" title="${escapeHtml(rev.review_comment || rev.comment || '')}">${escapeHtml(rev.review_comment || rev.comment || '—')}</td>
                   <td class="py-2 px-2 text-center text-slate-500">${escapeHtml(ts)}</td>
                   <td class="py-2 px-2 text-right">
-                    <button onclick="founderDeleteReview('${id}', '${jsEscape(rev.restaurant_id || '')}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded text-[9px] font-bold hover:bg-rose-100 border border-rose-200 flex items-center justify-center gap-1">
+                    <button onclick="founderDeleteReview('${id}', '${jsEscape(rev.restaurant_id || '')}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded text-xs font-bold hover:bg-rose-100 border border-rose-200 flex items-center justify-center gap-1">
                       <i data-lucide="trash-2" class="w-2.5 h-2.5"></i> Delete
                     </button>
-                    <button onclick="founderEditReview('${id}', '${jsEscape(rev.restaurant_id || '')}')" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-[9px] font-bold hover:bg-blue-100 border border-blue-200 flex items-center justify-center gap-1">
+                    <button onclick="founderEditReview('${id}', '${jsEscape(rev.restaurant_id || '')}')" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-bold hover:bg-blue-100 border border-blue-200 flex items-center justify-center gap-1">
                       <i data-lucide="edit-3" class="w-2.5 h-2.5"></i> Edit
                     </button>
                   </td>
@@ -2238,7 +1958,7 @@ ${reviews.map(rev => {
             }).join('')}
           </tbody>
         </table>
-        <p class="text-[10px] text-slate-600 mt-3 text-center">Delete a fake/spam review → that restaurant's Reliability Score™ is recalculated from the remaining reviews automatically.</p>
+        <p class="text-xs text-slate-600 mt-3 text-center">Delete a fake/spam review → that restaurant's Reliability Score™ is recalculated from the remaining reviews automatically.</p>
       `;
     } else {
       reviewList.innerHTML = `<p class="text-xs text-slate-600 text-center py-6">No diner reviews yet</p>`;
@@ -2299,6 +2019,69 @@ const STALE_SHARED_COVER_IMAGES = new Set([
   'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&auto=format&fit=crop&q=80',
   'https://images.unsplash.com/photo-1606491956689-2ea866880c84?w=800&auto=format&fit=crop&q=80',
 ]);
+
+// Inline id → original Unsplash cover-image map (recovered from the removed
+// fallbackRestaurants seed). Live records that lack image_url are filled by
+// matching restaurant id, then by normalized name; anything not in the map
+// keeps the plate placeholder. A record's own image_url always wins.
+const IMAGES_BY_ID = {
+  'rest-1': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800&auto=format&fit=crop&q=80',
+  'rest-2': 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80',
+  'rest-3': 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&auto=format&fit=crop&q=80',
+  'rest-4': 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=800&auto=format&fit=crop&q=80',
+  'rest-5': 'https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=800&auto=format&fit=crop&q=80',
+  'rest-6': 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&auto=format&fit=crop&q=80',
+  'rest-7': 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=800&auto=format&fit=crop&q=80',
+  'rest-8': 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&auto=format&fit=crop&q=80',
+  'rest-9': 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80',
+  'rest-10': 'https://images.unsplash.com/photo-1606491956689-2ea866880c84?w=800&auto=format&fit=crop&q=80',
+  'rest-11': 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=800&auto=format&fit=crop&q=80',
+  'rest-12': 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80',
+};
+
+function normalizeName(name) {
+  if (!name) return '';
+  return String(name).toLowerCase().trim().replace(/\s+/g, ' ').replace(/[^a-z0-9 ]/g, '');
+}
+
+// Fallback names keyed by id, so IMAGES_BY_NAME can be keyed by normalized name.
+const FALLBACK_NAMES = {
+  'rest-1': 'The Rameshwaram Cafe',
+  'rest-2': 'Meghana Foods (Biryani & Andhra Meals)',
+  'rest-3': 'Bademiya Street Kebab Truck & Rolls',
+  'rest-4': 'Toit Brewpub & Kitchen',
+  'rest-5': 'Chai Sutta Bar & Bun Maska Express',
+  'rest-6': 'Punjab Grill & Royal Tandoor',
+  'rest-7': 'Britannia & Co. Restaurant',
+  'rest-8': 'Kyani & Co. Bakery & Cafe',
+  'rest-9': 'Prithvi Cafe',
+  'rest-10': 'Sardar Pav Bhaji Express Truck',
+  'rest-11': 'Juhu Tawa Junction',
+  'rest-12': 'Bandra Woodfire Truck',
+};
+
+const IMAGES_BY_NAME = (() => {
+  const out = {};
+  for (const [id, url] of Object.entries(IMAGES_BY_ID)) {
+    out[normalizeName(FALLBACK_NAMES[id])] = url;
+  }
+  return out;
+})();
+
+// 12 restaurants in the map. If the live DB holds 13, the 13th uses its own
+// image_url when present, otherwise the plate placeholder (see renderRestaurantsGrid).
+function imageFor(restaurant) {
+  if (!restaurant) return '';
+  // 1. A record's own image_url always wins.
+  if (restaurant.image_url) return restaurant.image_url;
+  // 2. Match by id.
+  if (restaurant.id && IMAGES_BY_ID[restaurant.id]) return IMAGES_BY_ID[restaurant.id];
+  // 3. Match by normalized name (lowercase, trimmed, collapsed whitespace, punctuation stripped).
+  if (restaurant.name && IMAGES_BY_NAME[normalizeName(restaurant.name)]) {
+    return IMAGES_BY_NAME[normalizeName(restaurant.name)];
+  }
+  return '';
+}
 function normalizeCoverImages(list) {
   for (const r of list) {
     const canonical = CANONICAL_COVER_IMAGES[r.id];
@@ -2309,16 +2092,121 @@ function normalizeCoverImages(list) {
   return list;
 }
 
-async function loadRestaurants() {
+// fetch with a ~10 second timeout so a hanging request ends in the error state
+// instead of spinning forever.
+async function fetchWithTimeout(url, opts = {}, ms = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
   try {
-    const res = await fetch('/api/restaurants', { cache: 'no-store' });
+    return await fetch(url, { ...opts, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Shows a short "You're offline" notice when the browser reports no connection.
+function showOfflineNotice() {
+  if (!navigator || typeof navigator.onLine !== 'boolean' || navigator.onLine) return;
+  if (document.getElementById('wmOfflineNotice')) return;
+  const notice = document.createElement('div');
+  notice.id = 'wmOfflineNotice';
+  notice.className = 'fixed top-0 left-0 right-0 z-50 px-4 py-2 text-center bg-[#0B0B0B] text-slate-200 text-xs font-bold border-b border-slate-700';
+  notice.textContent = 'You\'re offline. Showing nothing new until you reconnect.';
+  document.body.insertBefore(notice, document.body.firstChild);
+}
+if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  showOfflineNotice();
+}
+window.addEventListener('online', () => {
+  const n = document.getElementById('wmOfflineNotice');
+  if (n) n.remove();
+});
+window.addEventListener('offline', showOfflineNotice);
+
+// List loading / empty / error state helper. Every list lives in exactly one of
+// four states so a failed load never looks like an empty list, and the empty
+// state never flashes before the first load finishes.
+const LIST_STATE = {};
+
+function setListHtml(containerId, html) {
+  const el = document.getElementById(containerId);
+  if (el) el.innerHTML = html;
+}
+
+function renderListLoading(containerId, msg = "Loading…") {
+  LIST_STATE[containerId] = { state: 'loading', loaded: false };
+  setListHtml(containerId, `
+    <div class="col-span-full py-16 text-center">
+      <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-400"></i>
+      <p class="text-xs text-slate-400">${msg}</p>
+    </div>
+  `);
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderListEmpty(containerId, msg) {
+  LIST_STATE[containerId] = { state: 'empty', loaded: true };
+  setListHtml(containerId, `
+    <div class="col-span-full py-16 text-center bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white/10 p-8">
+      <i data-lucide="inbox" class="w-12 h-12 text-slate-500 mx-auto mb-3"></i>
+      <h3 class="text-base font-bold text-white">${msg}</h3>
+      <p class="text-xs text-slate-400 mt-1">Try again later or check your connection.</p>
+    </div>
+  `);
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderListError(containerId, msg, onRetry) {
+  LIST_STATE[containerId] = { state: 'error', loaded: true };
+  const retryHtml = typeof onRetry === 'function'
+    ? `<button class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" aria-label="Retry">Retry</button>`
+    : `<button onclick="${onRetry || 'loadRestaurants()'}" class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">Retry</button>`;
+  setListHtml(containerId, `
+    <div class="col-span-full py-16 text-center bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white/10 p-8">
+      <i data-lucide="wifi-off" class="w-12 h-12 text-rose-400 mx-auto mb-3"></i>
+      <h3 class="text-base font-bold text-white">Couldn't load this</h3>
+      <p class="text-xs text-slate-400 mt-1">${msg}</p>
+      ${retryHtml}
+    </div>
+  `);
+  if (window.lucide) lucide.createIcons();
+  if (typeof onRetry === 'function') {
+    const btn = document.getElementById(containerId) && document.getElementById(containerId).querySelector('button');
+    if (btn) btn.addEventListener('click', () => onRetry());
+  }
+}
+
+// Table-list variant: renders a single full-width row inside a <tbody>.
+function renderTableListError(tbodyId, msg, onRetry) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  LIST_STATE[tbodyId] = { state: 'error', loaded: true };
+  const cols = tbody.closest('table') ? tbody.closest('table').querySelector('thead tr').children.length : 7;
+  tbody.innerHTML = `
+    <tr>
+      <td colspan="${cols}" class="py-12 text-center">
+        <i data-lucide="wifi-off" class="w-8 h-8 mx-auto mb-2 text-rose-400"></i>
+        <div class="text-base font-bold text-white">Couldn't load this</div>
+        <p class="text-xs text-slate-400 mt-1">${msg}</p>
+        <button class="mt-3 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" aria-label="Retry">Retry</button>
+      </td>
+    </tr>
+  `;
+  if (window.lucide) lucide.createIcons();
+  const btn = tbody.querySelector('button');
+  if (btn && typeof onRetry === 'function') btn.addEventListener('click', onRetry);
+}
+
+async function loadRestaurants() {
+  renderListLoading('restaurantsGrid', "Loading live restaurants & queues…");
+  try {
+    const res = await fetchWithTimeout('/api/restaurants', { cache: 'no-store' });
     if (!res.ok) throw new Error('API response not ok');
     const data = await res.json();
     // If the backend returned an error-shaped body (e.g. { error: "..." })
     // with HTTP 200, surface it and fall back to offline data instead of
     // rendering an empty grid or crashing on .find()/filter().
     if (data && typeof data === 'object' && data.error && !Array.isArray(data.restaurants)) {
-      showToast(data.error || 'Unable to load restaurants.', 'error');
       throw new Error(data.error || 'Unable to load restaurants');
     }
     allRestaurants = getSafeEntries(data);
@@ -2349,31 +2237,21 @@ async function loadRestaurants() {
     }
     
     normalizeCoverImages(allRestaurants);
+    restaurantsLoaded = true;
+    restaurantsError = false;
     renderRestaurantsGrid();
     populateHostDropdown();
     // Simulation worker disabled: queue is 100% human-driven; no background tick.
     triggerBackgroundSimTick();
 
   } catch (err) {
-    console.warn("Using offline/fallback data for restaurants:", err);
-    allRestaurants = JSON.parse(JSON.stringify(fallbackRestaurants));
+    console.warn("Restaurants API failed:", err);
+    allRestaurants = [];
+    restaurantsLoaded = true;
+    restaurantsError = true;
     const banner = document.getElementById('globalNetworkBanner');
     if (banner) banner.classList.add('hidden');
-
-    // Merge custom venues even in fallback mode
-    const customVenues = JSON.parse(localStorage.getItem('waitmate_custom_venues') || '[]');
-    if (customVenues.length > 0) {
-      allRestaurants = [...allRestaurants, ...customVenues];
-    }
-    
-    // Filter deleted venues even in fallback mode
-    const deletedVenues = JSON.parse(localStorage.getItem('waitmate_deleted_venues') || '[]');
-    if (deletedVenues.length > 0) {
-      allRestaurants = allRestaurants.filter(r => !deletedVenues.includes(r.id));
-    }
-    
-    normalizeCoverImages(allRestaurants);
-    renderRestaurantsGrid();
+    renderRestaurantsError();
     populateHostDropdown();
   }
 }
@@ -2464,6 +2342,17 @@ function areaMatches(r, area) {
 function renderRestaurantsGrid() {
   const container = document.getElementById('restaurantsGrid');
   if (!container) return;
+  // If the last load failed, keep the permanent inline error state visible
+  // instead of overwriting it with an empty-looking grid.
+  if (restaurantsError) {
+    renderRestaurantsError();
+    return;
+  }
+  // If the first load hasn't finished yet, don't flash an empty grid.
+  if (!restaurantsLoaded && !restaurantsError) {
+    renderListLoading('restaurantsGrid', "Loading live restaurants & queues…");
+    return;
+  }
 
   let filtered = allRestaurants.filter(r => {
     if (currentCity !== 'all' && (r.city || 'Mumbai') !== currentCity) return false;
@@ -2522,21 +2411,23 @@ function renderRestaurantsGrid() {
 
   container.innerHTML = filtered.map(r => {
     const isTruck = r.type === 'food_truck';
-    const rel = r.reliability || { score: 95, grade: 'A+', avg_variance_mins: 1.5 };
-    const stats = r.live_stats || { estimated_wait_mins: 10, queue_count: 0, total_waiting_people: 0, is_queue_open: true };
+    const rel = r.reliability || { score: 95, grade: 'A', avg_variance_mins: 1.5 };
+    const stats = r.live_stats || { queue_count: 0, total_waiting_people: 0, is_queue_open: true };
 
     // Live Peak Rush Crowd Indicator
     const parties = stats.active_parties != null ? stats.active_parties : stats.queue_count;
-    const wait = stats.estimated_wait_mins || 0;
-    let rushBadgeClass = "text-emerald-400 bg-emerald-900/30 border border-emerald-500/40";
+    const wait = stats.estimated_wait_mins;
+    const waitText = wait != null && wait > 0 ? `${wait} min` : '—';
+    const waitLabel = wait != null && wait > 0 ? 'Estimated wait' : 'Wait unavailable';
+    let rushBadgeClass = "wm-chip text-xs border-[#374151] text-slate-300 bg-[#11182A]";
     let rushIcon = "🟢";
     let rushLabel = "Walk right in";
-    if (parties >= 4 || wait >= 20) {
-      rushBadgeClass = "text-rose-400 bg-rose-900/30 border border-rose-500/40";
+    if (parties >= 4 || (wait != null && wait >= 20)) {
+      rushBadgeClass = "wm-chip text-xs border-rose-500/40 text-rose-400 bg-rose-900/20";
       rushIcon = "🔴";
       rushLabel = "Peak Rush";
-    } else if (parties >= 1 || (wait > 0 && wait < 20)) {
-      rushBadgeClass = "text-amber-400 bg-amber-900/30 border border-amber-500/40";
+    } else if (parties >= 1 || (wait != null && wait > 0 && wait < 20)) {
+      rushBadgeClass = "wm-chip text-xs border-amber-500/40 text-amber-400 bg-amber-900/20";
       rushIcon = "🟠";
       rushLabel = "Filling fast";
     }
@@ -2554,38 +2445,40 @@ function renderRestaurantsGrid() {
 
     const isCurrentInQueue = activeTicketData && activeTicketData.restaurant_id === r.id && ['waiting', 'notified', 'delayed'].includes(activeTicketData.status);
 
+    const initial = (r.name || 'Venue').charAt(0).toUpperCase();
+
     return `
-      <div class="bg-slate-900/60 backdrop-blur-md border border-white/10 hover:border-emerald-400/40 rounded-2xl overflow-hidden flex flex-col group transition-colors duration-300">
+      <div class="wm-card w-full bg-white border-[#E5E7EB] overflow-hidden flex flex-col group transition-colors duration-300">
         
         <!-- Image Header -->
-        <div class="relative h-44 overflow-hidden bg-slate-950/80">
-          <img src="${r.image_url}" alt="${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80'">
+        <div class="relative h-44 overflow-hidden bg-[#F3F4F6]">
+          ${imageFor(r) ? `<img src="${imageFor(r)}" alt="Cover photo of ${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'Cover photo of ${r.name} (placeholder)\'" width="100%" height="176">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#6B7280]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-14 h-14 mb-2" loading="lazy"><span class="text-2xl font-bold tracking-tight">${initial}</span></div>`}
           
           <!-- Gradient overlay -->
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/20"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-white/60 via-transparent to-black/10"></div>
 
           <!-- Top Pills -->
           <div class="absolute top-3 right-3 flex items-center gap-1.5 z-10">
-            <span class="badge-tag bg-slate-900/80 backdrop-blur text-white text-[10px] font-bold uppercase tracking-wider">
+            <span class="wm-chip text-xs px-2 py-1 uppercase tracking-wider">
               ${isTruck ? '🚚 Food Truck' : '🍽️ Dine-in'}
             </span>
-            <span class="badge-tag bg-white/10 border border-white/20 text-slate-200 text-[10px] font-bold">
+            <span class="wm-chip text-xs px-2 py-1">
               ${r.price_range}
             </span>
-            <span class="badge-tag bg-orange-500/90 text-white text-[10px] font-bold">
+            <span class="wm-chip text-xs px-2 py-1 text-[#0B0B0B]">
               📍 ${r.city || 'Mumbai'}
             </span>
           </div>
 
           <!-- Favorite / Bookmark Heart (top-left of cover image, opposite Reliability Score pill) -->
-          <button onclick="toggleFavorite('${r.id}', this)" class="favorite-btn absolute top-3 left-3 w-9 h-9 rounded-full bg-white/5 backdrop-blur-md flex items-center justify-center text-white shadow-md border border-white/20 transition-transform active:scale-90 hover:bg-white/10 z-20" aria-label="${isFavorite(r.id) ? 'Remove from Favorites' : 'Add to Favorites'}" title="${isFavorite(r.id) ? 'Saved ♥' : 'Save to Favorites'}" id="fav-btn-${r.id}">
-            <span id="heart-icon-${r.id}" class="text-2xl leading-none ${isFavorite(r.id) ? 'text-orange-500' : 'text-slate-400'}">${isFavorite(r.id) ? '♥' : '♡'}</span>
+          <button onclick="toggleFavorite('${r.id}', this)" class="favorite-btn absolute top-3 left-3 w-9 h-9 rounded-full bg-white/80 flex items-center justify-center text-[#0B0B0B] shadow-sm border border-[#E5E7EB] transition-transform active:scale-90 hover:bg-white z-20" aria-label="${isFavorite(r.id) ? 'Remove from Favorites' : 'Add to Favorites'}" title="${isFavorite(r.id) ? 'Saved ♥' : 'Save to Favorites'}" id="fav-btn-${r.id}">
+            <span id="heart-icon-${r.id}" class="text-2xl leading-none ${isFavorite(r.id) ? 'text-[#C6F432]' : 'text-[#9CA3AF]'}">${isFavorite(r.id) ? '♥' : '♡'}</span>
           </button>
 
           <!-- Bottom Venue Title inside Image -->
           <div class="absolute bottom-3 left-3 right-3">
-            <h3 class="font-heading font-extrabold text-lg text-white leading-tight drop-shadow-sm">${r.name}</h3>
-            <p class="text-xs text-slate-400 font-medium">${r.category}</p>
+            <h3 class="font-heading font-extrabold text-lg text-[#0B0B0B] leading-tight">${r.name}</h3>
+            <p class="text-xs text-[#6B7280] font-medium">${r.category}</p>
           </div>
 
         </div>
@@ -2593,45 +2486,45 @@ function renderRestaurantsGrid() {
         <!-- Card Body -->
         <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
           
-          <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+          <p class="text-xs text-[#6B7280] line-clamp-2 leading-relaxed">
             ${r.description}
           </p>
 
           <div class="flex items-center justify-end pt-1">
-            <button onclick="openWaitInfoModal()" class="text-[10px] font-bold text-slate-400 hover:text-white flex items-center gap-1 transition" aria-label="How wait times work">
-              <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400"></i> How wait times work
+            <button onclick="openWaitInfoModal()" class="text-xs font-bold text-[#6B7280] hover:text-[#0B0B0B] flex items-center gap-1 transition" aria-label="How wait times work">
+              <i data-lucide="info" class="w-3.5 h-3.5 text-[#6B7280]"></i> How wait times work
             </button>
           </div>
           <!-- Wait & Reliability Metric Strip -->
-          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+          <div class="grid grid-cols-2 gap-3 pt-3 border-t border-[#E5E7EB]">
             
             <!-- Live Wait Time -->
-            <div class="bg-orange-900/15 rounded-xl p-3 border border-orange-500/30 flex flex-col justify-center">
-              <span class="text-[10px] font-bold text-orange-400 uppercase tracking-wider flex items-center gap-1">
-                <i data-lucide="clock" class="w-3 h-3 text-orange-400"></i> Estimated Wait
+            <div class="rounded-xl p-3 border border-[#E5E7EB] bg-[#F9FAFB] flex flex-col justify-center">
+              <span class="text-xs font-bold text-[#6B7280] uppercase tracking-wider flex items-center gap-1">
+                <i data-lucide="clock" class="w-3 h-3 text-[#6B7280]"></i> ${waitLabel}
               </span>
-              <div class="text-xl font-heading font-black text-orange-300 mt-0.5 font-mono tabular-nums">
-                ${stats.estimated_wait_mins > 0 ? `${stats.estimated_wait_mins} min` : 'No wait'}
+              <div class="text-xl font-heading font-black font-mono tabular-nums text-[#0B0B0B] mt-0.5">
+                ${waitText}
               </div>
-              <span class="text-[10px] text-orange-300 font-medium">
-                ${stats.queue_count} ${stats.queue_count === 1 ? 'party' : 'parties'} in line (${stats.total_waiting_people} guests)
+              <span class="text-xs text-[#6B7280] font-medium">
+                ${parties} ${parties === 1 ? 'party' : 'parties'} in line
               </span>
             </div>
 
             <!-- Reliability Score Card -->
-            <div class="rounded-xl p-3 border ${scoreBadgeClass} flex flex-col justify-center cursor-pointer hover:opacity-90 transition min-w-0" onclick="openReliabilityModal('${r.id}')" title="Click to view full reliability breakdown">
+            <div class="rounded-xl p-3 border border-[#E5E7EB] bg-[#F9FAFB] flex flex-col justify-center cursor-pointer hover:opacity-90 transition min-w-0" onclick="openReliabilityModal('${r.id}')" title="Click to view full reliability breakdown">
               <div class="flex items-center justify-between gap-1.5 min-w-0">
-                <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 min-w-0 truncate">
-                  <i data-lucide="${scoreIcon}" class="w-3 h-3 shrink-0"></i>
+                <span class="text-xs sm:text-xs font-bold uppercase tracking-wide flex items-center gap-1 min-w-0 truncate">
+                  <i data-lucide="${scoreIcon}" class="w-3 h-3 shrink-0 text-[#6B7280]"></i>
                   <span class="truncate">Reliability</span>
                 </span>
-                <span class="text-[9px] sm:text-[10px] font-black underline whitespace-nowrap shrink-0 cursor-pointer hover:opacity-70 transition" onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" title="View full reliability breakdown">Details &rarr;</span>
+                <span class="text-xs sm:text-xs font-black underline whitespace-nowrap shrink-0 cursor-pointer hover:opacity-70 transition" onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" title="View full reliability breakdown">Details &rarr;</span>
               </div>
               <div class="flex items-baseline gap-1.5 mt-0.5">
-                <span class="text-xl font-heading font-black font-mono tabular-nums text-white">${rel.score}%</span>
-                <span class="text-[11px] font-bold text-slate-300">Grade ${rel.grade}</span>
+                <span class="text-xl font-heading font-black font-mono tabular-nums text-[#0B0B0B]">${rel.score}%</span>
+                <span class="text-xs font-bold text-[#6B7280]">Grade ${rel.grade}</span>
               </div>
-              <span class="text-[10px] text-slate-400">
+              <span class="text-xs text-[#6B7280]">
                 ± ${rel.avg_variance_mins}m avg variance
               </span>
             </div>
@@ -2640,48 +2533,48 @@ function renderRestaurantsGrid() {
 
           <!-- Live Peak Rush Crowd Badge -->
           <div class="pt-1">
-            <span class="text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 px-2 py-1 rounded border ${rushBadgeClass}">
+            <span class="${rushBadgeClass}">
               <span>${rushIcon}</span> ${rushLabel}
             </span>
           </div>
 
           <!-- Live Host Announcement / Specials Banner -->
           ${r.announcement ? `
-          <div class="bg-amber-900/20 border border-amber-500/30 rounded-xl p-2.5 mb-2">
-            <span class="text-[10px] font-bold text-amber-400 uppercase flex items-center gap-1 mb-1">
-              <i data-lucide="megaphone" class="w-3 h-3"></i> Live Special
+          <div class="rounded-xl p-2.5 mb-2 border border-[#C6F432]/30 bg-[#C6F432]/10">
+            <span class="text-xs font-bold text-[#0B0B0B] uppercase flex items-center gap-1 mb-1">
+              <i data-lucide="megaphone" class="w-3 h-3 text-[#0B0B0B]"></i> Live Special
             </span>
-            <p class="text-xs text-amber-300 font-medium leading-snug">${r.announcement}</p>
+            <p class="text-xs text-[#6B7280] font-medium leading-snug">${r.announcement}</p>
           </div>
           ` : ''}
 
           <!-- Bottom Action Buttons -->
           <div class="space-y-2 pt-1">
             ${isCurrentInQueue ? `
-              <button onclick="openTicketModal()" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-slate-800/60 border border-white/10 text-white shadow-md flex items-center justify-center gap-1.5 hover:bg-slate-700/80 transition">
+              <button onclick="openTicketModal()" class="wm-btn wm-btn--primary-on-light w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                 <i data-lucide="ticket" class="w-4 h-4"></i>
-                <span>You're in Queue! View Live Pass</span>
+                <span>View Live Pass</span>
               </button>
             ` : stats.is_queue_open ? `
               <div class="grid grid-cols-2 gap-2">
-                <button onclick="openJoinModal('${r.id}', 'remote')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center justify-center gap-1.5 transition">
+                <button onclick="openJoinModal('${r.id}', 'remote')" class="wm-btn wm-btn--primary-on-light py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                   <i data-lucide="smartphone" class="w-3 h-3"></i>
-                  <span>Remote Join</span>
+                  <span>Join queue</span>
                 </button>
-                <button onclick="openJoinModal('${r.id}', 'walk_in')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-800/60 border border-white/10 text-slate-300 hover:bg-slate-700/80 hover:border-white/30 transition flex items-center justify-center gap-1.5">
+                <button onclick="openJoinModal('${r.id}', 'walk_in')" class="wm-btn wm-btn--secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                   <i data-lucide="map-pin" class="w-3 h-3"></i>
-                  <span>Walk-In</span>
+                  <span>I'm here now</span>
                 </button>
               </div>
             ` : `
-              <button disabled class="w-full py-2.5 px-4 bg-slate-800/40 text-slate-500 rounded-xl text-xs font-semibold cursor-not-allowed border border-white/5">
-                Queue Currently Paused
+              <button disabled class="wm-btn wm-btn--secondary py-2.5 px-4 rounded-xl text-xs font-semibold cursor-not-allowed opacity-50">
+                Queue Paused
               </button>
             `}
 
-            <button onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" class="w-full py-1.5 text-slate-400 hover:text-white text-[11px] font-semibold text-center flex items-center justify-center gap-1 transition">
-              <i data-lucide="bar-chart-2" class="w-3 h-3 text-slate-400"></i>
-              <span>View Reliability History & Heatmap</span>
+            <button onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" class="wm-btn wm-btn--secondary py-1.5 text-[#6B7280] hover:text-[#0B0B0B] text-xs font-semibold flex items-center justify-center gap-1">
+              <i data-lucide="bar-chart-2" class="w-3 h-3 text-[#6B7280]"></i>
+              <span>Reliability</span>
             </button>
           </div>
 
@@ -2691,6 +2584,25 @@ function renderRestaurantsGrid() {
     `;
   }).join('');
 
+  lucide.createIcons();
+}
+
+// Inline "Can't connect — Retry" state shown in the list area when the API
+// fails. Permanent (not toast-only) so a diner on a dead network still sees a
+// clear action instead of an empty or stale grid.
+function renderRestaurantsError() {
+  const container = document.getElementById('restaurantsGrid');
+  if (!container) return;
+  container.innerHTML = `
+    <div class="col-span-full py-16 text-center bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white/10 p-8">
+      <i data-lucide="wifi-off" class="w-12 h-12 text-rose-400 mx-auto mb-3"></i>
+      <h3 class="text-base font-bold text-white">Can't connect — Retry</h3>
+      <p class="text-xs text-slate-400 mt-1">The live restaurant list couldn't be loaded. Check your connection and try again.</p>
+      <button onclick="loadRestaurants()" class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">
+        Retry
+      </button>
+    </div>
+  `;
   lucide.createIcons();
 }
 
@@ -2729,7 +2641,7 @@ function resetFilters() {
 // ==========================================
 let selectedJoinVenue = null;
 
-function openJoinModal(venueId, channelOverride = null) {
+async function openJoinModal(venueId, channelOverride = null) {
   const r = allRestaurants.find(x => x.id === venueId);
   if (!r) return;
   selectedJoinVenue = r;
@@ -2747,9 +2659,42 @@ function openJoinModal(venueId, channelOverride = null) {
       joinAnnEl.classList.add('hidden');
     }
   }
-  document.getElementById('joinPreviewWait').textContent = `~${r.live_stats ? r.live_stats.estimated_wait_mins : 15} mins wait`;
-  document.getElementById('joinPreviewAhead').textContent = `${r.live_stats ? r.live_stats.queue_count : 2} parties ahead of you`;
-  document.getElementById('joinPreviewScore').innerHTML = `<i data-lucide="award" class="w-3 h-3"></i> ${r.reliability ? r.reliability.score : 95}% Reliability`;
+
+  // Refetch fresh live stats for this venue (don't trust stale list data).
+  let freshStats = null;
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`/api/restaurants/${venueId}`, { cache: 'no-store', signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (res.ok) freshStats = await res.json();
+  } catch (err) {
+    console.warn("Join modal: live stats refetch failed", err);
+  }
+  const stats = freshStats ? freshStats.live_stats : (r.live_stats || null);
+
+  // Wait estimate: restaurant-level estimate only, explicit null checks, no invented fallbacks.
+  const waitEl = document.getElementById('joinPreviewWait');
+  const aheadEl = document.getElementById('joinPreviewAhead');
+  if (stats != null && stats.estimated_wait_mins != null && stats.estimated_wait_mins > 0) {
+    waitEl.textContent = `${stats.estimated_wait_mins} min`;
+  } else {
+    waitEl.textContent = '—';
+  }
+  if (stats != null && stats.queue_count != null) {
+    const qc = stats.queue_count;
+    aheadEl.textContent = qc === 0 ? 'No one ahead' : (qc === 1 ? '1 party ahead' : `${qc} parties ahead`);
+  } else {
+    aheadEl.textContent = 'Wait unavailable';
+  }
+
+  const rel = r.reliability || null;
+  document.getElementById('joinPreviewScore').innerHTML = rel != null && rel.score != null
+    ? `<i data-lucide="award" class="w-3 h-3"></i> ${rel.score}% Reliability`
+    : `<i data-lucide="award" class="w-3 h-3"></i> Reliability —`;
+
+  // Remember the displayed estimate so the ticket created at join uses the same number.
+  window._joinDisplayedWait = stats != null && stats.estimated_wait_mins != null ? stats.estimated_wait_mins : null;
 
   // Reset defaults (empty fields for clean customer entry)
   setPartySize(2);
@@ -2763,7 +2708,7 @@ function openJoinModal(venueId, channelOverride = null) {
   if (joinPhoneInput) joinPhoneInput.value = savedPhone ? phoneDigits10(savedPhone) : '';
   if (joinPhoneHint) joinPhoneHint.classList.toggle('hidden', !savedPhone);
 
-  // Entry channel: walk-in when opened via a venue QR/deep link, remote otherwise
+  // Entry channel: "I'm here now" when opened via a venue QR/deep link, remote otherwise.
   const channel = channelOverride === 'walk_in' ? 'walk_in' : 'remote';
   setJoinChannel(channel);
 
@@ -2774,12 +2719,19 @@ function openJoinModal(venueId, channelOverride = null) {
   if (joinSubmitBtn) {
     joinSubmitBtn.disabled = false;
     joinSubmitBtn.innerHTML = channel === 'walk_in'
-      ? `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Confirm Walk-In Check-In</span>`
-      : `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Remote Queue</span>`;
+      ? `<i data-lucide="ticket" class="w-4 h-4"></i> <span>I'm here now</span>`
+      : `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Queue</span>`;
   }
 
   document.getElementById('joinQueueModal').classList.remove('hidden');
   lucide.createIcons();
+}
+
+function retryJoin() {
+  const errEl = document.getElementById('joinError');
+  if (errEl) errEl.classList.add('hidden');
+  const form = document.getElementById('joinQueueForm');
+  if (form) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
 }
 
 function closeJoinModal() {
@@ -2793,16 +2745,16 @@ function setJoinChannel(channel) {
   if (input) input.value = channel;
   if (badge) {
     if (channel === 'walk_in') {
-      badge.textContent = 'Walk-In (I\'m at the restaurant)';
-      badge.className = "text-xs font-bold px-2.5 py-1 rounded border inline-block text-emerald-700 border-emerald-500/40 bg-emerald-900/20";
+      badge.textContent = "I'm here now (at the restaurant)";
+      badge.className = "wm-chip text-xs px-2.5 py-1 bg-[#11182A] text-white";
     } else {
       badge.textContent = 'Remote Join (On my way)';
-      badge.className = "text-xs font-bold px-2.5 py-1 rounded border inline-block text-slate-700 border-white/20 bg-white/5";
+      badge.className = "wm-chip text-xs px-2.5 py-1";
     }
   }
   const eyebrow = document.getElementById('joinModalEyebrow');
   if (eyebrow) {
-    eyebrow.textContent = channel === 'walk_in' ? 'WALK-IN CHECK-IN • MUMBAI' : 'REMOTE QUEUE ENTRY • MUMBAI';
+    eyebrow.textContent = channel === 'walk_in' ? "I'M HERE NOW • MUMBAI" : 'REMOTE QUEUE ENTRY • MUMBAI';
   }
 }
 
@@ -2812,22 +2764,22 @@ function toggleJoinChannel() {
 
 function setPartySize(size) {
   document.getElementById('joinPartySizeInput').value = size;
-  document.querySelectorAll('.party-btn').forEach(btn => {
+  document.querySelectorAll('.wm-chip').forEach(btn => {
     if (parseInt(btn.dataset.size) === size) {
-      btn.className = "party-btn py-2 border rounded-lg text-xs font-bold hover:border-emerald-400 hover:bg-white/5 focus:outline-none bg-emerald-600 text-white border-emerald-400";
+      btn.className = "wm-chip--active text-xs font-bold";
     } else {
-      btn.className = "party-btn py-2 border rounded-lg text-xs font-bold hover:border-emerald-400 hover:bg-white/5 focus:outline-none border-white/10 text-slate-400";
+      btn.className = "wm-chip cursor-pointer text-xs font-bold";
     }
   });
 }
 
 function setSeatingPref(pref) {
   document.getElementById('joinSeatingPrefInput').value = pref;
-  document.querySelectorAll('.pref-btn').forEach(btn => {
+  document.querySelectorAll('.wm-chip').forEach(btn => {
     if (btn.dataset.pref === pref) {
-      btn.className = "pref-btn py-2 px-2 border rounded-lg text-xs font-semibold text-center border-emerald-500 bg-emerald-900/30 text-emerald-300";
+      btn.className = "wm-chip--active text-xs font-semibold";
     } else {
-      btn.className = "pref-btn py-2 px-2 border rounded-lg text-xs font-semibold text-center border-white/10 text-slate-400 hover:border-emerald-400 hover:bg-white/5";
+      btn.className = "wm-chip cursor-pointer text-xs font-semibold";
     }
   });
 }
@@ -2946,10 +2898,9 @@ async function submitJoinQueue(e) {
     if (!res.ok) {
       isSubmitting = false;
       submitBtn.disabled = false;
-      submitBtn.innerHTML = `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Online Queue & Get Pass</span>`;
+      submitBtn.innerHTML = `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Queue</span>`;
       lucide.createIcons();
       // One active ticket per device: the backend blocked a duplicate join.
-      // Surface the clear message and offer a button to view the existing pass.
       if (data.blocked && data.existing_ticket) {
         const existing = data.existing_ticket;
         activeTicketData = {
@@ -2962,7 +2913,15 @@ async function submitJoinQueue(e) {
         renderActivePassPill();
         showDeviceBlockedDialog(activeTicketData);
       } else {
-        showToast(data.error || 'Unable to join the queue right now. Please try again.', "error");
+        // Show a clear error with a Retry option.
+        const errEl = document.getElementById('joinError');
+        const errTitle = document.getElementById('joinErrorTitle');
+        const errMsg = document.getElementById('joinErrorMessage');
+        if (errEl) {
+          errTitle.textContent = 'Join failed';
+          errMsg.textContent = data.error || 'Unable to join the queue right now. Please try again.';
+          errEl.classList.remove('hidden');
+        }
       }
       return;
     }
@@ -2971,7 +2930,10 @@ async function submitJoinQueue(e) {
     localStorage.setItem('waitmate_ticket_id', currentTicketId);
 
     // Immediately persist the full ticket object locally so cold starts / 404s never wipe it
-    const promisedWait = data.promised_wait_mins ?? data.estimated_wait_mins ?? 10;
+    // Use the same estimated wait that the join card displayed (window._joinDisplayedWait),
+    // never invent a fallback number here — the pass handles missing data in screen 3.
+    const displayedWait = window._joinDisplayedWait;
+    const promisedWait = displayedWait != null ? displayedWait : (data.promised_wait_mins != null ? data.promised_wait_mins : (data.estimated_wait_mins != null ? data.estimated_wait_mins : null));
     const joinedTicket = {
       id: data.ticket_id,
       ticket_number: data.ticket_number,
@@ -2994,6 +2956,7 @@ async function submitJoinQueue(e) {
       position_in_line: data.position_in_line ?? 1,
       parties_ahead: data.parties_ahead ?? 0,
       estimated_remaining_mins: promisedWait,
+      access_token: data.access_token || '',
       restaurant: {
         name: selectedJoinVenue?.name || (allRestaurants.find(r => r.id === restId)?.name) || 'Unknown Venue',
         category: selectedJoinVenue?.category || '',
@@ -3029,7 +2992,7 @@ async function submitJoinQueue(e) {
     console.warn("Using offline join queue fallback");
     const ticketId = `q-${Date.now().toString().slice(-6)}`;
     const ticketNum = `WM-${String(Date.now()).slice(-6)}`;
-    const targetRest = allRestaurants.find(x => x.id === restId) || fallbackRestaurants[0];
+    const targetRest = allRestaurants.find(x => x.id === restId) || {};
     const estWait = targetRest.live_stats ? targetRest.live_stats.estimated_wait_mins : 15;
 
     const newTicket = {
@@ -3124,12 +3087,33 @@ function joinFreshQueue() {
 // 5. DIGITAL PASS TRACKING & LIVE UPDATES
 // ==========================================
 function startTicketPolling() {
-  if (pollTimer) clearInterval(pollTimer);
-  fetchTicketStatus();
-  pollTimer = setInterval(async () => {
-    if (document.hidden || document.visibilityState !== 'visible') return;
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
+  ticketRequestId = (ticketRequestId || 0) + 1;
+  const myRequestId = ticketRequestId;
+  async function poll() {
+    // Stop polling if tab is hidden
+    if (document.hidden || document.visibilityState !== 'visible') {
+      pollTimer = setTimeout(poll, 5000);
+      return;
+    }
+    // Stop polling on terminal states
+    if (activeTicketData && ['seated', 'cancelled', 'expired'].includes(activeTicketData.status)) {
+      pollTimer = null;
+      return;
+    }
+    // Ignore stale responses from older poll cycles
+    const startedId = myRequestId;
     await fetchTicketStatus();
-  }, 15000);
+    if (ticketRequestId !== startedId) {
+      // A newer poll cycle started; stop this one.
+      return;
+    }
+    // Back off after errors, otherwise normal interval
+    pollTimer = setTimeout(poll, pollBackoffMs);
+  }
+  fetchTicketStatus();
+  pollTimer = setTimeout(poll, pollBackoffMs);
 }
 
 async function fetchTicketStatus() {
@@ -3146,7 +3130,18 @@ async function fetchTicketStatus() {
     if (!currentTicketId) return;
   }
   try {
-    const res = await fetch(`/api/queue/ticket/${currentTicketId}`, { cache: 'no-store' });
+    const ticketHeaders = {};
+    if (activeTicketData && activeTicketData.access_token) {
+      ticketHeaders['x-access-token'] = String(activeTicketData.access_token);
+    }
+    const res = await fetchWithTimeout(`/api/queue/ticket/${currentTicketId}`, { cache: 'no-store', headers: ticketHeaders });
+    if (res.status === 401) {
+      // Legacy ticket (no access token) or token mismatch: diner must rejoin the queue.
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
     if (res.status === 404) {
       // Ticket not found on server (cold start / serverless restart).
       // Do NOT wipe local ticket if we have valid active data.
@@ -3164,8 +3159,10 @@ async function fetchTicketStatus() {
     if (!res.ok) {
       // Non-404 error (e.g. 503 unconfigured): keep last known state, don't crash.
       if (activeTicketData) updateTicketUI();
+      pollBackoffMs = Math.min(pollBackoffMs * 2, 60000);
       return;
     }
+    pollBackoffMs = 15000;
     let data = {};
     try { data = await res.json(); } catch (parseErr) { return; }
     // A ticket expired server-side (stale unarrived) surfaces a clear
@@ -3177,24 +3174,30 @@ async function fetchTicketStatus() {
       updateTicketUI();
       return;
     }
-    // Preserve local arrived/grace state if it exists, only merge server updates
+    // Preserve local arrived state if it exists, only merge server updates
     if (activeTicketData) {
       const localArrived = activeTicketData.has_arrived;
       const localDelayMins = activeTicketData.delay_mins || 0;
-      const localGraceUntil = graceUntil;
       const localAcknowledgedAlert = acknowledgedAlertForTicket;
-      // Merge: keep server data as base, but preserve local arrival/grace flags
-      activeTicketData = { ...data, has_arrived: localArrived, delay_mins: localDelayMins, _hasPromptedFeedback: activeTicketData._hasPromptedFeedback };
-      if (localGraceUntil && Date.now() < localGraceUntil) {
-        graceUntil = localGraceUntil;
-        acknowledgedAlertForTicket = localAcknowledgedAlert;
+      // Record hold_remaining_ms at response arrival for the client countdown.
+      if (data.hold_remaining_ms != null) {
+        holdRemainingAtArrivalMs = Number(data.hold_remaining_ms);
+        holdResponseArrivalPerfMs = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
       }
+      // Merge: keep server data as base, but preserve local arrival/delay flags
+      activeTicketData = { ...data, has_arrived: localArrived, delay_mins: localDelayMins, _hasPromptedFeedback: activeTicketData._hasPromptedFeedback };
+      acknowledgedAlertForTicket = localAcknowledgedAlert;
     } else {
       activeTicketData = data;
+      if (data.hold_remaining_ms != null) {
+        holdRemainingAtArrivalMs = Number(data.hold_remaining_ms);
+        holdResponseArrivalPerfMs = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+      }
     }
     updateTicketUI();
   } catch (err) {
     // Offline / network error: keep rendering local data if valid
+    pollBackoffMs = Math.min(pollBackoffMs * 2, 60000);
     if (activeTicketData && !['seated', 'cancelled'].includes(activeTicketData.status)) {
       const elapsed = Math.floor((Date.now() / 1000 - activeTicketData.joined_at) / 60);
       const remaining = Math.max(1, activeTicketData.estimated_wait_mins + activeTicketData.delay_mins - elapsed);
@@ -3210,7 +3213,7 @@ async function fetchTicketStatus() {
 async function attemptTicketReSync() {
   if (!activeTicketData || !currentTicketId) return;
   try {
-    const res = await fetch('/api/queue/join', {
+    const res = await fetchWithTimeout('/api/queue/join', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -3283,9 +3286,10 @@ function updateTicketUI() {
   const d = activeTicketData;
 
   // Expired passes show a clear "Ticket Expired" state and clear the active
-  // pass bar so the diner can join fresh.
+  // pass bar and stored token so the diner can join fresh.
   if (d.status === 'expired') {
     renderExpiredTicketState(d);
+    clearCurrentTicket();
     return;
   }
 
@@ -3368,7 +3372,7 @@ function updateTicketUI() {
   const arrivedAtEl = document.getElementById('ticketArrivedAt');
   if (arrivedAtEl) {
     arrivedAtEl.textContent = d.arrived_time_ist || '–';
-    arrivedAtEl.className = d.has_arrived ? "font-bold text-emerald-400 text-[10px] leading-tight" : "font-bold text-slate-400 text-[10px] leading-tight";
+    arrivedAtEl.className = d.has_arrived ? "font-bold text-emerald-400 text-xs leading-tight" : "font-bold text-slate-400 text-xs leading-tight";
   }
 
   // Check state transitions & "Table is Near" Alert System
@@ -3380,11 +3384,37 @@ function updateTicketUI() {
   const isTableReady = d.status === 'notified';
   const isArrivedWaiting = d.has_arrived && d.status === 'waiting';
 
+  // ---- Host-set 5-minute table hold + due-now state ----
+  const holdBanner = document.getElementById('ticketHoldBanner');
+  const holdCountdown = document.getElementById('ticketHoldCountdown');
+  const holdActive = Boolean(d.hold_active) && !d.has_arrived;
+  // Client countdown: hold_remaining_ms minus time elapsed since the response
+  // arrived (performance.now()). Never mixes phone clock with server_now.
+  const holdElapsedMs = holdResponseArrivalPerfMs > 0 ? Math.max(0, (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()) - holdResponseArrivalPerfMs) : 0;
+  const holdRemainingMs = Math.max(0, holdRemainingAtArrivalMs - holdElapsedMs);
+  const dueNow = Boolean(d.due_now) || Number(d.estimated_remaining_mins) <= 0;
+
+  function fmtHoldMs(ms) {
+    const total = Math.max(0, Math.floor(Number(ms || 0) / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  if (holdBanner) {
+    if (holdActive) {
+      holdBanner.classList.remove('hidden');
+      if (holdCountdown) holdCountdown.textContent = fmtHoldMs(holdRemainingMs);
+    } else {
+      holdBanner.classList.add('hidden');
+    }
+  }
+
   if (isTableReady) {
     document.title = "🔔 TABLE READY NOW! • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = "TABLE READY NOW!";
+    document.getElementById('ticketEtaCountdown').textContent = holdActive ? `TABLE READY NOW • held ${fmtHoldMs(holdRemainingMs)}` : "TABLE READY NOW!";
     document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400 animate-pulse";
-    document.getElementById('ticketStatusMsg').textContent = "Please proceed directly to the host counter. Your table is waiting.";
+    document.getElementById('ticketStatusMsg').textContent = holdActive ? "Please head to the host counter before your table hold expires." : "Please proceed directly to the host counter. Your table is waiting.";
     
     livePassAlertCard.className = "p-3.5 rounded-xl whatsapp-card text-xs text-emerald-200 shadow-sm space-y-1 border border-emerald-500/30 bg-emerald-900/20";
     livePassAlertCard.classList.remove('hidden');
@@ -3406,7 +3436,7 @@ function updateTicketUI() {
   } else if (isArrivedWaiting) {
     // Arrived at Venue — Waiting for Host screen
     document.title = "✓ Checked In at Entrance • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
     document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400";
     document.getElementById('ticketStatusMsg').textContent = "You're checked in at the entrance. The host will notify you when your table is ready.";
 
@@ -3423,9 +3453,9 @@ function updateTicketUI() {
 
   } else if (isTableNear) {
     document.title = "🚨 (1) TABLE ALMOST READY • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
-    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-slate-100";
-    document.getElementById('ticketStatusMsg').textContent = "Host is clearing a table right now. Please start heading over!";
+    document.getElementById('ticketEtaCountdown').textContent = holdActive ? fmtHoldMs(holdRemainingMs) : `${d.estimated_remaining_mins === 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+    document.getElementById('ticketEtaCountdown').className = holdActive ? "text-2xl font-black text-amber-400" : "text-2xl font-black text-slate-100";
+    document.getElementById('ticketStatusMsg').textContent = holdActive ? "Your table is being held — arrive at the venue before the hold expires." : "Host is clearing a table right now. Please start heading over!";
 
     const alertAcknowledged = acknowledgedAlertForTicket === d.id;
 
@@ -3451,6 +3481,9 @@ function updateTicketUI() {
     }
 
   } else if (d.status === 'seated') {
+    // Clear stored token on terminal states so the pass can't be reused.
+    localStorage.removeItem('waitmate_ticket_id');
+    localStorage.removeItem('waitmate_active_ticket');
     document.title = "🎉 Seated! Enjoy your food • WaitMate India";
     document.getElementById('ticketEtaCountdown').textContent = "Seated & Dining";
     document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-blue-600";
@@ -3474,31 +3507,36 @@ function updateTicketUI() {
     ) {
       d._hasPromptedFeedback = true;
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      localStorage.removeItem('waitmate_ticket_id');
+      localStorage.removeItem('waitmate_active_ticket');
       openFeedbackModal(d);
     }
   } else {
-    // Normal waiting
+    // Normal waiting (or due-now when the estimated window has elapsed)
     document.title = `(${d.position_in_line}) In Queue: ${venueName} • WaitMate India`;
-    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Up Next' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
-    document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-slate-100";
-    document.getElementById('ticketStatusMsg').textContent = "You're in good shape! Wait times are estimates that improve as diners leave feedback.";
+    if (dueNow) {
+      document.getElementById('ticketEtaCountdown').textContent = "DUE NOW!";
+      document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400 animate-pulse";
+      document.getElementById('ticketStatusMsg').textContent = "Your table is due now — head to the host counter to secure it.";
+    } else {
+      document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins <= 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+      document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-slate-100";
+      document.getElementById('ticketStatusMsg').textContent = "You're in good shape! Wait times are estimates that improve as diners leave feedback.";
+    }
     tableNearAlert.classList.add('hidden');
     livePassAlertCard.classList.add('hidden');
   }
 
-  // Update Arrived button appearance based on state
-  if (isArrivedWaiting && arrivedBtn) {
-    arrivedBtn.innerHTML = `<i data-lucide="check-check" class="w-4 h-4"></i> <span>Arrival Confirmed • Host Notified</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-800 text-emerald-100 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm opacity-90 cursor-default";
-  } else if (isTableReady && arrivedBtn) {
-    // Show "Confirm Seated" button when notified
-    arrivedBtn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> <span>Confirm Seated</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm";
-    arrivedBtn.onclick = dinerConfirmSeatedAction;
-  } else if (d.has_arrived && arrivedBtn) {
-    arrivedBtn.innerHTML = `<i data-lucide="check-check" class="w-4 h-4"></i> <span>Arrival Confirmed • Host Notified</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-800 text-emerald-100 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm opacity-90 cursor-default";
+  // Update Arrived / Late buttons based on state — exactly two buttons:
+  //   1. "I've Arrived at the Venue" (shown until diner arrives)
+  //   2. "I'm running late (+5 min)" (shown once arrived / waiting / notified / delayed)
+  if (d.has_arrived && arrivedBtn) {
+    // Arrived: show the "+5 min late" button
+    arrivedBtn.innerHTML = `<i data-lucide="clock" class="w-4 h-4"></i> <span>I'm running late (+5 min)</span>`;
+    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25";
+    arrivedBtn.onclick = dinerDelayAction;
   } else if (arrivedBtn) {
+    // Not yet arrived: show the "I've Arrived at the Venue" button
     arrivedBtn.innerHTML = `<i data-lucide="map-pin-check" class="w-4 h-4"></i> <span>I've Arrived at the Venue</span>`;
     arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25";
     arrivedBtn.onclick = dinerArrivedAction;
@@ -3513,6 +3551,14 @@ function updateTicketUI() {
     const offset = circumference - (progressPct / 100) * circumference;
     circle.style.strokeDashoffset = offset;
   }
+
+  // Show "No number added" notice when the diner skipped WhatsApp;
+  // hide the WhatsApp share button since there's no number to send to.
+  const noNumberNotice = document.getElementById('ticketNoNumberNotice');
+  const btnShareWhatsApp = document.getElementById('btnShareWhatsApp');
+  const hasPhone = Boolean(d.phone);
+  if (noNumberNotice) noNumberNotice.classList.toggle('hidden', hasPhone);
+  if (btnShareWhatsApp) btnShareWhatsApp.classList.toggle('hidden', !hasPhone);
 
   lucide.createIcons();
 }
@@ -3557,9 +3603,12 @@ function clearCurrentTicket() {
   activeTicketData = null;
   acknowledgedAlertForTicket = null;
   graceUntil = null;
+  ticketRequestId = 0;
+  pollBackoffMs = 15000;
   localStorage.removeItem('waitmate_ticket_id');
   localStorage.removeItem('waitmate_active_ticket');
-  if (pollTimer) clearInterval(pollTimer);
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
   document.title = "WaitMate India 🇮🇳 • Restaurant Queues & Reliability — Demo";
   document.getElementById('activeTicketPill').classList.add('hidden');
   closeTicketModal();
@@ -3761,6 +3810,18 @@ async function fetchFriendTicketStatus() {
   if (!friendTicketId) return;
   try {
     const res = await fetch(`/api/queue/ticket/${encodeURIComponent(friendTicketId)}`, { cache: 'no-store' });
+    if (res.status === 401) {
+      // Read-only friend tracking requires the ticket's access token (held by the
+      // pass owner). Surface a clear state instead of silent dashes.
+      const statusEl = document.getElementById('friendPassStatus');
+      if (statusEl) { statusEl.textContent = 'Tracking unavailable'; statusEl.className = 'font-bold text-slate-500'; }
+      const rankEl = document.getElementById('friendPassRank');
+      const etaEl = document.getElementById('friendPassEta');
+      if (rankEl) rankEl.textContent = '#–';
+      if (etaEl) etaEl.textContent = '– mins';
+      if (friendPollTimer) { clearInterval(friendPollTimer); friendPollTimer = null; }
+      return;
+    }
     if (res.status === 404) {
       const rankEl = document.getElementById('friendPassRank');
       const etaEl = document.getElementById('friendPassEta');
@@ -3819,8 +3880,46 @@ function showAcknowledgedAlertBanner(mode) {
   if (!banner) return;
   const isGrace = mode === 'grace';
   banner.className = "p-4 rounded-2xl bg-gradient-to-r from-emerald-50/15 via-emerald-50/15 to-emerald-50/15 border-2 border-emerald-400/80";
-  banner.innerHTML = `<div class="flex items-start gap-3"><div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-md"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div><div class="flex-1"><div class="flex items-center gap-1.5 mb-1"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-900 tracking-wider">${isGrace ? 'GRACE PERIOD ACTIVE' : 'HOST NOTIFIED'}</span></div><h4 class="font-heading font-extrabold text-sm text-slate-900 leading-tight">✓ ${isGrace ? '+5 Min Grace Period Active — Hold Confirmed' : 'Host Notified: You\'re at the Entrance'}</h4><p class="text-slate-700 text-[11px] mt-1 leading-snug">${isGrace ? 'Your token is held for 5 minutes. Your spot is secure — take your time.' : 'The host stand has been notified you are at the entrance. Your table is being prepared.'}</p></div></div>`;
+  banner.innerHTML = `<div class="flex items-start gap-3"><div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-md"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div><div class="flex-1"><div class="flex items-center gap-1.5 mb-1"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black uppercase bg-emerald-100 text-emerald-900 tracking-wider">${isGrace ? 'GRACE PERIOD ACTIVE' : 'HOST NOTIFIED'}</span></div><h4 class="font-heading font-extrabold text-sm text-slate-900 leading-tight">✓ ${isGrace ? '+5 Min Grace Period Active — Hold Confirmed' : 'Host Notified: You\'re at the Entrance'}</h4><p class="text-slate-700 text-xs mt-1 leading-snug">${isGrace ? 'Your token is held for 5 minutes. Your spot is secure — take your time.' : 'The host stand has been notified you are at the entrance. Your table is being prepared.'}</p></div></div>`;
   lucide.createIcons();
+}
+
+// ==========================================
+// 6. DINER ARRIVAL STATUS ACTION
+// Shared 409 handler: distinct error codes for "already used" vs write conflict.
+// On conflict, re-read the ticket and retry once automatically. Never show a
+// conflict as an error to the user. "Already used" shows a clear message.
+// ==========================================
+async function handleQueueAction409(res, actionName, retryFn) {
+  let data = {};
+  try { data = await res.json(); } catch (e) { data = {}; }
+  const errCode = data.error_code || data.code || '';
+  const errMsg = String(data.error || '');
+
+  // Distinguish: "already used" (hold extension already consumed) vs write conflict
+  if (errCode === 'already_used' || errMsg.toLowerCase().includes('already used') || errMsg.toLowerCase().includes('hold.*used')) {
+    showToast(data.error || 'Hold extension already used for this ticket.', 'error');
+    return { handled: true, retry: false };
+  }
+
+  // Write conflict: re-read ticket and retry once automatically
+  showToast(data.error || 'Ticket was updated by another request. Retrying…', 'info');
+  if (retryFn) {
+    try {
+      await fetchTicketStatus();
+      const retryRes = await retryFn();
+      const retryData = {};
+      try { Object.assign(retryData, await retryRes.json()); } catch (e) {}
+      if (retryRes.ok && retryData.success) {
+        showToast(actionName + ' completed.', 'success');
+        return { handled: true, retry: true };
+      }
+    } catch (e) {
+      console.warn(actionName + ' retry failed:', e);
+    }
+  }
+  showToast(actionName + ' could not be completed. Please try again.', 'error');
+  return { handled: true, retry: false };
 }
 
 // ==========================================
@@ -3866,15 +3965,40 @@ async function dinerArrivedAction() {
       phone: ''
     };
 
+    const token = activeTicketData ? String(activeTicketData.access_token || '') : '';
     const res = await fetch('/api/queue/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-access-token': token },
       body: JSON.stringify(payload)
     });
 
     const text = await res.text();
     let data = {};
     try { data = JSON.parse(text); } catch (parseErr) { data = {}; }
+
+    if (res.status === 409) {
+      await handleQueueAction409(res, 'Arrival', async () => {
+        return fetch('/api/queue/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+          body: JSON.stringify(payload)
+        });
+      });
+      if (currentTicketId) await fetchTicketStatus();
+      return;
+    }
+    if (res.status === 401) {
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
+    if (res.status === 400) {
+      showToast(data.error || 'This ticket has expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
     if (res.ok && data.success) {
       showToast("Arrival confirmed! Host has been notified.", "success");
     } else {
@@ -3901,68 +4025,8 @@ async function dinerArrivedAction() {
 
 // ==========================================
 // 6b. DINER CONFIRM SEATED ACTION (After being notified)
+// REMOVED: Seating is host-only. Diner cannot set seated status.
 // ==========================================
-async function dinerConfirmSeatedAction() {
-  if (!currentTicketId && !activeTicketData) {
-    showToast("No active ticket found. Please join a queue first.", "info");
-    return;
-  }
-
-  // 1. Immediate optimistic UI state update — "Confirm Seated" marks seating
-  if (activeTicketData) {
-    activeTicketData.status = 'seated';
-    activeTicketData.seated_at = Date.now();
-    activeTicketData.seated_time_ist = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
-    activeTicketData.actual_wait_mins = Math.max(1, Math.floor((Date.now() - Number(activeTicketData.joined_at || Date.now())) / 60000));
-    activeTicketData.has_arrived = 1;
-    acknowledgedAlertForTicket = currentTicketId || activeTicketData.id;
-    graceUntil = null;
-    activeTicketData._hasNearSoundPlayed = true;
-    activeTicketData._hasNotifiedSound = true;
-    // Persist immediately to localStorage
-    localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
-    updateTicketUI();
-  }
-
-  // 2. Transmit to backend
-  try {
-    const payload = {
-      ticket_id: currentTicketId || (activeTicketData ? (activeTicketData.id || activeTicketData.ticket_number) : "WM-101"),
-      action: 'seated',
-      restaurant_id: activeTicketData ? activeTicketData.restaurant_id : 'rest-1',
-      customer_name: activeTicketData ? activeTicketData.customer_name : 'Seated Guest',
-      phone: ''
-    };
-
-    const res = await fetch('/api/queue/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    const text = await res.text();
-    let data = {};
-    try { data = JSON.parse(text); } catch (parseErr) { data = {}; }
-    if (res.ok && data.success) {
-      showToast("Seating confirmed! Please rate your experience.", "success");
-    } else {
-      showToast("Seating confirmed with host stand.", "info");
-    }
-
-    if (currentTicketId) await fetchTicketStatus();
-  } catch (err) {
-    console.warn("Seating sync warning:", err);
-    showToast("Seating confirmed! Please rate your experience.", "success");
-    if (activeTicketData) {
-      activeTicketData.status = 'seated';
-      activeTicketData.seated_at = Date.now();
-      activeTicketData.seated_time_ist = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
-      activeTicketData.actual_wait_mins = Math.max(1, Math.floor((Date.now() - Number(activeTicketData.joined_at || Date.now())) / 60000));
-      localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
-      updateTicketUI();
-    }
-  }
-}
 
 async function dinerDelayAction(mins) {
   if (!currentTicketId && !activeTicketData) return;
@@ -3972,26 +4036,50 @@ async function dinerDelayAction(mins) {
   if (activeTicketData) {
     activeTicketData._hasNearSoundPlayed = true;
     activeTicketData._hasNotifiedSound = true;
-    activeTicketData.delay_mins = (activeTicketData.delay_mins || 0) + mins;
     activeTicketData.status = 'delayed';
     // Persist immediately to localStorage
     localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: tId, data: activeTicketData }));
   }
   try {
+    const token = activeTicketData ? String(activeTicketData.access_token || '') : '';
     const res = await fetch('/api/queue/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticket_id: tId, action: 'delay', minutes: mins })
+      headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+      body: JSON.stringify({ ticket_id: tId, action: 'delay' })
     });
     let data = {};
     try { data = await res.json(); } catch (parseErr) { data = {}; }
-    showToast("+5 min grace buffer added to your pass!", "success");
+    if (res.status === 409) {
+      await handleQueueAction409(res, 'Hold extension', async () => {
+        return fetch('/api/queue/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+          body: JSON.stringify({ ticket_id: tId, action: 'delay' })
+        });
+      });
+      graceUntil = null;
+      if (currentTicketId) await fetchTicketStatus();
+      return;
+    }
+    if (res.status === 401) {
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      graceUntil = null;
+      return;
+    }
+    if (res.ok && data.success) {
+      showToast(data.message || 'Hold extended by 5 minutes.', 'success');
+    } else {
+      showToast(data.error || 'Hold extension failed.', 'error');
+    }
     updateTicketUI();
     showAcknowledgedAlertBanner('grace');
     lucide.createIcons();
     if (currentTicketId) await fetchTicketStatus();
   } catch (err) {
-    showToast("+5 min grace buffer added to your pass!", "success");
+    console.warn("Delay sync warning:", err);
+    showToast("Hold extended by 5 minutes.", "success");
     if (activeTicketData) {
       updateTicketUI();
     }
@@ -4005,13 +4093,31 @@ async function dinerCancelAction() {
   if (!confirm("Are you sure you want to leave the queue?")) return;
   const tId = currentTicketId || activeTicketData.id;
   try {
+    const token = activeTicketData ? String(activeTicketData.access_token || '') : '';
     const res = await fetch('/api/queue/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-access-token': token },
       body: JSON.stringify({ ticket_id: tId, action: 'cancel' })
     });
     let data = {};
     try { data = await res.json(); } catch (parseErr) { data = {}; }
+    if (res.status === 409) {
+      await handleQueueAction409(res, 'Cancel', async () => {
+        return fetch('/api/queue/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+          body: JSON.stringify({ ticket_id: tId, action: 'cancel' })
+        });
+      });
+      if (currentTicketId) await fetchTicketStatus();
+      return;
+    }
+    if (res.status === 401) {
+      showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      return;
+    }
     showToast(data.message || "Queue spot cancelled.", "info");
     clearCurrentTicket();
     await loadRestaurants();
@@ -4046,7 +4152,7 @@ async function openReliabilityModal(venueId) {
   }
 
   if (!r) {
-    r = allRestaurants.find(x => x.id === venueId) || fallbackRestaurants[0];
+    r = allRestaurants.find(x => x.id === venueId) || {};
   }
 
   if (!r.hourly_patterns) {
@@ -4239,7 +4345,7 @@ async function fetchAndRenderReviews(venueId) {
   }
 
   try {
-    const res = await fetch(`/api/reviews?restaurantId=${encodeURIComponent(venueId)}`);
+    const res = await fetchWithTimeout(`/api/reviews?restaurantId=${encodeURIComponent(venueId)}`);
     if (res.ok) {
       const data = await res.json();
       preloadedReviews[venueId] = data.reviews || [];
@@ -4249,7 +4355,7 @@ async function fetchAndRenderReviews(venueId) {
     }
   } catch (err) {
     console.warn("Failed to fetch reviews:", err);
-    container.innerHTML = `<p class="text-slate-400 text-xs italic text-center py-4">No reviews yet.</p>`;
+    container.innerHTML = `<p class="text-slate-400 text-xs italic text-center py-4">Couldn't load reviews.</p>`;
   }
 }
 
@@ -4273,10 +4379,10 @@ function renderReviews(reviews) {
             <span class="text-amber-400 text-sm font-medium">${stars}</span>
             <span class="text-slate-600 font-medium">${review.rating} / 5</span>
           </div>
-          <span class="text-slate-600 text-[10px]">${timeAgo}</span>
+          <span class="text-slate-600 text-xs">${timeAgo}</span>
         </div>
         <div class="flex items-center justify-between mb-1">
-          <span class="text-slate-700 font-semibold text-[11px]">👤 ${escapeHtml(reviewer)}</span>
+          <span class="text-slate-700 font-semibold text-xs">👤 ${escapeHtml(reviewer)}</span>
         </div>
         ${review.comment ? `<p class="text-slate-700 font-medium italic">"${review.comment}"</p>` : ''}
       </div>
@@ -4369,7 +4475,7 @@ function renderHourlyPatternChart(patterns) {
   if (!container || !patterns) return;
 
   container.innerHTML = `
-    <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 text-center text-[10px]">
+    <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 text-center text-xs">
       ${patterns.map(p => {
         let barColor = "bg-emerald-400";
         if (p.rush_level === 'High' || p.rush_level === 'Lunch Peak' || p.rush_level === 'Dinner Rush') barColor = "bg-amber-400";
@@ -4384,7 +4490,7 @@ function renderHourlyPatternChart(patterns) {
               <div class="w-full ${barColor} rounded-sm" style="height: ${heightPct}%" title="${p.hour}: ${p.avg_wait}m wait (${p.reliability}% reliability)"></div>
             </div>
             <span class="text-slate-600 font-medium truncate w-full">${p.hour.replace(':00', '')}</span>
-            <span class="text-[9px] text-slate-600">${p.rush_level}</span>
+            <span class="text-xs text-slate-600">${p.rush_level}</span>
           </div>
         `;
       }).join('')}
@@ -4820,17 +4926,67 @@ function hostJoinInfo(q) {
   return { ist, relative, ms };
 }
 
+// Hold countdown ticker state: interval id and the performance.now() timestamp
+// when the host queue response last arrived. Used to decrement hold_remaining_ms
+// client-side without re-rendering the whole table every second.
+let hostHoldTicker = null;
+let hostHoldResponseTime = 0;
+
+function tickHostHoldCountdowns() {
+  if (hostHoldTicker === null) return;
+  const elapsed = performance.now() - hostHoldResponseTime;
+  let anyActive = false;
+  document.querySelectorAll('[data-hold-remaining]').forEach(el => {
+    const remaining = Number(el.dataset.holdRemaining) - elapsed;
+    if (remaining <= 0) {
+      el.textContent = 'Hold: 0m 0s';
+      el.classList.remove('text-[#C6F432]');
+      el.classList.add('text-slate-500');
+      delete el.dataset.holdRemaining;
+    } else {
+      anyActive = true;
+      const m = Math.floor(remaining / 60000);
+      const s = Math.floor((remaining % 60000) / 1000);
+      el.textContent = `Hold: ${m}m ${s}s`;
+    }
+  });
+  if (!anyActive) {
+    stopHostHoldTicker();
+  }
+}
+
+function startHostHoldTicker() {
+  if (hostHoldTicker !== null) return;
+  hostHoldResponseTime = performance.now();
+  hostHoldTicker = setInterval(tickHostHoldCountdowns, 1000);
+  tickHostHoldCountdowns();
+}
+
+function stopHostHoldTicker() {
+  if (hostHoldTicker !== null) {
+    clearInterval(hostHoldTicker);
+    hostHoldTicker = null;
+  }
+}
+
 function renderHostDashboard() {
   if (!hostData) return;
+  // While loading or on error, the host queue row is rendered directly by
+  // renderUnlockedHostStand; don't clobber it with a KPI/empty render.
+  if (hostLoadStatus === 'loading' || hostLoadStatus === 'error') return;
   const r = hostData.restaurant || { name: 'Venue', address: '', category: '', image_url: '' };
   const stats = hostData.live_stats || { queue_count: 0, total_waiting_people: 0, estimated_wait_mins: 0, is_queue_open: true };
   const rel = hostData.reliability || { score: 95, grade: 'A' };
   const queue = getSafeEntries(hostData.queue);
+  const expiredQueueRaw = getSafeEntries(hostData.expired_queue || []);
   const whatsappConfigured = Boolean(hostData.restaurant && hostData.restaurant.whatsappAlertPhone);
   // Host waiting table shows only live parties. Seated (and no_show/cancelled)
   // guests drop off cleanly here while their Firestore doc stays alive for the
   // diner's 1–5★ rating screen.
-  const visibleQueue = queue.filter(q => q && q.status === 'waiting');
+  const waitingQueue = queue.filter(q => q && q.status === 'waiting');
+  // Expired tickets come from the backend's separate expired_queue array
+  // (active entries exclude expired). Show last 60 min, capped at 20.
+  const expiredQueue = expiredQueueRaw.filter(q => q && q.status === 'expired');
 
   document.getElementById('hostVenueName').textContent = r.name;
   document.getElementById('hostVenueLocationSub').textContent = `${r.address} • Host Stand Dashboard`;
@@ -4838,11 +4994,11 @@ function renderHostDashboard() {
   const openBadge = document.getElementById('hostQueueOpenBadge');
   const toggleBtn = document.getElementById('hostToggleQueueBtn');
   if (stats.is_queue_open) {
-    openBadge.className = "bg-emerald-900/30 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.35)]";
+    openBadge.className = "bg-[#0B0B0B] text-[#C6F432] text-xs font-bold px-2 py-0.5 rounded-full border border-[#C6F432]/30 shadow-[0_0_10px_rgba(198,244,50,0.35)]";
     openBadge.textContent = "QUEUE ACTIVE";
     toggleBtn.innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause Queue</span>`;
   } else {
-    openBadge.className = "bg-rose-900/30 text-rose-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-500/40 shadow-[0_0_10px_rgba(190,30,45,0.35)]";
+    openBadge.className = "bg-rose-900/30 text-rose-400 text-xs font-bold px-2 py-0.5 rounded-full border border-rose-500/40 shadow-[0_0_10px_rgba(190,30,45,0.35)]";
     openBadge.textContent = "QUEUE PAUSED";
     toggleBtn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i> <span>Open Queue</span>`;
   }
@@ -4861,137 +5017,156 @@ function renderHostDashboard() {
   // empties or the manual wait is not genuinely lower than algorithmic.
   checkWaitOverrideWarning(stats.has_manual_override ? stats.estimated_wait_mins : null);
 
-  // Host table rows
   const tbody = document.getElementById('hostQueueTableBody');
-  if (visibleQueue.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="7" class="py-8 text-center text-slate-600">
-          <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
-          Queue is empty right now. Walk-ins and remote diners will appear here automatically.
-        </td>
-      </tr>
-    `;
-    lucide.createIcons();
-    return;
+
+  // Render one section: header row + ticket rows, or an empty line.
+  function renderHostSection(header, rows, emptyMsg) {
+    const html = [];
+    html.push(`<tr class="bg-white/5"><td colspan="7" class="py-2 px-4 font-bold text-xs text-slate-400 uppercase tracking-wider border-t border-white/10">${header}</td></tr>`);
+    if (rows.length === 0) {
+      html.push(`<tr><td colspan="7" class="py-8 text-center text-slate-500">${emptyMsg}</td></tr>`);
+    } else {
+      html.push(rows.map((q, idx) => renderHostRow(q, idx, whatsappConfigured, stats, rel)).join(''));
+    }
+    return html.join('');
   }
 
-  tbody.innerHTML = visibleQueue.map((q, idx) => {
-    let statusPill = `<span class="badge-tag bg-white/5 text-slate-400 border border-white/10">Waiting</span>`;
-    if (q.status === 'notified') {
-      statusPill = `<span class="badge-tag bg-emerald-900/30 text-emerald-400 border border-emerald-500/40 animate-pulse font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]">Table Ready</span>`;
-    } else if (q.status === 'delayed') {
-      statusPill = `<span class="badge-tag bg-amber-900/30 text-amber-400 border border-amber-500/40">Delayed (+${q.delay_mins}m)</span>`;
-    } else if (q.status === 'seated') {
-      statusPill = `<span class="badge-tag bg-blue-900/30 text-blue-400 border border-blue-500/40">Seated</span>`;
-    } else if (q.status === 'cancelled' || q.status === 'no_show') {
-      statusPill = `<span class="badge-tag bg-rose-900/30 text-rose-400 border border-rose-500/40">${q.status}</span>`;
-    }
-
-    const join = hostJoinInfo(q);
-    const source = (q.source || q['source'] || '').toLowerCase();
-    const isWalkIn = source === 'walk-in' || q.channel === 'walk_in' || q['09_channel'] === 'walk_in';
-    const channel = (q.channel || q['09_channel'] || 'remote').toLowerCase();
-    const channelLabel = isWalkIn ? '🚶 Walk-In Guest' : '🌐 Remote Join';
-    const channelClass = isWalkIn ? 'bg-amber-900/20 text-amber-400 border border-amber-500/30' : 'bg-indigo-900/20 text-indigo-400 border border-indigo-500/30';
-
-    // Customer Status column badge
-    let customerStatusBadge = '';
-    if (q.status === 'cancelled') {
-      customerStatusBadge = `<span class="badge-tag bg-rose-900/20 text-rose-400 border border-rose-500/40 font-bold">Cancelled Queue</span>`;
-    } else if (q.status === 'delayed') {
-      customerStatusBadge = `<span class="badge-tag bg-amber-900/20 text-amber-400 border border-amber-500/40 font-bold">+5 Mins Requested</span>`;
-    } else if (q.has_arrived) {
-      customerStatusBadge = `<span class="badge-tag bg-emerald-900/30 text-emerald-400 border border-emerald-500/40 font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]">Arrived at Venue</span>`;
-    } else {
-      customerStatusBadge = `<span class="badge-tag bg-white/5 text-slate-400 border border-white/10">Awaiting Arrival</span>`;
-    }
-
-    // Disable Seat button if customer hasn't arrived
-    const seatDisabled = !q.has_arrived;
-    const seatButtonClass = seatDisabled 
-      ? 'px-2.5 py-1 bg-white/5 text-slate-500 border border-white/10 rounded font-bold text-[11px] cursor-not-allowed flex items-center gap-1' 
-      : 'px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-[11px] transition shadow-xs flex items-center gap-1';
-    const seatButtonOnClick = seatDisabled ? '' : `onclick="hostAction('${q.id}', 'seat')" `;
-    const seatTooltip = seatDisabled ? ' title="Waiting for arrival"' : '';
-
-    return `
-      <tr class="hover:bg-white/5 transition ${q.status === 'seated' ? 'opacity-60 bg-white/5' : ''}">
-        
-        <td class="py-3 px-4 font-mono font-bold text-slate-100">
-          <div class="flex items-center gap-1.5">
-            <span class="w-6 h-6 rounded-full bg-white/5 text-slate-400 border border-white/10 flex items-center justify-center text-[10px]">#${idx + 1}</span>
-            <span>${q.ticket_number}</span>
-          </div>
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold border ${channelClass}">${channelLabel}</span>
-          <div class="text-[10px] text-slate-500 font-sans mt-1">Joined ${join.ist} · ${join.relative}</div>
-        </td>
-
-        <td class="py-3 px-4">
-          <div class="font-bold text-slate-100 flex items-center gap-1.5 flex-wrap">${q.customer_name}</div>
-          ${q.phone ? `<div class="text-[10px] text-emerald-300 font-medium mt-0.5 flex items-center gap-1">📱 ${maskIndiaPhone(q.phone)}</div>` : ''}
-          ${q.special_requests ? `<div class="text-[10px] text-amber-400 font-medium mt-0.5">Note: ${q.special_requests}</div>` : ''}
-        </td>
-
-        <td class="py-3 px-4">
-          <div class="font-semibold text-slate-200">${q.party_size} Guests</div>
-          <div class="text-[10px] text-slate-500">${q.seating_pref}</div>
-        </td>
-
-        <td class="py-3 px-4">
-          <div class="text-slate-200 font-medium">Joined ${join.relative}</div>
-          <div class="text-[10px] text-slate-500">Promised: ${q.promised_wait_mins ?? q.estimated_wait_mins ?? 0}m</div>
-        </td>
-
-        <td class="py-3 px-4">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            ${statusPill}
-            ${idx < 2 && ['waiting', 'delayed'].includes(q.status) ? `<span class="badge-tag bg-orange-900/30 text-orange-400 border border-orange-500/30 font-bold animate-pulse">🚨 Near (#${idx+1})</span>` : ''}
-            ${q.has_arrived ? `<span class="badge-tag bg-emerald-900/30 text-emerald-400 border border-emerald-500/40 font-bold">✓ At Entrance</span>` : `<span class="text-[10px] text-amber-400">En route</span>`}
-          </div>
-        </td>
-
-        <td class="py-3 px-4">
-          ${customerStatusBadge}
-        </td>
-
-        <td class="py-3 px-4 text-right">
-          ${q.status !== 'seated' && q.status !== 'no_show' ? `
-            <div class="flex items-center justify-end gap-1.5">
-              ${q.status !== 'notified' ? `
-                <button onclick="hostAction('${q.id}', 'notify')" class="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded font-bold text-[11px] transition shadow-xs flex items-center gap-1">
-                  <i data-lucide="bell" class="w-3 h-3"></i> Notify
-                </button>
-              ` : ''}
-              
-              <button ${seatButtonOnClick}class="${seatButtonClass}"${seatTooltip}>
-                <i data-lucide="check" class="w-3 h-3"></i> Seat
-              </button>
-
-              ${q.phone && whatsappConfigured ? `
-                <button onclick="hostWhatsAppReady('${q.id}', '${jsEscape(q.customer_name)}', '${jsEscape(q.restaurant_name || '')}', '${q.phone}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-[11px] transition shadow-xs flex items-center gap-1" title="Send Table Ready on WhatsApp">
-                  <i data-lucide="smartphone" class="w-3 h-3"></i> 📲 WhatsApp Ready
-                </button>
-              ` : ''}
-              
-              <button onclick="hostAction('${q.id}', 'remove')" class="px-2 py-1 bg-white/5 hover:bg-rose-500/30 text-slate-400 hover:text-rose-400 border border-white/10 rounded text-[11px] transition" title="Mark No-Show">
-                <i data-lucide="user-x" class="w-3 h-3"></i>
-              </button>
-            </div>
-          ` : `
-            <span class="text-[11px] text-slate-400 font-medium">Completed</span>
-          `}
-        </td>
-
-      </tr>
-    `;
-  }).join('');
-
-  // Paint the venue's stored WhatsApp alert number (blank when disabled).
-  const waInput = document.getElementById('hostWhatsAppPhoneInput');
-  if (waInput) waInput.value = (hostData.restaurant && hostData.restaurant.whatsappAlertPhone) || '';
-
+  tbody.innerHTML = `
+    ${renderHostSection('Waiting', waitingQueue, 'No one waiting right now.')}
+    ${renderHostSection('Expired', expiredQueue, 'No expired tickets.')}
+  `;
   lucide.createIcons();
+
+  // Start/stop the hold countdown ticker based on whether any notified/delayed
+  // tickets have an active hold. Only updates individual countdown elements,
+  // never re-renders the whole table.
+  stopHostHoldTicker();
+  const hasActiveHold = queue.some(q => Boolean(q.hold_active) && !q.has_arrived && Number(q.hold_remaining_ms || 0) > 0);
+  if (hasActiveHold) startHostHoldTicker();
+}
+
+// Build a single host queue row (shared by Waiting and Expired sections).
+function renderHostRow(q, idx, whatsappConfigured, stats, rel) {
+  let statusPill = `<span class="badge-tag bg-white/5 text-slate-400 border border-white/10">Waiting</span>`;
+  if (q.status === 'notified') {
+    statusPill = `<span class="badge-tag bg-[#0B0B0B] text-[#C6F432] border border-[#C6F432]/40 animate-pulse font-bold shadow-[0_0_10px_rgba(198,244,50,0.4)]">Table Ready</span>`;
+  } else if (q.status === 'delayed') {
+    statusPill = `<span class="badge-tag bg-[#451a03] text-[#F59E0B] border border-[#F59E0B]/40">Delayed (+${q.delay_mins}m)</span>`;
+  } else if (q.status === 'expired') {
+    statusPill = `<span class="badge-tag bg-[#450b0b] text-[#F87171] border border-[#F87171]/40">Expired</span>`;
+  } else if (q.status === 'seated') {
+    statusPill = `<span class="badge-tag bg-white/5 text-slate-400 border border-white/10">Seated</span>`;
+  } else if (q.status === 'cancelled' || q.status === 'no_show') {
+    statusPill = `<span class="badge-tag bg-[#450b0b] text-[#F87171] border border-[#F87171]/40">${q.status}</span>`;
+  }
+
+  const join = hostJoinInfo(q);
+  const source = (q.source || q['source'] || '').toLowerCase();
+  const isWalkIn = source === 'walk-in' || q.channel === 'walk_in' || q['09_channel'] === 'walk_in';
+  const channel = (q.channel || q['09_channel'] || 'remote').toLowerCase();
+  const channelLabel = isWalkIn ? "I'm here now" : 'Remote Join';
+  const channelClass = isWalkIn ? 'bg-[#0B0B0B] text-[#C6F432] border border-[#C6F432]/30' : 'bg-[#11181A] text-slate-300 border border-white/20';
+
+  // Customer Status column badge
+  let customerStatusBadge = '';
+  if (q.status === 'cancelled') {
+    customerStatusBadge = `<span class="badge-tag bg-rose-900/20 text-rose-400 border border-rose-500/40 font-bold">Cancelled Queue</span>`;
+  } else if (q.status === 'delayed') {
+    customerStatusBadge = `<span class="badge-tag bg-amber-900/20 text-amber-400 border border-amber-500/40 font-bold">+5 Mins Requested</span>`;
+  } else if (q.has_arrived) {
+    customerStatusBadge = `<span class="badge-tag bg-emerald-900/30 text-emerald-400 border border-emerald-500/40 font-bold shadow-[0_0_10px_rgba(16,185,129,0.4)]">Arrived at Venue</span>`;
+  } else {
+    customerStatusBadge = `<span class="badge-tag bg-white/5 text-slate-400 border border-white/10">Awaiting Arrival</span>`;
+  }
+
+  // Disable Seat button if customer hasn't arrived
+  const seatDisabled = !q.has_arrived;
+  const seatButtonClass = seatDisabled 
+    ? 'px-2.5 py-1 bg-white/5 text-slate-500 border border-white/10 rounded font-bold text-xs cursor-not-allowed flex items-center gap-1' 
+    : 'px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs transition shadow-xs flex items-center gap-1';
+  const seatButtonOnClick = seatDisabled ? '' : `onclick="hostAction('${q.id}', 'seat')" `;
+  const seatTooltip = seatDisabled ? ' title="Waiting for arrival"' : '';
+
+  // Hold countdown for notified/delayed tickets (from backend hold_remaining_ms)
+  const holdActive = Boolean(q.hold_active) && !q.has_arrived;
+  const holdRemainingMs = Number(q.hold_remaining_ms || 0);
+  const holdCountdownHtml = holdActive && holdRemainingMs > 0 && ['notified','delayed'].includes(q.status)
+    ? `<div data-hold-remaining="${holdRemainingMs}" data-hold-id="${q.id}" class="text-xs text-[#C6F432] font-mono font-bold mt-0.5">Hold: ${Math.floor(holdRemainingMs / 60000)}m ${Math.floor((holdRemainingMs % 60000) / 1000)}s</div>`
+    : '';
+
+  return `
+    <tr class="hover:bg-white/5 transition ${q.status === 'seated' ? 'opacity-60 bg-white/5' : ''}">
+      
+      <td class="py-3 px-4 font-mono font-bold text-slate-100">
+        <div class="flex items-center gap-1.5">
+          <span class="w-6 h-6 rounded-full bg-white/5 text-slate-400 border border-white/10 flex items-center justify-center text-xs">#${idx + 1}</span>
+          <span>${q.ticket_number}</span>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold border ${channelClass}">${channelLabel}</span>
+        <div class="text-xs text-slate-500 font-sans mt-1">Joined ${join.ist} · ${join.relative}</div>
+      </td>
+
+      <td class="py-3 px-4">
+        <div class="font-bold text-slate-100 flex items-center gap-1.5 flex-wrap">${q.customer_name}</div>
+        ${q.phone ? `<div class="text-xs text-[#C6F432] font-medium mt-0.5 flex items-center gap-1">📱 ${maskIndiaPhone(q.phone)}</div>` : `<div class="text-xs text-[#D1D5DB] font-medium mt-0.5 flex items-center gap-1">📵 No number</div>`}
+        ${q.special_requests ? `<div class="text-xs text-[#F59E0B] font-medium mt-0.5">Note: ${q.special_requests}</div>` : ''}
+      </td>
+
+      <td class="py-3 px-4">
+        <div class="font-semibold text-slate-200">${q.party_size} Guests</div>
+        <div class="text-xs text-slate-500">${q.seating_pref}</div>
+      </td>
+
+      <td class="py-3 px-4">
+        <div class="text-slate-200 font-medium">Joined ${join.relative}</div>
+        <div class="text-xs text-slate-500">Promised: ${q.promised_wait_mins ?? q.estimated_wait_mins ?? 0}m</div>
+        ${holdCountdownHtml}
+      </td>
+
+      <td class="py-3 px-4">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          ${statusPill}
+          ${idx < 2 && ['waiting', 'delayed'].includes(q.status) ? `<span class="badge-tag bg-[#451a03] text-[#F59E0B] border border-[#F59E0B]/40 font-bold animate-pulse">🚨 Near (#${idx+1})</span>` : ''}
+          ${q.has_arrived ? `<span class="badge-tag bg-[#0B0B0B] text-[#C6F432] border border-[#C6F432]/40 font-bold">✓ At Entrance</span>` : `<span class="text-xs text-[#F59E0B]">En route</span>`}
+        </div>
+      </td>
+
+      <td class="py-3 px-4 text-right">
+        ${q.status !== 'seated' && q.status !== 'no_show' ? `
+          <div class="flex items-center justify-end gap-1.5 flex-wrap">
+            ${q.status !== 'notified' ? `
+              <button onclick="hostAction('${q.id}', 'notify')" class="host-btn-44 px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded font-bold text-xs transition shadow-xs flex items-center gap-1">
+                <i data-lucide="bell" class="w-3 h-3"></i> Notify
+              </button>
+            ` : ''}
+            
+            <button ${seatButtonOnClick}class="${seatButtonClass} host-btn-44"${seatTooltip}>
+              <i data-lucide="check" class="w-3 h-3"></i> Seat
+            </button>
+
+            ${q.status === 'expired' ? `
+              <button onclick="hostAction('${q.id}', 'reinstate')" class="host-btn-compact px-2 py-1 bg-white/5 hover:bg-amber-500/30 text-amber-400 hover:text-amber-300 border border-amber-500/40 rounded text-xs transition flex items-center gap-1" title="Reinstate expired ticket back to waiting">
+                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reinstate
+              </button>
+            ` : ''}
+
+            ${q.phone && whatsappConfigured ? `
+              <button onclick="hostWhatsAppReady('${q.id}', '${jsEscape(q.customer_name)}', '${jsEscape(q.restaurant_name || '')}', '${q.phone}')" class="host-btn-compact wm-btn wm-btn--primary px-2.5 py-1 rounded font-bold text-xs transition shadow-xs flex items-center gap-1" title="Send Table Ready on WhatsApp">
+                <i data-lucide="smartphone" class="w-3 h-3"></i> 📲 WhatsApp Ready
+              </button>
+            ` : !q.phone && whatsappConfigured ? `
+              <button disabled class="host-btn-compact px-2.5 py-1 bg-white/5 text-slate-500 border border-white/10 rounded font-bold text-xs cursor-not-allowed opacity-50 flex items-center gap-1" title="No phone number on file">
+                <i data-lucide="smartphone" class="w-3 h-3 opacity-50"></i> 📵 No number
+              </button>
+            ` : ''}
+          </div>
+        ` : `
+          <span class="text-xs text-slate-400 font-medium">Completed</span>
+        `}
+      </td>
+
+    </tr>
+  `;
 }
 
 async function hostAction(ticketId, action) {
@@ -5005,6 +5180,40 @@ async function hostAction(ticketId, action) {
         action: action
       })
     });
+    if (res.status === 409) {
+      const errData = await res.json().catch(() => ({}));
+      const errCode = errData.error_code || errData.code || '';
+      const errMsg = String(errData.error || '');
+      if (errCode === 'already_used' || errMsg.toLowerCase().includes('already used') || errMsg.toLowerCase().includes('hold.*used')) {
+        showToast(errData.error || 'Hold extension already used for this ticket.', 'error');
+        await loadHostStand();
+        return;
+      }
+      // Write conflict: re-read ticket and retry once
+      showToast(errData.error || 'Ticket was updated by another request. Retrying…', 'info');
+      await loadHostStand();
+      const retryRes = await fetch('/api/host/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Restaurant-Password': getSavedHostPassword(currentHostVenueId) },
+        body: JSON.stringify({
+          restaurant_id: currentHostVenueId,
+          ticket_id: ticketId,
+          action: action
+        })
+      });
+      if (retryRes.ok) {
+        const retryData = await retryRes.json().catch(() => ({}));
+        showToast(retryData.message || "Host action completed", "success");
+        if (action === 'notify') playNotificationChime();
+        await loadHostStand();
+        await loadRestaurants();
+        if (currentTicketId) await fetchTicketStatus();
+        return;
+      }
+      showToast('Host action could not be completed. Please try again.', 'error');
+      await loadHostStand();
+      return;
+    }
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData.error || 'Host API action failed');
@@ -5042,6 +5251,11 @@ async function hostAction(ticketId, action) {
       } else if (action === 'remove') {
         entry.status = 'no_show';
         showToast("Party marked as no-show/removed.", "info");
+      } else if (action === 'reinstate') {
+        entry.status = 'waiting';
+        entry.holdUntil = null;
+        entry.hold_used = false;
+        showToast("Expired ticket reinstated to waiting.", "success");
       }
       if (activeTicketData && activeTicketData.id === ticketId) {
         activeTicketData.status = entry.status;
@@ -5938,11 +6152,11 @@ async function founderSetQueueView(view) {
   const allBtn = document.getElementById('fndQvAll');
   if (activeBtn && allBtn) {
     if (view === 'all') {
-      activeBtn.className = 'px-2 py-1 rounded text-[10px] font-bold bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100';
-      allBtn.className = 'px-2 py-1 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100';
+      activeBtn.className = 'px-2 py-1 rounded text-xs font-bold bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100';
+      allBtn.className = 'px-2 py-1 rounded text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100';
     } else {
-      activeBtn.className = 'px-2 py-1 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100';
-      allBtn.className = 'px-2 py-1 rounded text-[10px] font-bold bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100';
+      activeBtn.className = 'px-2 py-1 rounded text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100';
+      allBtn.className = 'px-2 py-1 rounded text-xs font-bold bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100';
     }
   }
   try {
@@ -6357,6 +6571,53 @@ function toggleFaq(el) {
   }
   if (window.lucide) lucide.createIcons();
 }
+
+// Card expand (tap/hover on "How WaitMate solves it" cards)
+function toggleCard(el) {
+  if (!el) return;
+  var expanded = el.getAttribute('aria-expanded') === 'true';
+  el.setAttribute('aria-expanded', String(!expanded));
+}
+
+// FAQ accordion toggle (keyboard accessible)
+function toggleFaqItem(el) {
+  if (!el) return;
+  var head = el.querySelector('.faq-head');
+  var body = el.querySelector('.faq-body');
+  var icon = el.querySelector('i[data-lucide="chevron-down"], i[data-lucide="chevron-up"]');
+  if (!head || !body) return;
+  var expanded = head.getAttribute('aria-expanded') === 'true';
+  head.setAttribute('aria-expanded', String(!expanded));
+  if (expanded) {
+    body.style.maxHeight = '0';
+    if (icon) {
+      icon.setAttribute('data-lucide', 'chevron-down');
+      icon.className = 'w-4 h-4 text-[#6B7280] transition-transform duration-300';
+    }
+  } else {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    if (icon) {
+      icon.setAttribute('data-lucide', 'chevron-up');
+      icon.className = 'w-4 h-4 text-[#6B7280] transition-transform duration-300';
+    }
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+// Landing ETA ticker: whole minutes, -1 every 60s, loops at 1, paused under prefers-reduced-motion
+(function () {
+  var el = document.getElementById('landingEta');
+  if (!el) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var start = parseInt(el.getAttribute('data-eta-start') || '22', 10);
+  var cur = parseInt(el.getAttribute('data-eta-current') || String(start), 10);
+  function tick() {
+    cur = cur <= 1 ? start : cur - 1;
+    el.textContent = '~' + cur + ' min';
+    el.setAttribute('data-eta-current', String(cur));
+  }
+  setInterval(tick, 60000);
+})();
 
 (() => {
   console.log("👀 Watching for Rating UI when customer is marked 'seated'...");

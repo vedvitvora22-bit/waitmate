@@ -345,6 +345,126 @@ function setDocument(collection, id, fields) {
   };
 }
 
+// Maps unprefixed field names to their Firestore numbered storage keys.
+// safeUpdate accepts unprefixed keys (as produced by normalizeQueueEntry)
+// and converts them before merging into the numbered document.
+const NUMBERED_KEY_MAP = {
+  "status": "10_status",
+  "has_arrived": "11_has_arrived",
+  "hasArrived": "11_has_arrived",
+  "promised_wait_mins": "12_promised_wait_mins",
+  "promisedWaitMins": "12_promised_wait_mins",
+  "estimated_wait_mins": "12_promised_wait_mins",
+  "estimatedWaitMins": "12_promised_wait_mins",
+  "joined_at_ms": "22_joined_at_ms",
+  "joinedAtMs": "22_joined_at_ms",
+  "hold_until": "23_hold_until",
+  "holdUntil": "23_hold_until",
+  "hold_used": "24_hold_used",
+  "holdUsed": "24_hold_used",
+  "last_seen_at": "25_last_seen_at",
+  "lastSeenAt": "25_last_seen_at",
+  "access_token": "26_access_token",
+  "accessToken": "26_access_token",
+  "share_token": "27_share_token",
+  "shareToken": "27_share_token",
+  "ticket_number": "01_ticket_number",
+  "ticketNumber": "01_ticket_number",
+  "restaurant_id": "02_restaurant_id",
+  "restaurantId": "02_restaurant_id",
+  "restaurant_name": "03_restaurant_name",
+  "restaurantName": "03_restaurant_name",
+  "guest_name": "04_guest_name",
+  "guestName": "04_guest_name",
+  "customer_name": "04_guest_name",
+  "customerName": "04_guest_name",
+  "phone": "05_phone",
+  "party_size": "06_party_size",
+  "partySize": "06_party_size",
+  "seating_pref": "07_seating_pref",
+  "seatingPref": "07_seating_pref",
+  "special_requests": "08_special_requests",
+  "specialRequests": "08_special_requests",
+  "channel": "09_channel",
+  "entry_type": "09_channel",
+  "entryType": "09_channel",
+  "notified_at": "15_notified_time_ist",
+  "notifiedAt": "15_notified_time_ist",
+  "notified_time_ist": "15_notified_time_ist",
+  "notifiedTimeIst": "15_notified_time_ist",
+  "arrived_at": "14_arrived_time_ist",
+  "arrivedAt": "14_arrived_time_ist",
+  "arrived_time_ist": "14_arrived_time_ist",
+  "arrivedTimeIst": "14_arrived_time_ist",
+  "seated_at": "16_seated_time_ist",
+  "seatedAt": "16_seated_time_ist",
+  "seated_time_ist": "16_seated_time_ist",
+  "seatedTimeIst": "16_seated_time_ist",
+  "actual_wait_mins": "17_actual_wait_mins",
+  "actualWaitMins": "17_actual_wait_mins",
+  "rated": "18_rated",
+  "rating": "19_rating",
+  "review_comment": "20_review_comment",
+  "reviewComment": "20_review_comment",
+  "comment": "20_review_comment",
+  "rated_at": "21_rated_time_ist",
+  "ratedAt": "21_rated_time_ist",
+  "rated_time_ist": "21_rated_time_ist",
+  "ratedTimeIst": "21_rated_time_ist",
+  "joined_at": "22_joined_at_ms",
+  "joinedAt": "22_joined_at_ms",
+  "joined_time_ist": "13_joined_time_ist",
+  "joinedTimeIst": "13_joined_time_ist"
+};
+
+// Optimistic-concurrency update: read current doc, merge updates, write back
+// with currentDocument precondition. Returns merged fields on success; throws
+// with status 409 on conflict (another writer changed the doc in between).
+async function safeUpdate(collection, id, updates) {
+  const docPath = `/${encodeSegment(collection)}/${encodeSegment(id)}`;
+  let rawDoc;
+  try {
+    rawDoc = await firestoreRequest(docPath);
+  } catch (err) {
+    if (err.status === 404) {
+      const err404 = new Error("Document not found");
+      err404.status = 404;
+      throw err404;
+    }
+    throw err;
+  }
+  // Read current fields as JS values, keeping the numbered storage keys.
+  const currentFields = {};
+  for (const [k, v] of Object.entries(rawDoc.fields || {})) {
+    currentFields[k] = fromFirestoreValue(v);
+  }
+  // Convert unprefixed update keys to numbered storage keys so they merge
+  // correctly with the numbered fields already stored in Firestore.
+  const prefixedUpdates = {};
+  for (const [k, v] of Object.entries(updates || {})) {
+    prefixedUpdates[NUMBERED_KEY_MAP[k] || k] = v;
+  }
+  const merged = { ...currentFields, ...prefixedUpdates };
+  try {
+    await commitWrites([{
+      update: {
+        name: `projects/${PROJECT_ID}/databases/(default)/documents/${encodeSegment(collection)}/${encodeSegment(id)}`,
+        fields: toFirestoreFields(merged)
+      },
+      currentDocument: rawDoc.updateTime ? { updateTime: rawDoc.updateTime } : { exists: true }
+    }]);
+  } catch (err) {
+    if (err.status === 409 || (err.code && err.code === "ABORTED") || err.status === 400 || (err.code && err.code === "FAILED_PRECONDITION")) {
+      const err409 = new Error("Optimistic concurrency conflict");
+      err409.status = 409;
+      throw err409;
+    }
+    throw err;
+  }
+  invalidateCache(collection);
+  return merged;
+}
+
 function enableMemoryFallback() {
   useMemoryFallback = true;
 }
@@ -362,6 +482,7 @@ module.exports = {
   getDocument,
   commitWrites,
   setDocument,
+  safeUpdate,
   deleteDocument,
   toFirestoreFields,
   fromFirestoreFields,
