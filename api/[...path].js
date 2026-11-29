@@ -1128,15 +1128,18 @@ async function route(request, response, pathParts) {
   if (request.method === "GET" && path === "/api/restaurants") {
     // Run the three independent data fetches in parallel instead of waiting on
     // each one sequentially. None depends on the others.
+    // getDocument("settings", "global_announcement") is wrapped to ignore errors
+    // (matches original behavior: missing/non-critical setting must not break the read path).
     const [restaurants, firestoreEntriesRaw, g] = await Promise.all([
       ensureRestaurants(),
       fetchQueueEntries(),
-      getDocument("settings", "global_announcement")
+      (async () => {
+        try { return await getDocument("settings", "global_announcement"); }
+        catch { return null; }
+      })()
     ]);
     let globalAnnouncement = "";
-    try {
-      if (g && g.value !== undefined) globalAnnouncement = String(g.value);
-    } catch { /* ignore */ }
+    if (g && g.value !== undefined) globalAnnouncement = String(g.value);
     // Stale unarrived tickets are filtered out in JavaScript only on the read
     // path. No Firestore writes are performed here so a read never stalls on
     // writes (matches the /api/founder/queues fix). Active-count correctness is
