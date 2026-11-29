@@ -166,7 +166,7 @@
           <!-- Tagline -->
           <div class="inline-flex items-center gap-1.5">
             <span class="wm-live-dot shrink-0" aria-hidden="true" style="width:6px;height:6px;"></span>
-            <span class="text-[13px] uppercase tracking-widest text-[#6B7280] font-semibold">[YOUR TAGLINE]</span>
+            <span class="text-[13px] uppercase tracking-widest text-[#6B7280] font-semibold">Know before you go.</span>
           </div>
           <!-- Headline -->
           <h1 class="wm-text-3xl font-heading font-extrabold tracking-tight leading-tight text-[#0B0B0B]">
@@ -194,10 +194,10 @@
         <div class="wm-card w-full bg-[#0B0B0B] border-[#1F2937] p-4 text-white shadow-none mt-auto">
           <div class="flex items-start justify-between mb-2">
             <div>
-              <p class="text-xs text-[#9CA3AF] uppercase tracking-wider mb-0.5">Sample venue · Mumbai</p>
+              <p class="text-xs text-[#D1D5DB] uppercase tracking-wider mb-0.5">Sample venue · Mumbai</p>
               <h2 class="wm-text-lg font-bold text-white leading-tight">The Sample Bistro</h2>
-              <p class="text-xs text-[#9CA3AF] mt-0.5">Linking Road, Bandra West</p>
-              <span class="inline-flex items-center gap-1 mt-1 text-xs text-[#6B7280]">
+              <p class="text-xs text-[#D1D5DB] mt-0.5">Linking Road, Bandra West</p>
+              <span class="inline-flex items-center gap-1 mt-1 text-xs text-[#D1D5DB]">
                 <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C6F432;"></span>
                 <span style="color:#C6F432;font-weight:700;">₹₹</span>
               </span>
@@ -207,7 +207,7 @@
           <div class="mt-3 flex items-center gap-3">
             <span class="wm-live-dot shrink-0" aria-hidden="true"></span>
             <span id="landingEta" data-eta-start="22" data-eta-current="22" class="text-3xl font-mono font-black text-[#C6F432] tabular-nums">~22 min</span>
-            <span class="text-xs text-[#9CA3AF]">table ready</span>
+            <span class="text-xs text-[#D1D5DB]">table ready</span>
           </div>
           <div class="mt-3 flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-[#10B981] shrink-0"></span>
@@ -216,19 +216,72 @@
         </div>
       </section>
 
-      <!-- Section 2: The problem -->
-      <section class="px-4 py-12 max-w-sm mx-auto">
+      <!-- Section 2: Interactive demo — fictional venue, self-contained, no API calls -->
+      <section class="px-4 pt-12 pb-16 max-w-sm mx-auto">
+        <p class="text-xs uppercase tracking-widest text-[#6B7280] font-semibold mb-3">Sample demo, not live data</p>
+        <div class="wm-demo-phone mx-auto">
+          <div class="wm-demo-header flex items-center justify-between mb-4">
+            <div>
+              <p class="text-xs text-[#6B7280] uppercase tracking-wider mb-0.5">The Sample Bistro · Bandra</p>
+              <h3 class="font-heading font-bold text-[#0B0B0B] text-sm leading-tight">Demo venue — fictional</h3>
+            </div>
+            <button id="landingDemoPause" class="wm-demo-toggle text-xs font-bold px-2.5 py-1.5 rounded border border-[#0B0B0B]/20 bg-[#0B0B0B] text-white" aria-pressed="false">Pause</button>
+          </div>
+          <div class="wm-demo-picker flex gap-2 mb-6" role="tablist" aria-label="Demo stages">
+            <button type="button" class="wm-demo-stage wm-demo-stage--active" role="tab" aria-selected="true" onclick="landingDemoSetStage(0)">
+              <span class="font-heading font-bold text-[#0B0B0B]">1</span>
+              <span class="block text-[11px] font-bold text-[#0B0B0B] mt-0.5">Join remotely</span>
+            </button>
+            <button type="button" class="wm-demo-stage" role="tab" aria-selected="false" onclick="landingDemoSetStage(1)">
+              <span class="font-heading font-bold text-[#6B7280]">2</span>
+              <span class="block text-[11px] font-semibold text-[#6B7280] mt-0.5">I've arrived</span>
+            </button>
+            <button type="button" class="wm-demo-stage" role="tab" aria-selected="false" onclick="landingDemoSetStage(2)">
+              <span class="font-heading font-bold text-[#6B7280]">3</span>
+              <span class="block text-[11px] font-semibold text-[#6B7280] mt-0.5">Seated &amp; rated</span>
+            </button>
+          </div>
+          <div class="wm-demo-stageview">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs text-[#6B7280] uppercase tracking-wider">Your position</span>
+              <span id="landingDemoRank" class="font-mono font-black text-[#0B0B0B] text-lg tabular-nums">—</span>
+            </div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs text-[#6B7280] uppercase tracking-wider">ETA to table</span>
+              <span id="landingDemoEta" class="font-mono font-black text-[#0B0B0B] text-lg tabular-nums">—</span>
+            </div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs text-[#6B7280] uppercase tracking-wider">Status</span>
+              <span id="landingDemoBadge" class="wm-demo-badge">Queue open</span>
+            </div>
+            <div class="mb-4">
+              <div class="flex justify-between text-[10px] uppercase tracking-wider text-[#6B7280] mb-1">
+                <span>Progress</span>
+                <span id="landingDemoPct">0%</span>
+              </div>
+              <div class="wm-demo-bar">
+                <div id="landingDemoBarFill" class="wm-demo-bar-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <p id="landingDemoHostCaption" class="wm-demo-caption">Host sees: party added to the digital waitlist — your rank is locked when you travel.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: The problem -->
+      <section class="px-4 py-12 max-w-sm mx-auto bg-[#F4FAD6]">
         <h2 class="wm-text-2xl font-heading font-bold text-[#0B0B0B] mb-4">The posted wait is usually a guess.</h2>
-        <p class="text-[#6B7280] text-sm leading-relaxed mb-6">
+        <p class="text-[#6B7280] text-sm leading-relaxed mb-4">
           Venues quote a number, but it’s often wrong. You show up and wait far longer than promised.
         </p>
+        <p class="text-xs uppercase tracking-widest text-[#6B7280] font-semibold mb-3">Example</p>
         <div class="grid grid-cols-2 gap-3 bg-[#0B0B0B] p-4 rounded-xl">
           <div class="text-center">
-            <span class="text-xs text-[#9CA3AF] uppercase block mb-1">Quoted</span>
+            <span class="text-xs text-[#D1D5DB] uppercase block mb-1">Quoted</span>
             <span class="text-xl font-heading font-black text-white">10 min</span>
           </div>
           <div class="text-center border-l border-[#374151] pl-4">
-            <span class="text-xs text-[#9CA3AF] uppercase block mb-1">Actual</span>
+            <span class="text-xs text-[#D1D5DB] uppercase block mb-1">Actual</span>
             <span class="text-xl font-heading font-black text-[#C6F432]">35 min</span>
           </div>
         </div>
@@ -241,7 +294,7 @@
           <!-- Card 1: Live ETA -->
           <div class="wm-card p-5 rounded-xl border border-[#E5E7EB] hover:shadow-md transition-shadow cursor-pointer" role="button" tabindex="0" aria-expanded="false" onclick="toggleCard(this)">
             <div class="flex items-start gap-3 mb-2">
-              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#C6F432] font-bold text-lg">⏱</span>
+              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#0B0B0B] font-bold text-lg">⏱</span>
               <h3 class="font-bold text-[#0B0B0B] text-sm">Live ETA</h3>
             </div>
             <p class="text-[#6B7280] text-sm leading-relaxed">Based on queue length, party sizes and how fast the venue turns tables.</p>
@@ -249,7 +302,7 @@
           <!-- Card 2: Reliability Grade -->
           <div class="wm-card p-5 rounded-xl border border-[#E5E7EB] hover:shadow-md transition-shadow cursor-pointer" role="button" tabindex="0" aria-expanded="false" onclick="toggleCard(this)">
             <div class="flex items-start gap-3 mb-2">
-              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#C6F432] font-bold text-lg">★</span>
+              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#0B0B0B] font-bold text-lg">★</span>
               <h3 class="font-bold text-[#0B0B0B] text-sm">Reliability Grade</h3>
             </div>
             <p class="text-[#6B7280] text-sm leading-relaxed">How often past estimates matched actual seating.</p>
@@ -257,7 +310,7 @@
           <!-- Card 3: "I've Arrived" -->
           <div class="wm-card p-5 rounded-xl border border-[#E5E7EB] hover:shadow-md transition-shadow cursor-pointer" role="button" tabindex="0" aria-expanded="false" onclick="toggleCard(this)">
             <div class="flex items-start gap-3 mb-2">
-              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#C6F432] font-bold text-lg">📍</span>
+              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#0B0B0B] font-bold text-lg">📍</span>
               <h3 class="font-bold text-[#0B0B0B] text-sm">"I've Arrived"</h3>
             </div>
             <p class="text-[#6B7280] text-sm leading-relaxed">Host seats you only after you tap it at the venue.</p>
@@ -266,7 +319,7 @@
       </section>
 
       <!-- Section 4: How it works (5 steps) -->
-      <section class="px-4 py-12 max-w-sm mx-auto bg-[#FAFAF7]">
+      <section class="px-4 py-12 max-w-sm mx-auto bg-[#F3EFE6]">
         <h2 class="wm-text-2xl font-heading font-bold text-[#0B0B0B] mb-6">How it works</h2>
         <div class="space-y-4">
           <div class="flex items-start gap-4">
@@ -339,22 +392,33 @@
               <i data-lucide="chevron-down" class="w-4 h-4 text-[#6B7280] transition-transform duration-300"></i>
             </div>
             <div class="faq-body overflow-hidden" style="max-height: 0; transition: max-height 0.4s ease;">
+            <div class="p-4 border-t border-[#E5E7EB] text-[#6B7280] text-sm leading-relaxed">
+              It confirms your presence before a table is assigned, so walk-ins aren't skipped.
+            </div>
+          </div>
+          <div class="bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]" onclick="toggleFaqItem(this)">
+            <div class="faq-head flex items-center justify-between p-4 cursor-pointer" id="faqHead4" aria-expanded="false">
+              <h4 class="font-bold text-[#0B0B0B] text-sm">What does "I'm running late" do?</h4>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-[#6B7280] transition-transform duration-300"></i>
+            </div>
+            <div class="faq-body overflow-hidden" style="max-height: 0; transition: max-height 0.4s ease;">
               <div class="p-4 border-t border-[#E5E7EB] text-[#6B7280] text-sm leading-relaxed">
-                It confirms your presence before a table is assigned, so walk-ins aren't skipped.
+                Once per ticket, it adds 5 minutes to your table hold. If the hold runs out, the ticket expires and you rejoin the queue.
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Section 6: Final CTA + footer -->
+      <!-- Section 7: Final CTA + footer -->
       <section class="px-4 py-12 max-w-sm mx-auto text-center bg-[#FAFAF7]">
         <button onclick="openCustomerFlow()" class="wm-btn wm-btn--primary w-full sm:w-auto py-3 mb-6">
           See live queues
         </button>
         <footer class="border-t border-[#E5E7EB] pt-8 text-center">
+          <p class="font-heading font-bold text-[#0B0B0B] mb-2">Smarter <span style="background:#C6F432; color:#0B0B0B; padding:0 4px; border-radius:2px;">restaurant queues</span>, happier dining.</p>
           <a href="#" onclick="event.preventDefault(); openHostStand();" class="text-xs text-[#6B7280] hover:text-[#0B0B0B] underline underline-offset-2">For restaurants →</a>
-          <p class="text-xs text-[#9CA3AF] mt-2">Demo · sample data · WaitMate India</p>
+          <p class="text-xs text-[#9CA3AF] mt-4">Demo · sample data · fictional venue · not live data · WaitMate India</p>
         </footer>
       </section>
 
@@ -1074,9 +1138,6 @@
                   <div class="font-bold text-amber-400 text-xs uppercase tracking-wider mb-0.5">Table Held — Arrive Within 5 Minutes</div>
                   <div id="ticketHoldCountdown" class="font-mono font-bold text-amber-300 text-lg">4:59</div>
                 </div>
-                <button onclick="dinerDelayAction(5)" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white rounded text-xs font-bold transition flex items-center gap-1">
-                  <i data-lucide="clock" class="w-3 h-3"></i> Extend Hold
-                </button>
               </div>
               </div>
 
@@ -1153,12 +1214,6 @@
                     <p class="text-slate-300 text-xs mt-1 leading-snug" id="nearSubtext">
                       You are <strong id="nearPositionBadge">#1 in line</strong>. The host is currently clearing a table for your party. Please arrive at the entrance to secure your spot.
                     </p>
-                    
-                    <div class="mt-2.5 flex items-center gap-2">
-                      <button onclick="dinerDelayAction(5)" class="py-1.5 px-3 bg-slate-800/60 border border-white/10 text-slate-200 rounded-lg font-semibold text-xs transition flex items-center gap-1 hover:bg-slate-700/80 hover:border-white/30" title="Stuck in parking or traffic">
-                        <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-400"></i> +5m Grace
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>

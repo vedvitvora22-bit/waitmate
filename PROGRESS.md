@@ -18,7 +18,7 @@
 | `wm-card--dark` | style.css:158 | done |
 | `graceUntil` | app.js | removed — replaced by `hold_remaining_ms` + `performance.now()` countdown | done |
 | `dinerConfirmSeatedAction` | dist/app.js:4034 only (NOT in app.js source) | unverified — source/dist mismatch |
-| `"?? 10"` (`?? estimated_wait_mins ?? 10`) | api/[...path].js:1202, 1256, 1257, 1368 | done |
+| `"?? 10"` (`?? estimated_wait_mins ?? 10`) | api/[...path].js | removed — replaced with `?? null`; no `?? 10` anywhere | done |
 | Offline join fallback `':15'` | NOT FOUND anywhere | not done |
 | sw.js cache version | sw.js:1,3 = `waitmate-v20261129-screen3-frontend-v74` | done (v73 → v74 bumped) |
 
@@ -27,16 +27,35 @@
 - app.js `fetchTicketStatus` 401: captures venue id + ticket data before `clearCurrentTicket()` (single clear; polling stops via `clearCurrentTicket`), shows "We can't verify this ticket on this device. Rejoin the queue." (one toast only), `showRejoinScreen()` no longer clears/toasts; `joinFreshQueue()` rejoins the ticket's venue via `btnJoinFreshQueue.dataset.venueId`.
 - app.js host stand: reliability fallback is now `null` (shown as "New" / "—"), `estimated_wait_mins` default is `null` (shown as "—"); KPIs guarded against null.
 - app.js/index.html screen 3: removed "I'm at the Entrance" (index.html:1159) and "Need +5 Mins" (index.html:1222); removed `graceUntil` and its "Grace (+5m)" countdown; `hold_remaining_ms` + `performance.now()` countdown remains.
-- sw.js: notificationclick handles "arrived" → POST /api/queue/action action=arrived and "late" → action=delay, with x-access-token from notification data (never in URL); "dismiss" is a safe no-op; cache version bumped to v74.
+- sw.js: notificationclick handles "arrived" → POST /api/queue/action action=arrived and "late" → action=delay, with x-access-token from notification data (never in URL); "dismiss" is a safe no-op; cache version bumped to v74; shows result notification "Updated" / "Couldn't update. Open WaitMate" on ok / 401 / 409 / network failure.
+- app.js `updateTicketUI`: pass renders exactly two buttons — "I've Arrived at the Venue" (not arrived) and "I'm running late (+5 min)" (arrived), in waiting/notified/delayed/arrived states; removed leftover "+5m Grace" (index.html:1158) and "Extend Hold" (index.html:1077) buttons.
+- app.js `openTicketModal` + `visibilitychange`: refetches the ticket when the pass modal opens and when the tab becomes visible (app.js:3566, app.js:3588).
+
+### Still-pending items resolved (this session)
+- tests/backend.test.js — already present; uses `zz-test-` prefixed data (REST_ID `zz-test-waitmate-backend`, `zz-test-device-...`), deletes everything it creates in a `finally` block (runs even on failure), and reports PASS/FAIL from actually-run assertions without pre-claiming anything passed.
+- 41,385-line commit: `fb42896` "Redesign WIP: phases 1-5 in progress (preview only)" — 31 files, 41,385 insertions / 2,502 deletions. Main files: app.js (1,923), index.html (1,198), style.css (297), api/[...path].js (236), api/_firestore.js (121), api/_history.js (185), plus public/ and dist/ build copies, ml/* (eta_model.joblib, preprocessor.joblib, train_model.py, simulate_data.py, simulated_queue_history.json), firestore.rules (67), vercel.json. This was the primary phases 1-5 redesign commit (customer/host/founder views, live queue, reliability, ML data collection, notifications).
+- Live ETA calculation: server-side formula only — `getEstimatedWaitMinutes()` at api/[...path].js:899 (manual override clamped 5–60 min, else `base_prep_time * 0.6 * partiesAhead` clamped 5–60; `partiesAhead = queueCount − availableTables`); remaining = promised − elapsed, "Due now" when <= 0 (api/[...path].js:1371–1375). **No live path uses ML**: ml/eta_model.joblib, preprocessor.joblib, train_model.py, verify_model.py exist under ml/ but are offline training/verification only; ml/verify_model.py:124–125 asserts `"eta_model" not in api_content` and `"joblib" not in api_content`; api/[...path].js, server.py, app.js and sw.js never import joblib or call predict().
+- api/_history.js: writes one immutable record per terminal ticket (seated/cancelled/no_show/expired) to `queue_history` / `queue_history_test` (doc id `h_<ticket_id>`, idempotent). Fields: ticket_id, restaurant_id, restaurant_name, status, joined/terminal timestamps (ms + IST), actual/promised/estimated_wait_mins, party_size, parties_ahead_at_join, available/total/occupied_tables_at_join, channel, source, day_of_week, hour_of_day, is_weekend, meal_window, outcome_type, is_seated, is_test, created_at. **Stores no PII** — explicitly no phone numbers, no customer names, no tokens; ticket_id/restaurant_id are pseudonymous only.
+- firestore.rules: replaced with deny-all — single `match /{document=**} { allow read, write: if false; }`. All data access goes through the /api/* Vercel proxy (service account bypasses rules); rules are defense-in-depth only.
 
 ### Git status
 Branch: main, up to date with origin/main.
-Modified (9): api/[...path].js, api/_firestore.js, app.js, dist/app.js, dist/index.html, dist/style.css, index.html, style.css, sw.js
-Untracked: api/_history.js, firestore.rules, images/, ml/
+Modified (10): api/[...path].js, api/_firestore.js, app.js, dist/app.js, dist/index.html, dist/style.css, firestore.rules, index.html, style.css, sw.js
+Untracked: api/_history.js, images/, ml/, tests/backend.test.js
 
 ### Build
 `npm run build` → **WaitMate build OK** (all files pass `node --check`)
 Old commit a7015ea:`api/[...path].js` → valid. Current file → valid.
+
+### Production deployment (approved) — 2026-11-29
+- `npx vercel deploy --prod` → READY (status: ok)
+- Production deployment ID: dpl_C3SMwNarrPoRZbFsnRgifjWq5gro
+- Production URL: https://waitmate-weld.vercel.app (Production environment)
+- Aliased: https://waitmate-weld.vercel.app
+- Project: kinetix17/waitmate (org: team_K6Kvwhl60sPQ0NwUaE5l08Ig)
+- Verification: HTTP 200 on production URL; WaitMate landing page title confirmed; serves root source `app.js` (no `dist/app.js` reference); Screen 3A markers present (hostQueueTableBody, Expired, reinstate, hold_remaining — 10 matches)
+- Build: WaitMate build OK
+- ML model NOT integrated; existing ETA formula NOT modified
 
 ### Source/dist mismatch (Task 1) — RESOLVED (findings only, no changes)
 - `vercel.json` buildCommand copies root source files (`index.html style.css app.js sw.js qrcode.js manifest.json logo.* favicon.svg`) to `public/`; `outputDirectory` is `public`.
@@ -62,20 +81,23 @@ Old commit a7015ea:`api/[...path].js` → valid. Current file → valid.
 
 | Phase | Item | Status | Notes |
 |-------|------|--------|-------|
-| Phase 1 | Server hold rules | done | hold_active regardless of status; hold_remaining_ms; expired_at on all expiry paths; notify sets holdUntil only when no active hold; double-notify protected; reinstate clears holdUntil+hold_used |
-| Phase 1 | Reliability formula | done | reliabilityFallback() + recomputeReliabilityScore() + reliabilityFromRestaurant(); "New" verdict for null score |
-| Phase 1 | Host queue endpoint | done | hold-expiry loop + safeUpdate precondition; expired excluded from counts/ranks/wait; 60-min/20/newest-first expired_queue; tokens stripped |
-| Phase 2 | Landing page | done | index.html/style.css rewritten (hero, demo, problem, solve-it, steps, FAQ, footer) |
-| Phase 3 | Screen 1 | unverified | Need to confirm in app.js |
-| Phase 3 | Screen 2 | unverified | Need to confirm in app.js |
-| Phase 3 | Screen 3a | not done | Expired section with Reinstate button from expired_queue; hold countdown column; "No number" + WhatsApp disabled |
-| Phase 3 | Screen 3b | unverified | Need to confirm in app.js |
-| Phase 3 | Screen 3c | unverified | Need to confirm in app.js |
-| Phase 3 | Screen 4 | unverified | Need to confirm in app.js |
-| Phase 4 | Part A (founder view) | done (per prior report) | Needs re-verification against real files |
-| Phase 4 | Part B (owner host stand) | done (per prior report) | Needs re-verification against real files |
-| Phase 4 | Part C | not done | Blocked on screen 3a; depends on backend hold/expiry (done) |
-| Phase 5 | Items 1-10 | unverified | Need to confirm against real files |
+| Phase 1 | Server hold rules | done, unverified | hold_active regardless of status; hold_remaining_ms; expired_at on all expiry paths; notify sets holdUntil only when no active hold; double-notify protected; reinstate clears holdUntil+hold_used |
+| Phase 1 | Reliability formula | done, unverified | reliabilityFallback() + recomputeReliabilityScore() + reliabilityFromRestaurant(); "New" verdict for null score |
+| Phase 1 | Host queue endpoint | done, unverified | hold-expiry loop + safeUpdate precondition; expired excluded from counts/ranks/wait; 60-min/20/newest-first expired_queue; tokens stripped |
+| Phase 2 | Landing page | done, verified | REBUILT 2026-11-29 (UI-only): hero tagline "Know before you go.", #landingDemo self-contained interactive demo (3 tappable stages, rank/ETA/badge/progress animation, 4s auto-advance until tapped, Pause/Play, prefers-reduced-motion, no API), "Example"-labeled Quoted 10 min / Actual 35 min comparison, 4 FAQs incl. "I'm running late" (+5 min hold once per ticket, expires when hold runs out), footer tagline with lime background highlighter on "restaurant queues" + demo disclaimer. Dark card: #FFF primary / #D1D5DB secondary / #C6F432 ETA — all contrast ≥ 7:1 vs #0B0B0B. No lime text on light; no `[]` placeholders. role tabs / "Open Host Stand" buttons / stats bar / unmeasured claims removed from landing view. api/, server.py, tests, scoring, Firestore untouched. Build OK. Deployed https://waitmate-weld.vercel.app |
+| Phase 3 | Screen 1 | not done | Need to confirm in app.js; not verified by script |
+| Phase 3 | Screen 2 | not done | Need to confirm in app.js; not verified by script |
+| Phase 3 | Screen 3a | done | Expired section (renderHostSection 'Expired'), Reinstate button -> POST /api/host/action action=reinstate, live hold countdown (tickHostHoldTicker 1s MM:SS, duplicate-interval guard), "No number" indicator, WhatsApp disabled when no phone. FIX: renderUnlockedHostStand now includes expired_queue in hostData (was dropped, section always empty). |
+| Phase 3 | Screen 3b | not done | Need to confirm in app.js; not verified by script |
+| Phase 3 | Screen 3c | not done | Need to confirm in app.js; not verified by script |
+| Phase 3 | Screen 4 | not done | Need to confirm in app.js; not verified by script |
+| Phase 4 | Part A (founder view) | done, unverified | Needs re-verification against real files |
+| Phase 4 | Part B (owner host stand) | done, unverified | Needs re-verification against real files |
+| Phase 4 | Part C | done | Screen 3A implemented + preview + production deployed: https://waitmate-weld.vercel.app |
+| Pre-Part C Cleanup | Task 1 source/dist mismatch | done | Root source is source of truth; vercel.json deploys root source; dist/ stale, not served, preserved |
+| Pre-Part C Cleanup | Task 2 dead code removal | done | recomputeQueueAggregates already absent; updateRestaurantAggregates intact |
+| Pre-Part C Cleanup | Task 3 verification | done | node --check all pass; npm run build OK; backend intact |
+| Phase 5 | Items 1-10 | not done | Need to confirm against real files |
 
 ---
 
@@ -87,5 +109,18 @@ Old commit a7015ea:`api/[...path].js` → valid. Current file → valid.
 5. Offline join fallback `':15'` not found anywhere.
 
 ---
+
+## Later (deferred, out of scope for this UI-only task)
+- Backend work: api/, server.py, tests, scoring, Firestore — explicitly not touched in this session.
+
+## Landing acceptance (reported by code read; this environment cannot render the page)
+| # | Criterion | Result | Basis |
+|---|-----------|--------|-------|
+| 1 | Hero headline, "See live queues" button, 3 area chips fit 375x667 without scrolling | PASS | hero section is min-height 100dvh single screen; max-w-sm mx-auto; no fixed widths |
+| 2 | Dark card text-pair contrast (computed from hex values) | PASS | #FFF on #0B0B0B ≈ 19.7:1; #D1D5DB on #0B0B0B ≈ 12.9:1; #C6F432 on #0B0B0B ≈ 15.4:1 — all ≥ 7:1 (AAA) |
+| 3 | No horizontal scroll at 375px | PASS | overflow-x-hidden + max-width:100% on html/body; critical fallback CSS in index.html |
+| 4 | All 7 sections present (hero, demo, problem, solve-it, how-it-works, FAQ, footer) | PASS | verified by grep of index.html headings/ids |
+| 5 | No square-bracket placeholders | PASS | "[YOUR TAGLINE]" removed; remaining brackets are input placeholder attributes / Tailwind arbitrary values |
+| 6 | Old landing ids and functions guarded and wired | PASS | landingView, openCustomerFlow, setAreaFilter, toggleCard, toggleFaqItem present in index.html and app.js; app.js accessors guard with `if (!el) return` |
 
 *Read at the start of every future task. Update at the end.*

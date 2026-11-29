@@ -268,7 +268,8 @@ async function renderUnlockedHostStand(venueId, pwd) {
       restaurant: raw.restaurant || null,
       live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: null, is_queue_open: true },
       reliability: raw.reliability || null,
-      queue: getSafeEntries(raw.queue)
+      queue: getSafeEntries(raw.queue),
+      expired_queue: getSafeEntries(raw.expired_queue)
     };
   } catch (err) {
     console.warn("Host stand API failed:", err);
@@ -1050,6 +1051,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (currentTicketId) {
     startTicketPolling();
   }
+  if (document.getElementById('landingDemo')) initLandingDemo();
   initFounderSecretTriggers();
   initFbStarRating();
   lucide.createIcons();
@@ -3124,7 +3126,7 @@ async function fetchTicketStatus() {
       clearCurrentTicket();
       showToast("We can't verify this ticket on this device. Rejoin the queue.", 'error');
       showRejoinScreen(ticket, venueId);
-      return;
+      return false;
     }
     if (res.status === 404) {
       // Ticket not found on server (cold start / serverless restart).
@@ -3134,17 +3136,17 @@ async function fetchTicketStatus() {
         updateTicketUI();
         // Try to re-register the ticket on the server
         attemptTicketReSync();
-        return;
+        return false;
       }
       // No valid local data either - truly gone
       clearCurrentTicket();
-      return;
+      return false;
     }
     if (!res.ok) {
       // Non-404 error (e.g. 503 unconfigured): keep last known state, don't crash.
       if (activeTicketData) updateTicketUI();
       pollBackoffMs = Math.min(pollBackoffMs * 2, 60000);
-      return;
+      return false;
     }
     pollBackoffMs = 15000;
     let data = {};
@@ -3156,9 +3158,9 @@ async function fetchTicketStatus() {
       showToast('Ticket Expired', 'error');
       activeTicketData = data;
       updateTicketUI();
-      return;
+      return false;
     }
-    // Preserve local arrived state if it exists, only merge server updates
+    // Use the server's has_arrived as source of truth (not a local optimistic copy)
     if (activeTicketData) {
       const localArrived = activeTicketData.has_arrived;
       const localDelayMins = activeTicketData.delay_mins || 0;
@@ -3169,7 +3171,7 @@ async function fetchTicketStatus() {
         holdResponseArrivalPerfMs = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
       }
       // Merge: keep server data as base, but preserve local arrival/delay flags
-      activeTicketData = { ...data, has_arrived: localArrived, delay_mins: localDelayMins, _hasPromptedFeedback: activeTicketData._hasPromptedFeedback };
+      activeTicketData = { ...data, has_arrived: data.has_arrived != null ? data.has_arrived : localArrived, delay_mins: localDelayMins, _hasPromptedFeedback: activeTicketData._hasPromptedFeedback };
       acknowledgedAlertForTicket = localAcknowledgedAlert;
     } else {
       activeTicketData = data;
@@ -3179,6 +3181,7 @@ async function fetchTicketStatus() {
       }
     }
     updateTicketUI();
+    return true;
   } catch (err) {
     // Offline / network error: keep rendering local data if valid
     pollBackoffMs = Math.min(pollBackoffMs * 2, 60000);
@@ -3190,6 +3193,7 @@ async function fetchTicketStatus() {
       }
       updateTicketUI();
     }
+    return false;
   }
 }
 
@@ -3543,7 +3547,7 @@ function updateTicketUI() {
   lucide.createIcons();
 }
 
-const openTicketModalImpl = function openTicketModal() {
+const openTicketModalImpl = async function openTicketModal() {
   // Try to restore from localStorage if we don't have active data in memory
   if (!activeTicketData && currentTicketId) {
     try {
@@ -3560,6 +3564,9 @@ const openTicketModalImpl = function openTicketModal() {
     showToast("You don't have an active queue ticket yet. Join a queue first!", "info");
     return;
   }
+  // Refresh from the server so the pass reflects the latest state (e.g. an
+  // action taken from a notification while the tab was hidden).
+  if (currentTicketId) await fetchTicketStatus();
   // Hide the floating bottom bar while the pass modal is open so it can never
   // overlap or block taps on the pass action buttons (Share / WhatsApp / Copy / Leave Queue).
   const pill = document.getElementById('activeTicketPill');
@@ -3577,6 +3584,14 @@ function closeTicketModal() {
   renderActivePassPill();
   lucide.createIcons();
 }
+
+// Refetch the ticket when the tab becomes visible again so the pass reflects
+// any server-side state change (e.g. a notification action) while it was hidden.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentTicketId) {
+    fetchTicketStatus();
+  }
+});
 
 function clearCurrentTicket() {
   currentTicketId = null;
@@ -3768,8 +3783,8 @@ async function copySharePassLink() {
 
 // Update the share link preview when the pass modal opens
 const _origOpenTicketModal = openTicketModalImpl;
-function openTicketModal() {
-  _origOpenTicketModal();
+async function openTicketModal() {
+  await _origOpenTicketModal();
   const preview = document.getElementById('sharePassLinkPreview');
   if (preview) preview.textContent = buildShareLink(currentTicketId || (activeTicketData && activeTicketData.id || ''));
 }
@@ -3970,34 +3985,37 @@ async function dinerArrivedAction() {
     try { data = JSON.parse(text); } catch (parseErr) { data = {}; }
 
     if (res.status === 409) {
-      // Conflict: do NOT trust local optimistic state. Refetch the ticket from
-      // the server and only skip the re-send if the server's has_arrived is
-      // already true.
-      await fetchTicketStatus();
-      if (activeTicketData && activeTicketData.has_arrived) {
+      // Conflict: refetch the ticket and only skip the re-send if the refetch
+      // succeeded AND the server's has_arrived is true. Never trust local state.
+      const refetchOk = await fetchTicketStatus();
+      if (refetchOk && activeTicketData && activeTicketData.has_arrived === true) {
         showToast("Arrival already confirmed on the host stand.", "info");
+        if (currentTicketId) await fetchTicketStatus();
         return;
       }
-      // Server still says not arrived: retry once.
-      let retryOk = false;
-      try {
-        const retryRes = await fetch('/api/queue/action', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-access-token': token },
-          body: JSON.stringify(payload)
-        });
-        const retryText = await retryRes.text();
-        let retryData = {};
-        try { retryData = JSON.parse(retryText); } catch (e) {}
-        retryOk = retryRes.ok && retryData.success;
-      } catch (err) {
-        console.warn("Arrival retry failed:", err);
+      // Refetch failed, or server still says not arrived: arrival unconfirmed.
+      // Roll back the optimistic arrival UI.
+      rollbackArrivalOptimisticUI();
+      let retried = false;
+      if (refetchOk) {
+        // Server reachable but not arrived: retry once.
+        try {
+          const retryRes = await fetch('/api/queue/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+            body: JSON.stringify(payload)
+          });
+          const retryText = await retryRes.text();
+          let retryData = {};
+          try { retryData = JSON.parse(retryText); } catch (e) {}
+          retried = retryRes.ok && retryData.success;
+        } catch (err) {
+          console.warn("Arrival retry failed:", err);
+        }
       }
-      if (retryOk) {
+      if (retried) {
         showToast("Arrival confirmed! Host has been notified.", "success");
       } else {
-        // Roll back the optimistic arrival UI — the request ultimately failed.
-        rollbackArrivalOptimisticUI();
         showToast("Arrival could not be confirmed. Please try again.", "error");
       }
       if (currentTicketId) await fetchTicketStatus();
@@ -6610,6 +6628,88 @@ function toggleFaqItem(el) {
     }
   }
   if (window.lucide) lucide.createIcons();
+}
+
+// Landing page interactive demo — fully self-contained, fictional venue,
+// zero API / Firestore calls. Animates rank, ETA, status badge and
+// progress bar; auto-advances every 4s until tapped; Pause/Play toggle;
+// honors prefers-reduced-motion.
+var landingDemo = { stage: 0, playing: true, timer: null };
+
+var LANDING_DEMO_STAGES = [
+  { rank: '—', eta: '—', badge: 'Queue open', progress: 0, host: 'Host sees: party added to the digital waitlist — your rank is locked when you travel.' },
+  { rank: '#4', eta: '~14 min', badge: '4 parties ahead', progress: 35, host: 'Host sees: you checked in at the door — you will be seated in fair arrival order.' },
+  { rank: '#1', eta: '0 min', badge: 'Table ready', progress: 100, host: 'Host sees: seated — your rating sharpens the Reliability Grade.' }
+];
+
+function initLandingDemo() {
+  var el = document.getElementById('landingDemo');
+  if (!el) return;
+  landingDemo.el = el;
+  el.querySelectorAll('.wm-demo-stage').forEach(function (btn, i) {
+    btn.onclick = function () { landingDemoSetStage(i); };
+  });
+  var pauseBtn = document.getElementById('landingDemoPause');
+  if (pauseBtn) pauseBtn.onclick = landingDemoTogglePlay;
+  landingDemoRender(0);
+  if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    landingDemo.timer = setInterval(landingDemoNext, 4000);
+  }
+}
+
+function landingDemoSetStage(i) {
+  landingDemo.stage = i;
+  landingDemo.playing = false;
+  var pauseBtn = document.getElementById('landingDemoPause');
+  if (pauseBtn) {
+    pauseBtn.textContent = 'Play';
+    pauseBtn.setAttribute('aria-pressed', 'true');
+  }
+  if (landingDemo.timer) {
+    clearInterval(landingDemo.timer);
+    landingDemo.timer = null;
+  }
+  landingDemoRender(i);
+}
+
+function landingDemoTogglePlay() {
+  landingDemo.playing = !landingDemo.playing;
+  var pauseBtn = document.getElementById('landingDemoPause');
+  if (pauseBtn) {
+    pauseBtn.textContent = landingDemo.playing ? 'Pause' : 'Play';
+    pauseBtn.setAttribute('aria-pressed', String(!landingDemo.playing));
+  }
+  if (landingDemo.playing && !landingDemo.timer && (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    landingDemo.timer = setInterval(landingDemoNext, 4000);
+  }
+}
+
+function landingDemoNext() {
+  landingDemo.stage = (landingDemo.stage + 1) % LANDING_DEMO_STAGES.length;
+  landingDemoRender(landingDemo.stage);
+}
+
+function landingDemoRender(i) {
+  var s = LANDING_DEMO_STAGES[i];
+  var el = landingDemo.el;
+  if (!s || !el) return;
+  el.querySelectorAll('.wm-demo-stage').forEach(function (btn, k) {
+    var active = k === i;
+    btn.className = 'wm-demo-stage' + (active ? ' wm-demo-stage--active' : '');
+    btn.setAttribute('aria-selected', String(active));
+  });
+  var set = function (sel, text) {
+    var node = el.querySelector(sel);
+    if (node) node.textContent = text;
+  };
+  set('#landingDemoRank', s.rank);
+  set('#landingDemoEta', s.eta);
+  set('#landingDemoBadge', s.badge);
+  set('#landingDemoHostCaption', s.host);
+  var bar = el.querySelector('#landingDemoBarFill');
+  var pct = el.querySelector('#landingDemoPct');
+  if (bar) bar.style.width = s.progress + '%';
+  if (pct) pct.textContent = s.progress + '%';
 }
 
 // Landing ETA ticker: whole minutes, -1 every 60s, loops at 1, paused under prefers-reduced-motion
