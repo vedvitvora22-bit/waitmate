@@ -9,11 +9,11 @@ function venueJoinUrl(venueId) {
   return `${window.location.origin}/?restaurant=${encodeURIComponent(venueId)}&join=1`;
 }
 
-let currentVenueQrId = null;
+let qrVenueId = null;
 
 // Open the printable QR poster modal for a venue
 function openVenueQrModal(venueId) {
-  currentVenueQrId = venueId;
+  qrVenueId = venueId;
   const r = allRestaurants.find((x) => x.id === venueId) || fallbackRestaurants.find((x) => x.id === venueId);
   if (!r) return;
 
@@ -43,12 +43,12 @@ function openVenueQrModal(venueId) {
 
 function closeVenueQrModal() {
   document.getElementById('venueQrModal').classList.add('hidden');
-  currentVenueQrId = null;
+  qrVenueId = null;
 }
 
 function copyVenueQrLink() {
-  if (!currentVenueQrId) return;
-  const joinUrl = venueJoinUrl(currentVenueQrId);
+  if (!qrVenueId) return;
+  const joinUrl = venueJoinUrl(qrVenueId);
   navigator.clipboard.writeText(joinUrl).then(() => {
     showToast('Venue QR link copied to clipboard', 'success');
   }).catch(() => {
@@ -58,7 +58,7 @@ function copyVenueQrLink() {
 
 // Export a high-resolution printable QR card (PNG) via HTML5 Canvas
 function downloadVenueQrPng() {
-  const venueId = currentVenueQrId;
+  const venueId = qrVenueId;
   if (!venueId) return;
   const r = allRestaurants.find((x) => x.id === venueId) || fallbackRestaurants.find((x) => x.id === venueId);
   if (!r) return;
