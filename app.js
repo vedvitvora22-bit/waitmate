@@ -266,7 +266,7 @@ async function renderUnlockedHostStand(venueId, pwd) {
     hostLoadStatus = 'loaded';
     hostData = {
       restaurant: raw.restaurant || null,
-      live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: 10, is_queue_open: true },
+      live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: 0, is_queue_open: true },
       reliability: raw.reliability || { score: 95, grade: 'A+' },
       queue: getSafeEntries(raw.queue)
     };
@@ -869,7 +869,7 @@ async function requestNotificationPermission() {
 }
 
 // Core push dispatcher — sends a real OS notification
-async function sendPushNotification({ title, body, tag = 'waitmate', actions = [], icon = '' }) {
+async function sendPushNotification({ title, body, tag = 'waitmate', actions = [], icon = '', accessToken = '', ticketId = '' }) {
   // Always try to get permission first
   if (Notification.permission !== 'granted') {
     const granted = await requestNotificationPermission();
@@ -886,7 +886,11 @@ async function sendPushNotification({ title, body, tag = 'waitmate', actions = [
     icon: icon || '/logo.png?v=2',
     badge: '/logo.png?v=2',
     vibrate: [200, 100, 200, 100, 400],
-    data: { url: '/' }
+    // Carry the diner's access token + ticket id in notification data (NOT in
+    // the URL) so the service worker can attach the token as the
+    // x-access-token header when the diner taps an action button. Never put
+    // the token in a URL/share link.
+    data: { url: '/', access_token: accessToken || '', ticket_id: ticketId || '' }
   };
 
   if (actions.length > 0) options.actions = actions;
@@ -919,9 +923,11 @@ async function sendTableNearNotification(ticketData) {
     body: `You are #${rank} in line (~${eta} mins). Start heading to the host counter now! Table held for 5 mins.`,
     tag: 'waitmate-table-near',
     actions: [
-      { action: 'arrived', title: "✅ I'm at the Entrance" },
-      { action: 'dismiss', title: '⏱ Need +5 mins' }
-    ]
+      { action: 'arrived', title: "✅ I've Arrived at the Venue" },
+      { action: 'late', title: "⏱ I'm running late (+5 min)" }
+    ],
+    accessToken: ticketData.access_token || '',
+    ticketId: ticketData.id || ticketData.ticket_id || ''
   });
 }
 
@@ -935,8 +941,10 @@ async function sendTableReadyNotification(ticketData) {
     body: `Namaste! Token ${ticketNum} — please proceed to the host counter immediately. Your table is waiting!`,
     tag: 'waitmate-table-ready',
     actions: [
-      { action: 'arrived', title: "✅ Heading over now!" }
-    ]
+      { action: 'arrived', title: "✅ I've Arrived at the Venue" }
+    ],
+    accessToken: ticketData.access_token || '',
+    ticketId: ticketData.id || ticketData.ticket_id || ''
   });
 }
 
@@ -2987,69 +2995,23 @@ async function submitJoinQueue(e) {
     return;
   }
 
-  // No HTTP response (server unreachable) — graceful offline fallback.
-  {
-    console.warn("Using offline join queue fallback");
-    const ticketId = `q-${Date.now().toString().slice(-6)}`;
-    const ticketNum = `WM-${String(Date.now()).slice(-6)}`;
-    const targetRest = allRestaurants.find(x => x.id === restId) || {};
-    const estWait = targetRest.live_stats ? targetRest.live_stats.estimated_wait_mins : 15;
-
-    const newTicket = {
-      id: ticketId,
-      ticket_number: ticketNum,
-      restaurant_id: restId,
-      customer_name: name,
-      phone: joinPhone,
-      party_size: partySize,
-      seating_pref: seatingPref,
-      special_requests: specialReq,
-      entry_type: joinChannel,
-      status: 'waiting',
-      estimated_wait_mins: estWait,
-      promised_wait_mins: estWait,
-      actual_wait_mins: 0,
-      joined_at: Date.now() / 1000,
-      notified_at: null,
-      seated_at: null,
-      has_arrived: false,
-      delay_mins: 0,
-      position_in_line: (targetRest.live_stats ? targetRest.live_stats.queue_count : 0) + 1,
-      parties_ahead: targetRest.live_stats ? targetRest.live_stats.queue_count : 0,
-      estimated_remaining_mins: estWait,
-      restaurant: {
-        name: targetRest.name,
-        category: targetRest.category,
-        address: targetRest.address,
-        image_url: targetRest.image_url
-      }
-    };
-
-    if (!localMockQueues[restId]) localMockQueues[restId] = [];
-    localMockQueues[restId].push(newTicket);
-    if (targetRest.live_stats) {
-      targetRest.live_stats.queue_count += 1;
-      targetRest.live_stats.total_waiting_people += partySize;
+  // No HTTP response (server unreachable): report a clear error instead of
+  // inventing a local ticket (no offline fallback — joins require the server).
+  if (!res) {
+    const errEl = document.getElementById('joinError');
+    const errTitle = document.getElementById('joinErrorTitle');
+    const errMsg = document.getElementById('joinErrorMessage');
+    if (errEl) {
+      errTitle.textContent = 'Unable to connect';
+      errMsg.textContent = 'The server is not reachable right now. Please check your connection and try again.';
+      errEl.classList.remove('hidden');
     }
-
-    currentTicketId = ticketId;
-    activeTicketData = newTicket;
-    localStorage.setItem('waitmate_ticket_id', currentTicketId);
-    localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId, data: activeTicketData }));
-
-    closeJoinModal();
-    showToast(`Spot reserved at ${targetRest.name}! Ticket #${ticketNum}`, "success");
-    playNotificationChime();
-    startTicketPolling();
-    openTicketModal();
-    renderRestaurantsGrid();
-    // Owner viewing this venue in offline mode: refresh Host Stand + fire the alert now.
-    if (currentHostVenueId === restId) loadHostStand();
-
+    showToast('Server not reachable — join requires an online connection.', 'error');
     isSubmitting = false;
     submitBtn.disabled = false;
     submitBtn.innerHTML = `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Online Queue & Get Pass</span>`;
     lucide.createIcons();
+    return;
   }
 }
 
@@ -3073,6 +3035,23 @@ function renderExpiredTicketState(d) {
     statusMsg.textContent = 'This pass has passed its arrival window and is no longer active.';
     statusMsg.className = 'text-xs text-rose-400 font-medium mt-1';
   }
+  // Real rejoin state: expose a "Join a Fresh Queue" button so the diner can
+  // start a new ticket for the same venue instead of being stuck on an expired pass.
+  const rejoinBtn = document.getElementById('btnJoinFreshQueue');
+  if (rejoinBtn) {
+    rejoinBtn.classList.remove('hidden');
+    rejoinBtn.onclick = joinFreshQueue;
+  }
+}
+
+// Show a real "Rejoin the queue" screen state when the token is invalid/missing (401).
+// Clears the stored token and presents the expired-pass UI with a rejoin button.
+function showRejoinScreen(ticket) {
+  clearCurrentTicket();
+  showToast('Ticket session expired — please rejoin the queue.', 'error');
+  renderExpiredTicketState(ticket);
+  const pill = document.getElementById('activeTicketPill');
+  if (pill) { pill.classList.add('hidden'); pill.classList.remove('flex'); }
 }
 
 // Clear the expired ticket and open the join queue modal for the same venue so
@@ -3136,10 +3115,10 @@ async function fetchTicketStatus() {
     }
     const res = await fetchWithTimeout(`/api/queue/ticket/${currentTicketId}`, { cache: 'no-store', headers: ticketHeaders });
     if (res.status === 401) {
-      // Legacy ticket (no access token) or token mismatch: diner must rejoin the queue.
-      showToast('Ticket session expired. Please rejoin the queue.', 'error');
-      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
+      // Token invalid/missing: diner must rejoin the queue — real screen state,
+      // not just a toast. Clear the stored token so the pass can't be reused.
+      clearCurrentTicket();
+      showRejoinScreen(activeTicketData || { ticket_number: currentTicketId });
       return;
     }
     if (res.status === 404) {
@@ -3930,6 +3909,9 @@ async function dinerArrivedAction() {
     showToast("No active ticket found. Please join a queue first.", "info");
     return;
   }
+  // Idempotency guard: a retry after a lost response must not double-write.
+  if (window.__arriveInFlight) return;
+  window.__arriveInFlight = true;
 
   // 1. Immediate optimistic UI state update — "I'm at the Venue" marks arrival
   if (activeTicketData) {
@@ -3978,6 +3960,11 @@ async function dinerArrivedAction() {
 
     if (res.status === 409) {
       await handleQueueAction409(res, 'Arrival', async () => {
+        // Idempotent retry: if already arrived server-side, skip re-send.
+        if (activeTicketData && activeTicketData.has_arrived) {
+          const fakeRes = { ok: true, status: 200, json: async () => ({ success: true }) };
+          return fakeRes;
+        }
         return fetch('/api/queue/action', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-access-token': token },
@@ -3989,12 +3976,14 @@ async function dinerArrivedAction() {
     }
     if (res.status === 401) {
       showToast('Ticket session expired. Please rejoin the queue.', 'error');
+      window.__arriveInFlight = false;
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
       return;
     }
     if (res.status === 400) {
       showToast(data.error || 'This ticket has expired. Please rejoin the queue.', 'error');
+      window.__arriveInFlight = false;
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
       return;
@@ -4021,6 +4010,7 @@ async function dinerArrivedAction() {
       updateTicketUI();
     }
   }
+  window.__arriveInFlight = false;
 }
 
 // ==========================================
