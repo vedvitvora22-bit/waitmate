@@ -266,17 +266,18 @@ async function renderUnlockedHostStand(venueId, pwd) {
     hostLoadStatus = 'loaded';
     hostData = {
       restaurant: raw.restaurant || null,
-      live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: 10, is_queue_open: true },
-      reliability: raw.reliability || { score: 95, grade: 'A+' },
-      queue: getSafeEntries(raw.queue)
+      live_stats: raw.live_stats || { queue_count: 0, estimated_wait_mins: null, is_queue_open: true },
+      reliability: raw.reliability || null,
+      queue: getSafeEntries(raw.queue),
+      expired_queue: getSafeEntries(raw.expired_queue)
     };
   } catch (err) {
     console.warn("Host stand API failed:", err);
     hostLoadStatus = 'error';
     hostData = {
       restaurant: (allRestaurants || []).find(x => x.id === venueId) || { name: 'Venue', address: '', category: '', image_url: '' },
-      live_stats: { queue_count: 0, estimated_wait_mins: 0, is_queue_open: false },
-      reliability: { score: 95, grade: 'A+' },
+      live_stats: { queue_count: 0, estimated_wait_mins: null, is_queue_open: false },
+      reliability: null,
       queue: []
     };
     if (tbody) {
@@ -869,7 +870,7 @@ async function requestNotificationPermission() {
 }
 
 // Core push dispatcher — sends a real OS notification
-async function sendPushNotification({ title, body, tag = 'waitmate', actions = [], icon = '' }) {
+async function sendPushNotification({ title, body, tag = 'waitmate', actions = [], icon = '', accessToken = '', ticketId = '' }) {
   // Always try to get permission first
   if (Notification.permission !== 'granted') {
     const granted = await requestNotificationPermission();
@@ -886,7 +887,11 @@ async function sendPushNotification({ title, body, tag = 'waitmate', actions = [
     icon: icon || '/logo.png?v=2',
     badge: '/logo.png?v=2',
     vibrate: [200, 100, 200, 100, 400],
-    data: { url: '/' }
+    // Carry the diner's access token + ticket id in notification data (NOT in
+    // the URL) so the service worker can attach the token as the
+    // x-access-token header when the diner taps an action button. Never put
+    // the token in a URL/share link.
+    data: { url: '/', access_token: accessToken || '', ticket_id: ticketId || '' }
   };
 
   if (actions.length > 0) options.actions = actions;
@@ -919,9 +924,11 @@ async function sendTableNearNotification(ticketData) {
     body: `You are #${rank} in line (~${eta} mins). Start heading to the host counter now! Table held for 5 mins.`,
     tag: 'waitmate-table-near',
     actions: [
-      { action: 'arrived', title: "✅ I'm at the Entrance" },
-      { action: 'dismiss', title: '⏱ Need +5 mins' }
-    ]
+      { action: 'arrived', title: "✅ I've Arrived at the Venue" },
+      { action: 'late', title: "⏱ I'm running late (+5 min)" }
+    ],
+    accessToken: ticketData.access_token || '',
+    ticketId: ticketData.id || ticketData.ticket_id || ''
   });
 }
 
@@ -935,8 +942,10 @@ async function sendTableReadyNotification(ticketData) {
     body: `Namaste! Token ${ticketNum} — please proceed to the host counter immediately. Your table is waiting!`,
     tag: 'waitmate-table-ready',
     actions: [
-      { action: 'arrived', title: "✅ Heading over now!" }
-    ]
+      { action: 'arrived', title: "✅ I've Arrived at the Venue" }
+    ],
+    accessToken: ticketData.access_token || '',
+    ticketId: ticketData.id || ticketData.ticket_id || ''
   });
 }
 
@@ -1042,6 +1051,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (currentTicketId) {
     startTicketPolling();
   }
+  if (document.getElementById('landingDemo')) initLandingDemo();
   initFounderSecretTriggers();
   initFbStarRating();
   lucide.createIcons();
@@ -2825,7 +2835,6 @@ async function submitJoinQueue(e) {
 
   selectedRestaurantId = restId;
   acknowledgedAlertForTicket = null;
-  graceUntil = null;
 
   if (!name) {
     showToast("Please enter your name", "error");
@@ -2987,69 +2996,23 @@ async function submitJoinQueue(e) {
     return;
   }
 
-  // No HTTP response (server unreachable) — graceful offline fallback.
-  {
-    console.warn("Using offline join queue fallback");
-    const ticketId = `q-${Date.now().toString().slice(-6)}`;
-    const ticketNum = `WM-${String(Date.now()).slice(-6)}`;
-    const targetRest = allRestaurants.find(x => x.id === restId) || {};
-    const estWait = targetRest.live_stats ? targetRest.live_stats.estimated_wait_mins : 15;
-
-    const newTicket = {
-      id: ticketId,
-      ticket_number: ticketNum,
-      restaurant_id: restId,
-      customer_name: name,
-      phone: joinPhone,
-      party_size: partySize,
-      seating_pref: seatingPref,
-      special_requests: specialReq,
-      entry_type: joinChannel,
-      status: 'waiting',
-      estimated_wait_mins: estWait,
-      promised_wait_mins: estWait,
-      actual_wait_mins: 0,
-      joined_at: Date.now() / 1000,
-      notified_at: null,
-      seated_at: null,
-      has_arrived: false,
-      delay_mins: 0,
-      position_in_line: (targetRest.live_stats ? targetRest.live_stats.queue_count : 0) + 1,
-      parties_ahead: targetRest.live_stats ? targetRest.live_stats.queue_count : 0,
-      estimated_remaining_mins: estWait,
-      restaurant: {
-        name: targetRest.name,
-        category: targetRest.category,
-        address: targetRest.address,
-        image_url: targetRest.image_url
-      }
-    };
-
-    if (!localMockQueues[restId]) localMockQueues[restId] = [];
-    localMockQueues[restId].push(newTicket);
-    if (targetRest.live_stats) {
-      targetRest.live_stats.queue_count += 1;
-      targetRest.live_stats.total_waiting_people += partySize;
+  // No HTTP response (server unreachable): report a clear error instead of
+  // inventing a local ticket (no offline fallback — joins require the server).
+  if (!res) {
+    const errEl = document.getElementById('joinError');
+    const errTitle = document.getElementById('joinErrorTitle');
+    const errMsg = document.getElementById('joinErrorMessage');
+    if (errEl) {
+      errTitle.textContent = 'Unable to connect';
+      errMsg.textContent = 'The server is not reachable right now. Please check your connection and try again.';
+      errEl.classList.remove('hidden');
     }
-
-    currentTicketId = ticketId;
-    activeTicketData = newTicket;
-    localStorage.setItem('waitmate_ticket_id', currentTicketId);
-    localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId, data: activeTicketData }));
-
-    closeJoinModal();
-    showToast(`Spot reserved at ${targetRest.name}! Ticket #${ticketNum}`, "success");
-    playNotificationChime();
-    startTicketPolling();
-    openTicketModal();
-    renderRestaurantsGrid();
-    // Owner viewing this venue in offline mode: refresh Host Stand + fire the alert now.
-    if (currentHostVenueId === restId) loadHostStand();
-
+    showToast('Server not reachable — join requires an online connection.', 'error');
     isSubmitting = false;
     submitBtn.disabled = false;
     submitBtn.innerHTML = `<i data-lucide="ticket" class="w-4 h-4"></i> <span>Join Online Queue & Get Pass</span>`;
     lucide.createIcons();
+    return;
   }
 }
 
@@ -3073,12 +3036,33 @@ function renderExpiredTicketState(d) {
     statusMsg.textContent = 'This pass has passed its arrival window and is no longer active.';
     statusMsg.className = 'text-xs text-rose-400 font-medium mt-1';
   }
+  // Real rejoin state: expose a "Join a Fresh Queue" button so the diner can
+  // start a new ticket for the same venue instead of being stuck on an expired pass.
+  const rejoinBtn = document.getElementById('btnJoinFreshQueue');
+  if (rejoinBtn) {
+    rejoinBtn.classList.remove('hidden');
+    rejoinBtn.onclick = joinFreshQueue;
+    rejoinBtn.dataset.venueId = '';
+  }
+}
+
+// Show a real "Rejoin the queue" screen state when the token is invalid/missing (401).
+// Clears the stored token and presents the expired-pass UI with a rejoin button.
+function showRejoinScreen(ticket, venueId) {
+  renderExpiredTicketState(ticket);
+  const rejoinBtn = document.getElementById('btnJoinFreshQueue');
+  if (rejoinBtn) rejoinBtn.dataset.venueId = venueId || '';
+  const pill = document.getElementById('activeTicketPill');
+  if (pill) { pill.classList.add('hidden'); pill.classList.remove('flex'); }
 }
 
 // Clear the expired ticket and open the join queue modal for the same venue so
-// the diner can join fresh.
+// the diner can join fresh. The venue id is captured from the ticket before the
+// pass is cleared (see showRejoinScreen), so the rejoin always targets the
+// ticket's own venue — not whatever the diner last browsed in the grid.
 function joinFreshQueue() {
-  const restId = (activeTicketData && activeTicketData.restaurant_id) || selectedRestaurantId;
+  const rejoinBtn = document.getElementById('btnJoinFreshQueue');
+  const restId = (rejoinBtn && rejoinBtn.dataset.venueId) || selectedRestaurantId;
   clearCurrentTicket();
   if (restId) openJoinModal(restId, 'remote');
 }
@@ -3136,11 +3120,13 @@ async function fetchTicketStatus() {
     }
     const res = await fetchWithTimeout(`/api/queue/ticket/${currentTicketId}`, { cache: 'no-store', headers: ticketHeaders });
     if (res.status === 401) {
-      // Legacy ticket (no access token) or token mismatch: diner must rejoin the queue.
-      showToast('Ticket session expired. Please rejoin the queue.', 'error');
-      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-      renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
-      return;
+      // Capture venue + ticket data before clearing anything.
+      const ticket = activeTicketData || { ticket_number: currentTicketId };
+      const venueId = ticket ? (ticket.restaurant_id || ticket.venue_id || null) : null;
+      clearCurrentTicket();
+      showToast("We can't verify this ticket on this device. Rejoin the queue.", 'error');
+      showRejoinScreen(ticket, venueId);
+      return false;
     }
     if (res.status === 404) {
       // Ticket not found on server (cold start / serverless restart).
@@ -3150,17 +3136,17 @@ async function fetchTicketStatus() {
         updateTicketUI();
         // Try to re-register the ticket on the server
         attemptTicketReSync();
-        return;
+        return false;
       }
       // No valid local data either - truly gone
       clearCurrentTicket();
-      return;
+      return false;
     }
     if (!res.ok) {
       // Non-404 error (e.g. 503 unconfigured): keep last known state, don't crash.
       if (activeTicketData) updateTicketUI();
       pollBackoffMs = Math.min(pollBackoffMs * 2, 60000);
-      return;
+      return false;
     }
     pollBackoffMs = 15000;
     let data = {};
@@ -3172,9 +3158,9 @@ async function fetchTicketStatus() {
       showToast('Ticket Expired', 'error');
       activeTicketData = data;
       updateTicketUI();
-      return;
+      return false;
     }
-    // Preserve local arrived state if it exists, only merge server updates
+    // Use the server's has_arrived as source of truth (not a local optimistic copy)
     if (activeTicketData) {
       const localArrived = activeTicketData.has_arrived;
       const localDelayMins = activeTicketData.delay_mins || 0;
@@ -3185,7 +3171,7 @@ async function fetchTicketStatus() {
         holdResponseArrivalPerfMs = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
       }
       // Merge: keep server data as base, but preserve local arrival/delay flags
-      activeTicketData = { ...data, has_arrived: localArrived, delay_mins: localDelayMins, _hasPromptedFeedback: activeTicketData._hasPromptedFeedback };
+      activeTicketData = { ...data, has_arrived: data.has_arrived != null ? data.has_arrived : localArrived, delay_mins: localDelayMins, _hasPromptedFeedback: activeTicketData._hasPromptedFeedback };
       acknowledgedAlertForTicket = localAcknowledgedAlert;
     } else {
       activeTicketData = data;
@@ -3195,6 +3181,7 @@ async function fetchTicketStatus() {
       }
     }
     updateTicketUI();
+    return true;
   } catch (err) {
     // Offline / network error: keep rendering local data if valid
     pollBackoffMs = Math.min(pollBackoffMs * 2, 60000);
@@ -3206,6 +3193,7 @@ async function fetchTicketStatus() {
       }
       updateTicketUI();
     }
+    return false;
   }
 }
 
@@ -3330,9 +3318,8 @@ function updateTicketUI() {
 
   if (d.status === 'notified') {
     acknowledgedAlertForTicket = null;
-    graceUntil = null;
   }
-  if (graceUntil && Date.now() > graceUntil) graceUntil = null;
+
   lastTicketStatus = d.status;
 
   // Re-render the floating bottom bar with this ticket's venue + live rank.
@@ -3350,10 +3337,7 @@ function updateTicketUI() {
   }
 
   const arrivalStatusEl = document.getElementById('ticketArrivalStatus');
-  if (graceUntil) {
-    arrivalStatusEl.textContent = "Grace (+5m)";
-    arrivalStatusEl.className = "font-bold text-amber-400";
-  } else if (d.has_arrived) {
+  if (d.has_arrived) {
     arrivalStatusEl.textContent = "At Venue Entrance";
     arrivalStatusEl.className = "font-bold text-emerald-400";
   } else {
@@ -3436,7 +3420,7 @@ function updateTicketUI() {
   } else if (isArrivedWaiting) {
     // Arrived at Venue — Waiting for Host screen
     document.title = "✓ Checked In at Entrance • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins === 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+    document.getElementById('ticketEtaCountdown').textContent = `${d.estimated_remaining_mins <= 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
     document.getElementById('ticketEtaCountdown').className = "text-2xl font-black text-emerald-400";
     document.getElementById('ticketStatusMsg').textContent = "You're checked in at the entrance. The host will notify you when your table is ready.";
 
@@ -3453,7 +3437,7 @@ function updateTicketUI() {
 
   } else if (isTableNear) {
     document.title = "🚨 (1) TABLE ALMOST READY • WaitMate India";
-    document.getElementById('ticketEtaCountdown').textContent = holdActive ? fmtHoldMs(holdRemainingMs) : `${d.estimated_remaining_mins === 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
+    document.getElementById('ticketEtaCountdown').textContent = holdActive ? fmtHoldMs(holdRemainingMs) : `${d.estimated_remaining_mins <= 0 ? 'Due now' : '~' + d.estimated_remaining_mins + (d.estimated_remaining_mins === 1 ? ' min remaining' : ' mins remaining')}`;
     document.getElementById('ticketEtaCountdown').className = holdActive ? "text-2xl font-black text-amber-400" : "text-2xl font-black text-slate-100";
     document.getElementById('ticketStatusMsg').textContent = holdActive ? "Your table is being held — arrive at the venue before the hold expires." : "Host is clearing a table right now. Please start heading over!";
 
@@ -3527,19 +3511,43 @@ function updateTicketUI() {
     livePassAlertCard.classList.add('hidden');
   }
 
-  // Update Arrived / Late buttons based on state — exactly two buttons:
-  //   1. "I've Arrived at the Venue" (shown until diner arrives)
-  //   2. "I'm running late (+5 min)" (shown once arrived / waiting / notified / delayed)
-  if (d.has_arrived && arrivedBtn) {
-    // Arrived: show the "+5 min late" button
-    arrivedBtn.innerHTML = `<i data-lucide="clock" class="w-4 h-4"></i> <span>I'm running late (+5 min)</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25";
-    arrivedBtn.onclick = dinerDelayAction;
-  } else if (arrivedBtn) {
-    // Not yet arrived: show the "I've Arrived at the Venue" button
-    arrivedBtn.innerHTML = `<i data-lucide="map-pin-check" class="w-4 h-4"></i> <span>I've Arrived at the Venue</span>`;
-    arrivedBtn.className = "w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25";
-    arrivedBtn.onclick = dinerArrivedAction;
+  // Update action buttons per state:
+  //   Waiting, table not called: "I've arrived" only
+  //   Table called (hold_active), not arrived: "I've arrived" + "I'm running late (+5 min)"
+  //   Late already used, not arrived: "I've arrived" only + "Extension used" note
+  //   Arrived: no buttons; "You're checked in. The host knows you're here."
+  //   Expired/invalid token: no buttons (rejoin state handled elsewhere)
+  const lateBtn = document.getElementById('btnLateAction');
+  const extensionNote = document.getElementById('extensionUsedNote');
+  const checkedInNote = document.getElementById('checkedInNote');
+
+  // Reset all
+  if (arrivedBtn) arrivedBtn.classList.add('hidden');
+  if (lateBtn) lateBtn.classList.add('hidden');
+  if (extensionNote) extensionNote.classList.add('hidden');
+  if (checkedInNote) checkedInNote.classList.add('hidden');
+
+  const isExpired = d.status === 'expired' || d.status === 'cancelled' || d.status === 'no_show';
+  const isArrived = Boolean(d.has_arrived);
+  const isHoldActive = Boolean(d.hold_active) && !isArrived;
+  const lateAlreadyUsed = Boolean(d.hold_used) && !isArrived;
+
+  if (isExpired) {
+    // No action buttons — rejoin state
+  } else if (isArrived) {
+    // Arrived: no buttons, show checked-in note
+    if (checkedInNote) checkedInNote.classList.remove('hidden');
+  } else if (lateAlreadyUsed) {
+    // Late used: "I've arrived" only + extension note
+    if (arrivedBtn) arrivedBtn.classList.remove('hidden');
+    if (extensionNote) extensionNote.classList.remove('hidden');
+  } else if (isHoldActive) {
+    // Table called: both buttons
+    if (arrivedBtn) arrivedBtn.classList.remove('hidden');
+    if (lateBtn) lateBtn.classList.remove('hidden');
+  } else {
+    // Waiting, table not called: "I've arrived" only
+    if (arrivedBtn) arrivedBtn.classList.remove('hidden');
   }
 
   // Update SVG Progress ring
@@ -3563,7 +3571,7 @@ function updateTicketUI() {
   lucide.createIcons();
 }
 
-const openTicketModalImpl = function openTicketModal() {
+const openTicketModalImpl = async function openTicketModal() {
   // Try to restore from localStorage if we don't have active data in memory
   if (!activeTicketData && currentTicketId) {
     try {
@@ -3580,6 +3588,9 @@ const openTicketModalImpl = function openTicketModal() {
     showToast("You don't have an active queue ticket yet. Join a queue first!", "info");
     return;
   }
+  // Refresh from the server so the pass reflects the latest state (e.g. an
+  // action taken from a notification while the tab was hidden).
+  if (currentTicketId) await fetchTicketStatus();
   // Hide the floating bottom bar while the pass modal is open so it can never
   // overlap or block taps on the pass action buttons (Share / WhatsApp / Copy / Leave Queue).
   const pill = document.getElementById('activeTicketPill');
@@ -3598,11 +3609,18 @@ function closeTicketModal() {
   lucide.createIcons();
 }
 
+// Refetch the ticket when the tab becomes visible again so the pass reflects
+// any server-side state change (e.g. a notification action) while it was hidden.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentTicketId) {
+    fetchTicketStatus();
+  }
+});
+
 function clearCurrentTicket() {
   currentTicketId = null;
   activeTicketData = null;
   acknowledgedAlertForTicket = null;
-  graceUntil = null;
   ticketRequestId = 0;
   pollBackoffMs = 15000;
   localStorage.removeItem('waitmate_ticket_id');
@@ -3789,8 +3807,8 @@ async function copySharePassLink() {
 
 // Update the share link preview when the pass modal opens
 const _origOpenTicketModal = openTicketModalImpl;
-function openTicketModal() {
-  _origOpenTicketModal();
+async function openTicketModal() {
+  await _origOpenTicketModal();
   const preview = document.getElementById('sharePassLinkPreview');
   if (preview) preview.textContent = buildShareLink(currentTicketId || (activeTicketData && activeTicketData.id || ''));
 }
@@ -3922,6 +3940,18 @@ async function handleQueueAction409(res, actionName, retryFn) {
   return { handled: true, retry: false };
 }
 
+function rollbackArrivalOptimisticUI() {
+  if (!activeTicketData) return;
+  activeTicketData.has_arrived = 0;
+  activeTicketData.arrival_status = 'In Queue';
+  activeTicketData.arrived_at = null;
+  activeTicketData.arrived_time_ist = null;
+  try {
+    localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
+  } catch (e) { /* ignore storage errors */ }
+  updateTicketUI();
+}
+
 // ==========================================
 // 6. DINER ARRIVAL STATUS ACTION
 // ==========================================
@@ -3930,6 +3960,9 @@ async function dinerArrivedAction() {
     showToast("No active ticket found. Please join a queue first.", "info");
     return;
   }
+  // Idempotency guard: a retry after a lost response must not double-write.
+  if (window.__arriveInFlight) return;
+  window.__arriveInFlight = true;
 
   // 1. Immediate optimistic UI state update — "I'm at the Venue" marks arrival
   if (activeTicketData) {
@@ -3939,7 +3972,6 @@ async function dinerArrivedAction() {
     activeTicketData.arrived_at = Date.now();
     activeTicketData.arrived_time_ist = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
     acknowledgedAlertForTicket = currentTicketId || activeTicketData.id;
-    graceUntil = null;
     activeTicketData._hasNearSoundPlayed = true;
     activeTicketData._hasNotifiedSound = true;
     // Persist immediately to localStorage so cold starts don't lose arrival state
@@ -3977,13 +4009,39 @@ async function dinerArrivedAction() {
     try { data = JSON.parse(text); } catch (parseErr) { data = {}; }
 
     if (res.status === 409) {
-      await handleQueueAction409(res, 'Arrival', async () => {
-        return fetch('/api/queue/action', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-access-token': token },
-          body: JSON.stringify(payload)
-        });
-      });
+      // Conflict: refetch the ticket and only skip the re-send if the refetch
+      // succeeded AND the server's has_arrived is true. Never trust local state.
+      const refetchOk = await fetchTicketStatus();
+      if (refetchOk && activeTicketData && activeTicketData.has_arrived === true) {
+        showToast("Arrival already confirmed on the host stand.", "info");
+        if (currentTicketId) await fetchTicketStatus();
+        return;
+      }
+      // Refetch failed, or server still says not arrived: arrival unconfirmed.
+      // Roll back the optimistic arrival UI.
+      rollbackArrivalOptimisticUI();
+      let retried = false;
+      if (refetchOk) {
+        // Server reachable but not arrived: retry once.
+        try {
+          const retryRes = await fetch('/api/queue/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+            body: JSON.stringify(payload)
+          });
+          const retryText = await retryRes.text();
+          let retryData = {};
+          try { retryData = JSON.parse(retryText); } catch (e) {}
+          retried = retryRes.ok && retryData.success;
+        } catch (err) {
+          console.warn("Arrival retry failed:", err);
+        }
+      }
+      if (retried) {
+        showToast("Arrival confirmed! Host has been notified.", "success");
+      } else {
+        showToast("Arrival could not be confirmed. Please try again.", "error");
+      }
       if (currentTicketId) await fetchTicketStatus();
       return;
     }
@@ -4009,17 +4067,12 @@ async function dinerArrivedAction() {
     if (currentTicketId) await fetchTicketStatus();
   } catch (err) {
     console.warn("Arrival sync warning:", err);
-    // Optimistic fallback: diner arrival confirmed locally
-    showToast("Arrival confirmed! Host has been notified.", "success");
-    if (activeTicketData) {
-      activeTicketData.has_arrived = 1;
-      activeTicketData.arrival_status = 'At Venue Entrance';
-      activeTicketData.status = 'waiting';
-      activeTicketData.arrived_at = Date.now();
-      activeTicketData.arrived_time_ist = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
-      localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
-      updateTicketUI();
-    }
+    // Request ultimately failed: roll back the optimistic arrival UI instead
+    // of re-confirming an arrival the server never acknowledged.
+    rollbackArrivalOptimisticUI();
+    showToast("Arrival could not be confirmed. Please try again.", "error");
+  } finally {
+    window.__arriveInFlight = false;
   }
 }
 
@@ -4032,7 +4085,6 @@ async function dinerDelayAction(mins) {
   if (!currentTicketId && !activeTicketData) return;
   const tId = currentTicketId || activeTicketData.id;
   acknowledgedAlertForTicket = tId;
-  graceUntil = Date.now() + mins * 60 * 1000;
   if (activeTicketData) {
     activeTicketData._hasNearSoundPlayed = true;
     activeTicketData._hasNotifiedSound = true;
@@ -4057,7 +4109,6 @@ async function dinerDelayAction(mins) {
           body: JSON.stringify({ ticket_id: tId, action: 'delay' })
         });
       });
-      graceUntil = null;
       if (currentTicketId) await fetchTicketStatus();
       return;
     }
@@ -4065,7 +4116,6 @@ async function dinerDelayAction(mins) {
       showToast('Ticket session expired. Please rejoin the queue.', 'error');
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       renderExpiredTicketState(activeTicketData || { ticket_number: currentTicketId });
-      graceUntil = null;
       return;
     }
     if (res.ok && data.success) {
@@ -4975,8 +5025,8 @@ function renderHostDashboard() {
   // renderUnlockedHostStand; don't clobber it with a KPI/empty render.
   if (hostLoadStatus === 'loading' || hostLoadStatus === 'error') return;
   const r = hostData.restaurant || { name: 'Venue', address: '', category: '', image_url: '' };
-  const stats = hostData.live_stats || { queue_count: 0, total_waiting_people: 0, estimated_wait_mins: 0, is_queue_open: true };
-  const rel = hostData.reliability || { score: 95, grade: 'A' };
+  const stats = hostData.live_stats || { queue_count: 0, total_waiting_people: 0, estimated_wait_mins: null, is_queue_open: true };
+  const rel = hostData.reliability || null;
   const queue = getSafeEntries(hostData.queue);
   const expiredQueueRaw = getSafeEntries(hostData.expired_queue || []);
   const whatsappConfigured = Boolean(hostData.restaurant && hostData.restaurant.whatsappAlertPhone);
@@ -5006,11 +5056,11 @@ function renderHostDashboard() {
   // KPIs
   document.getElementById('hostKpiParties').textContent = stats.queue_count;
   document.getElementById('hostKpiHeads').textContent = `(${stats.total_waiting_people || 0} guests)`;
-  document.getElementById('hostKpiWait').textContent = `${stats.estimated_wait_mins} min`;
+  document.getElementById('hostKpiWait').textContent = stats.estimated_wait_mins == null ? '—' : `${stats.estimated_wait_mins} min`;
   document.getElementById('hostKpiCalcType').textContent = stats.has_manual_override ? "Manual Override" : "Algorithmic";
-  document.getElementById('hostKpiScore').textContent = `${rel.score}%`;
-  document.getElementById('hostKpiGrade').textContent = `Grade ${rel.grade}`;
-  document.getElementById('hostKpiVariance').textContent = `± ${rel.avg_variance_mins}m`;
+  document.getElementById('hostKpiScore').textContent = rel && rel.score != null ? `${rel.score}%` : '—';
+  document.getElementById('hostKpiGrade').textContent = rel && rel.grade ? `Grade ${rel.grade}` : 'New';
+  document.getElementById('hostKpiVariance').textContent = rel && rel.avg_variance_mins != null ? `± ${rel.avg_variance_mins}m` : '—';
 
   // Re-evaluate the anti-overpromising warning against the live queue on
   // every render (initial load + 15s poll) so it hides when the queue
@@ -6602,6 +6652,88 @@ function toggleFaqItem(el) {
     }
   }
   if (window.lucide) lucide.createIcons();
+}
+
+// Landing page interactive demo — fully self-contained, fictional venue,
+// zero API / Firestore calls. Animates rank, ETA, status badge and
+// progress bar; auto-advances every 4s until tapped; Pause/Play toggle;
+// honors prefers-reduced-motion.
+var landingDemo = { stage: 0, playing: true, timer: null };
+
+var LANDING_DEMO_STAGES = [
+  { rank: '—', eta: '—', badge: 'Queue open', progress: 0, host: 'Host sees: party added to the digital waitlist — your rank is locked when you travel.' },
+  { rank: '#4', eta: '~14 min', badge: '4 parties ahead', progress: 35, host: 'Host sees: you checked in at the door — you will be seated in fair arrival order.' },
+  { rank: '#1', eta: '0 min', badge: 'Table ready', progress: 100, host: 'Host sees: seated — your rating sharpens the Reliability Grade.' }
+];
+
+function initLandingDemo() {
+  var el = document.getElementById('landingDemo');
+  if (!el) return;
+  landingDemo.el = el;
+  el.querySelectorAll('.wm-demo-stage').forEach(function (btn, i) {
+    btn.onclick = function () { landingDemoSetStage(i); };
+  });
+  var pauseBtn = document.getElementById('landingDemoPause');
+  if (pauseBtn) pauseBtn.onclick = landingDemoTogglePlay;
+  landingDemoRender(0);
+  if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    landingDemo.timer = setInterval(landingDemoNext, 4000);
+  }
+}
+
+function landingDemoSetStage(i) {
+  landingDemo.stage = i;
+  landingDemo.playing = false;
+  var pauseBtn = document.getElementById('landingDemoPause');
+  if (pauseBtn) {
+    pauseBtn.textContent = 'Play';
+    pauseBtn.setAttribute('aria-pressed', 'true');
+  }
+  if (landingDemo.timer) {
+    clearInterval(landingDemo.timer);
+    landingDemo.timer = null;
+  }
+  landingDemoRender(i);
+}
+
+function landingDemoTogglePlay() {
+  landingDemo.playing = !landingDemo.playing;
+  var pauseBtn = document.getElementById('landingDemoPause');
+  if (pauseBtn) {
+    pauseBtn.textContent = landingDemo.playing ? 'Pause' : 'Play';
+    pauseBtn.setAttribute('aria-pressed', String(!landingDemo.playing));
+  }
+  if (landingDemo.playing && !landingDemo.timer && (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    landingDemo.timer = setInterval(landingDemoNext, 4000);
+  }
+}
+
+function landingDemoNext() {
+  landingDemo.stage = (landingDemo.stage + 1) % LANDING_DEMO_STAGES.length;
+  landingDemoRender(landingDemo.stage);
+}
+
+function landingDemoRender(i) {
+  var s = LANDING_DEMO_STAGES[i];
+  var el = landingDemo.el;
+  if (!s || !el) return;
+  el.querySelectorAll('.wm-demo-stage').forEach(function (btn, k) {
+    var active = k === i;
+    btn.className = 'wm-demo-stage' + (active ? ' wm-demo-stage--active' : '');
+    btn.setAttribute('aria-selected', String(active));
+  });
+  var set = function (sel, text) {
+    var node = el.querySelector(sel);
+    if (node) node.textContent = text;
+  };
+  set('#landingDemoRank', s.rank);
+  set('#landingDemoEta', s.eta);
+  set('#landingDemoBadge', s.badge);
+  set('#landingDemoHostCaption', s.host);
+  var bar = el.querySelector('#landingDemoBarFill');
+  var pct = el.querySelector('#landingDemoPct');
+  if (bar) bar.style.width = s.progress + '%';
+  if (pct) pct.textContent = s.progress + '%';
 }
 
 // Landing ETA ticker: whole minutes, -1 every 60s, loops at 1, paused under prefers-reduced-motion

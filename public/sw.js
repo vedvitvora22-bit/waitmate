@@ -1,6 +1,6 @@
-// cache-bust-20261128-screen3-frontend-v73
+// cache-bust-20261129-screen3-frontend-v74
 // WaitMate India — Service Worker
-const CACHE_NAME = 'waitmate-v20261128-screen3-frontend-v73';
+const CACHE_NAME = 'waitmate-v20261129-screen3-frontend-v74';
 
 // Shell files that must ALWAYS be fetched fresh from the network so stale,
 // broken builds can never be served from cache after a deploy.
@@ -87,20 +87,82 @@ self.addEventListener('push', (event) => {
 // Handle notification click — focus or open the app
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) ? event.notification.data.url : '/';
+  const data = event.notification.data || {};
+  const url = data.url || '/';
+  const accessToken = data.access_token || '';
+  const ticketId = data.ticket_id || '';
 
+  // Action buttons carry the diner's access token as the x-access-token header
+  // (never in the URL). The token lives only in notification data.
+  // Returns 'ok' | '401' | '409' | 'fail' so the caller can surface a result.
+  async function performQueueAction(action) {
+    if (!ticketId || !accessToken) return 'fail';
+    try {
+      const res = await fetch('/api/queue/action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-access-token': accessToken
+        },
+        body: JSON.stringify({ ticket_id: ticketId, action })
+      });
+      if (res.status === 401) return '401';
+      if (res.status === 409) return '409';
+      return res.ok ? 'ok' : 'fail';
+    } catch (e) {
+      // Best-effort; the pass will sync on next open.
+      console.warn('Notification action failed:', action, e);
+      return 'fail';
+    }
+  }
+
+  async function showResultNotification(outcome) {
+    const ok = outcome === 'ok';
+    await self.registration.showNotification(
+      ok ? 'Updated' : "Couldn't update. Open WaitMate",
+      {
+        body: ok
+          ? 'Your request was sent to the host stand.'
+          : 'Open WaitMate to check your pass and try again.',
+        icon: '/logo.png?v=2',
+        badge: '/logo.png?v=2',
+        tag: 'waitmate-action-result',
+        renotify: true
+      }
+    ).catch(() => { /* notifications may not be permitted */ });
+  }
+
+  // Focus/reopen the app so the pass reflects the new state.
+  async function focusOrOpenApp() {
+    const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientList) {
+      if ('focus' in client) { return client.focus(); }
+    }
+    if (clients.openWindow) return clients.openWindow(url);
+  }
+
+  if (event.action === 'dismiss') {
+    // Dismiss closes the notification only; no server call is made.
+    return;
+  }
   if (event.action === 'arrived') {
-    event.waitUntil(
-      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-        for (const client of clientList) {
-          client.postMessage({ type: 'DINER_ARRIVED' });
-          return;
-        }
-      })
-    );
+    event.waitUntil((async () => {
+      const outcome = await performQueueAction('arrived');
+      await showResultNotification(outcome);
+      await focusOrOpenApp();
+    })());
+    return;
+  }
+  if (event.action === 'late') {
+    event.waitUntil((async () => {
+      const outcome = await performQueueAction('delay');
+      await showResultNotification(outcome);
+      await focusOrOpenApp();
+    })());
     return;
   }
 
+  // Default: open/focus the app
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
