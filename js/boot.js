@@ -55,7 +55,11 @@
     } else if (typeof window.switchView === 'function') {
       const hash = (window.location.hash || '').toLowerCase();
       if (hash === '#live-queue' || hash === '#livequeue') {
+        window.switchView('queue');
+      } else if (hash === '#explore') {
         window.switchView('customer');
+      } else if (hash === '#mypass') {
+        window.switchView('mypass');
       } else {
         window.switchView('landing');
       }

@@ -111,21 +111,22 @@
   <!-- Header & Navigation -->
   <header class="hp-header">
     <div class="hp-header-wrap">
-      <a href="#" onclick="event.preventDefault(); switchView('landing'); window.scrollTo({top:0, behavior:'smooth'}); return false;" class="hp-brand">
+      <a href="#" onclick="event.preventDefault(); openHome(); return false;" class="hp-brand">
         <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded object-contain" width="28" height="28">
         <span class="hp-wordmark">WaitMate</span>
+        <span class="hp-sample-label" aria-hidden="true">SAMPLE DATA</span>
       </a>
       <nav class="hp-nav" id="hpNav">
-        <a href="#live-queue" class="hp-nav-link" onclick="event.preventDefault(); closeMobileMenu(); openLiveQueue(); return false;" aria-label="Open the dedicated Live Queue page">Live Queue</a>
-        <a href="#trust" class="hp-nav-link" onclick="closeMobileMenu()">How It Works</a>
-        <a href="#" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;" class="hp-nav-link">For Restaurants</a>
+        <a href="#" class="hp-nav-link" onclick="event.preventDefault(); openExplore(); closeMobileMenu(); return false;">Explore</a>
+        <a href="#" class="hp-nav-link" onclick="event.preventDefault(); openLiveQueue(); closeMobileMenu(); return false;">Live Queue</a>
+        <a href="#" class="hp-nav-link" onclick="event.preventDefault(); openMyPass(); closeMobileMenu(); return false;">My Pass</a>
       </nav>
       <div class="hp-actions">
         <button id="landingThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
           <svg id="landingThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
           <svg id="landingThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
         </button>
-        <a href="#" onclick="event.preventDefault(); openCustomerFlow(); return false;" class="hp-btn-primary hidden sm:inline-flex">Join a Queue</a>
+        <a href="#" onclick="event.preventDefault(); openExplore(); return false;" class="hp-btn-primary hidden sm:inline-flex">Explore restaurants</a>
       </div>
       <button id="hpMobileMenu" class="hp-mobile-menu" onclick="toggleMobileMenu()" aria-label="Toggle navigation" aria-expanded="false" aria-controls="hpNav">
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -133,76 +134,32 @@
     </div>
   </header>
 
-  <!-- Hero -->
-  <section class="hp-hero">
-    <div class="hp-hero-bg">
-      <div class="hp-hero-grid"></div>
-      <div class="hp-hero-radar" aria-hidden="true"></div>
+  <!-- SECTION 1: HERO -->
+  <section class="hp-hero" aria-label="Hero">
+    <div class="hp-hero-bg"
+         style="background-image:url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1920&auto=format&fit=crop&q=80');">
     </div>
+    <div class="hp-hero-overlay" aria-hidden="true"></div>
     <div class="hp-hero-content">
       <div class="hp-hero-eyebrow">
         <span class="hp-hero-dot" aria-hidden="true"></span>
-        <span>Live restaurant queues</span>
+        <span>WaitMate &bull; Good food. Less waiting.</span>
       </div>
       <h1 class="hp-hero-title">
-        Skip the line.<br>
-        <span class="hp-accent">Know your real wait.</span>
+        Good food.<br>
+        Less waiting.
       </h1>
       <p class="hp-hero-sub">
-        Join Mumbai restaurant queues from your phone and see an honest, reliability-backed wait time before you step out.
+        Discover great restaurants, understand the wait and spend less time standing in queues.
       </p>
       <div class="hp-hero-cta">
-        <button onclick="openCustomerFlow()" class="hp-btn-primary">See live queues</button>
-        <a href="#trust" class="hp-link">How it works &rarr;</a>
+        <button class="hp-btn-primary" onclick="event.preventDefault(); openExplore(); return false;">Explore Restaurants</button>
+        <a class="hp-link" href="#" onclick="event.preventDefault(); document.getElementById('how-it-works').scrollIntoView({behavior:'smooth'}); return false;">How WaitMate Works &rarr;</a>
       </div>
       <div class="hp-hero-chip-row">
-        <button type="button" class="hp-chip" onclick="setAreaFilter('west'); openCustomerFlow();">Bandra</button>
-        <button type="button" class="hp-chip" onclick="setAreaFilter('south'); openCustomerFlow();">South Mumbai</button>
-        <button type="button" class="hp-chip" onclick="setAreaFilter('central'); openCustomerFlow();">Lower Parel</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Live Restaurant Discovery (structure only — live data wired in Phase 4B) -->
-  <section id="discovery" class="hp-discovery">
-    <div class="hp-section-wrap">
-      <div class="hp-section-head">
-        <p class="hp-eyebrow">Live discovery</p>
-        <h2 class="hp-section-title">Restaurants near you, right now</h2>
-        <p class="hp-section-desc">Browse live Mumbai venues with real queue positions, reliability grades, and honest ETAs.</p>
-      </div>
-      <!-- Featured Restaurant -->
-      <div id="hpFeaturedRestaurant"></div>
-
-      <!-- Filter Toolbar -->
-      <div class="hp-filter-toolbar mb-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div class="relative flex-1">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="hpSearchInput" oninput="applyHomepageFilters()" placeholder="Search restaurants…" class="wm-input w-full pl-10 pr-4 py-2 text-sm placeholder-slate-400 bg-[#11181A] border border-white/10 text-white focus:border-[#C6F432]">
-          </div>
-          <div class="flex items-center gap-2 overflow-x-auto pb-1">
-            <button onclick="setHomepageAreaFilter('all')" class="hp-area-pill hp-area-pill--active px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition" data-area="all">All Areas</button>
-            <button onclick="setHomepageAreaFilter('west')" class="hp-area-pill px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition" data-area="west">Bandra</button>
-            <button onclick="setHomepageAreaFilter('south')" class="hp-area-pill px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition" data-area="south">South Mumbai</button>
-            <button onclick="setHomepageAreaFilter('central')" class="hp-area-pill px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition" data-area="central">Lower Parel</button>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-[#9CA3AF]">Sort:</span>
-            <select id="hpSortSelect" onchange="applyHomepageFilters()" class="wm-input w-auto text-xs py-1.5 px-2.5 font-medium appearance-none bg-[#11181A] border border-white/10 text-white cursor-pointer">
-              <option value="reliability">Highest Reliability</option>
-              <option value="wait_asc">Shortest Wait</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="hp-grid" id="hpRestaurantGrid">
-        <!-- Populated via JavaScript -->
-        <div class="hp-empty">
-          <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-3 text-[#C6F432]"></i>
-          <p class="hp-section-desc">Loading live restaurants &amp; queues…</p>
-        </div>
+        <button type="button" class="hp-chip" onclick="event.preventDefault(); openExplore(); return false;">Bandra &amp; Juhu</button>
+        <button type="button" class="hp-chip" onclick="event.preventDefault(); openExplore(); return false;">South Mumbai</button>
+        <button type="button" class="hp-chip" onclick="event.preventDefault(); openExplore(); return false;">Lower Parel &amp; Central</button>
       </div>
     </div>
   </section>
@@ -318,13 +275,21 @@
         <div class="wm-cust-container">
           <div class="flex items-center justify-between gap-3 mb-6">
             <div>
-              <h2 class="wm-cust-card-title">Live Queue</h2>
-              <p class="wm-cust-metric-label">Real-time queue overview across Mumbai venues. Join a queue, track your position, and see honest, reliability-backed ETAs before you step out.</p>
+              <h2 class="wm-cust-card-title">Explore restaurants</h2>
+              <p class="wm-cust-metric-label">Browse live Mumbai venues with real queue positions, reliability grades, and honest ETAs before you step out.</p>
               <p id="sectionCDinerBadge" class="wm-cust-metric-label">0 active diners in line</p>
             </div>
-            <button onclick="openHomepage(); return false;" aria-label="Back to restaurant discovery" title="Back to restaurant discovery" class="wm-cust-btn-icon">
-              <i data-lucide="arrow-left" class="w-5 h-5"></i>
-            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="openLiveQueue(); return false;" class="wm-cust-btn-icon" aria-label="Open Live Queue" title="Live Queue">
+                <i data-lucide="clock" class="w-5 h-5"></i>
+              </button>
+              <button onclick="openMyPass(); return false;" class="wm-cust-btn-icon" aria-label="Open My Pass" title="My Pass">
+                <i data-lucide="ticket" class="w-5 h-5"></i>
+              </button>
+              <button onclick="switchView('landing'); return false;" aria-label="Back to Home" title="Back to Home" class="wm-cust-btn-icon">
+                <i data-lucide="arrow-left" class="w-5 h-5"></i>
+              </button>
+            </div>
           </div>
 
           <!-- Mumbai Neighborhood Filter Pills (single-line scrollable) -->
@@ -390,6 +355,202 @@
         </div>
       </section>
 
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 3: DEDICATED CUSTOMER LIVE QUEUE                                       -->
+    <!-- ========================================================================= -->
+    <div id="queueView" class="hidden bg-[#FAFAF7] text-[#0B0B0B] min-h-screen">
+      <!-- Single-row customer navbar: brand + phone pill + theme toggle -->
+      <header class="wm-cust-header">
+        <div class="wm-cust-header-wrap">
+          <a href="#" onclick="event.preventDefault(); switchView('landing'); return false;" class="wm-cust-brand">
+            <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
+            <span class="wm-cust-brand-mark">WaitMate</span>
+          </a>
+          <div class="wm-cust-actions">
+            <div id="queuePhonePill" class="hidden flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900/70 border border-white/10 text-slate-200 text-xs font-bold whitespace-nowrap shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-pulse"></span>
+              <span id="queuePhoneText" class="text-slate-100">📱 +91 99999 99999</span>
+            </div>
+            <button id="queueThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
+              <svg id="queueThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+              <svg id="queueThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="p-4 sm:p-6 lg:p-8 space-y-6">
+        <div class="flex items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 class="wm-cust-card-title">Live Queue</h2>
+            <p class="wm-cust-metric-label">Track your live table position, ETA and act when your table is ready.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openMyPass(); return false;" class="wm-cust-btn-icon" aria-label="Open My Pass" title="My Pass">
+              <i data-lucide="ticket" class="w-5 h-5"></i>
+            </button>
+            <button onclick="switchView('landing'); return false;" class="wm-cust-btn-icon" aria-label="Back to Home" title="Back to Home">
+              <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active ticket / live queue state -->
+        <div id="queueActiveTicket" class="hidden wm-cust-card p-5 rounded-2xl border border-emerald-200/40 bg-emerald-50/20">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 id="queueVenueName" class="font-heading font-bold text-lg text-[#0B0B0B] mb-0.5">Partner Venue</h3>
+              <p id="queueTicketNumber" class="text-xs font-mono font-bold text-[#0B0B0B] tabular-nums">Ticket #–</p>
+            </div>
+            <span id="queueStatusBadge" class="wm-cust-status wm-cust-status--ready text-xs font-bold">Waiting</span>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">Position</span>
+              <span id="queuePosition" class="font-mono font-black text-lg text-[#0B0B0B] tabular-nums">#–</span>
+            </div>
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">ETA</span>
+              <span id="queueEta" class="font-mono font-black text-lg text-[#0B0B0B] tabular-nums">– mins</span>
+            </div>
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">Party</span>
+              <span id="queueParty" class="font-mono font-bold text-[#0B0B0B] tabular-nums">–</span>
+            </div>
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">Joined</span>
+              <span id="queueJoined" class="text-xs font-bold text-[#0B0B0B] leading-tight">–</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="dinerArrivedAction(); return false;" id="queueArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-emerald-500/25">
+              <i data-lucide="map-pin-check" class="w-4 h-4"></i><span>I've Arrived</span>
+            </button>
+            <button onclick="openMyPass(); return false;" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
+              <i data-lucide="ticket" class="w-4 h-4"></i><span>My Pass</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- No active ticket state -->
+        <div id="queueNoTicket" class="wm-cust-card p-12 text-center">
+          <div class="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
+            <i data-lucide="clock" class="w-7 h-7 text-slate-400"></i>
+          </div>
+          <h3 class="font-heading font-bold text-lg text-[#0B0B0B] mb-2">No active queue</h3>
+          <p class="text-slate-600 text-sm mb-6">You don't have a live queue ticket. Explore restaurants and join a queue to start tracking your wait live.</p>
+          <button onclick="openExplore(); return false;" class="wm-cust-btn wm-cust-btn--primary wm-cust-btn--full sm:w-auto">Explore restaurants</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- VIEW 4: DEDICATED CUSTOMER MY PASS                                          -->
+    <!-- ========================================================================= -->
+    <div id="mypassView" class="hidden bg-[#FAFAF7] text-[#0B0B0B] min-h-screen">
+      <!-- Single-row customer navbar: brand + theme toggle -->
+      <header class="wm-cust-header">
+        <div class="wm-cust-header-wrap">
+          <a href="#" onclick="event.preventDefault(); openLiveQueue(); return false;" class="wm-cust-brand">
+            <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
+            <span class="wm-cust-brand-mark">WaitMate</span>
+          </a>
+          <div class="wm-cust-actions">
+            <button id="mypassThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
+              <svg id="mypassThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+              <svg id="mypassThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="p-4 sm:p-6 lg:p-8 space-y-6">
+        <div class="flex items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 class="wm-cust-card-title">My Pass</h2>
+            <p class="wm-cust-metric-label">Your personal queue pass — ticket details, actions and live status.</p>
+          </div>
+          <button onclick="openLiveQueue(); return false;" class="wm-cust-btn-icon" aria-label="Back to Live Queue" title="Back to Live Queue">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Active pass detail -->
+        <div id="mypassTicket" class="hidden wm-cust-card p-6 rounded-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 id="mypassVenueName" class="font-heading font-bold text-lg text-[#0B0B0B] mb-0.5">Partner Venue</h3>
+              <p id="mypassTicketNumber" class="text-xs font-mono font-bold text-[#0B0B0B] tabular-nums">Ticket #–</p>
+            </div>
+            <span id="mypassStatusBadge" class="wm-cust-status wm-cust-status--ready text-xs font-bold">Waiting</span>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">Position</span>
+              <span id="mypassPosition" class="font-mono font-black text-lg text-[#0B0B0B] tabular-nums">#–</span>
+            </div>
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">ETA</span>
+              <span id="mypassEta" class="font-mono font-black text-lg text-[#0B0B0B] tabular-nums">– mins</span>
+            </div>
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">Party</span>
+              <span id="mypassParty" class="font-mono font-bold text-[#0B0B0B] tabular-nums">–</span>
+            </div>
+            <div class="bg-white/50 border border-white p-3 rounded-xl">
+              <span class="text-xs text-slate-500 block uppercase mb-0.5">Channel</span>
+              <span id="mypassChannel" class="text-xs font-bold text-[#0B0B0B]">Remote</span>
+            </div>
+          </div>
+          <div class="space-y-3 mb-5">
+            <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-white/50">
+              <i data-lucide="map-pin" class="w-4 h-4 text-slate-500 shrink-0"></i>
+              <span id="mypassAddress" class="text-sm text-slate-700">Venue address</span>
+            </div>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-white/50">
+              <i data-lucide="user" class="w-4 h-4 text-slate-500 shrink-0"></i>
+              <span id="mypassGuestName" class="text-sm text-slate-700">Guest name</span>
+            </div>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-white/50">
+              <i data-lucide="phone" class="w-4 h-4 text-slate-500 shrink-0"></i>
+              <span id="mypassGuestPhone" class="text-sm text-slate-700">Phone</span>
+            </div>
+            <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-white/50">
+              <i data-lucide="bell" class="w-4 h-4 text-slate-500 shrink-0"></i>
+              <span id="mypassSeating" class="text-sm text-slate-700">Seating preference</span>
+            </div>
+          </div>
+          <p id="mypassSpecialReqs" class="text-sm text-slate-600 italic mb-5 hidden"></p>
+          <div class="flex items-center gap-2">
+            <button onclick="dinerArrivedAction(); return false;" id="mypassArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-emerald-500/25">
+              <i data-lucide="map-pin-check" class="w-4 h-4"></i><span>I've Arrived</span>
+            </button>
+            <button onclick="sharePass(); return false;" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
+              <i data-lucide="share-2" class="w-4 h-4"></i><span>Share Pass</span>
+            </button>
+          </div>
+          <div class="mt-3 flex items-center gap-2">
+            <button onclick="dinerDelayAction(5); return false;" class="flex-1 py-2 px-3 rounded-xl border border-amber-100 bg-amber-50 text-amber-800 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-amber-100">
+              <i data-lucide="clock" class="w-4 h-4"></i><span>Running late (+5 min)</span>
+            </button>
+            <button onclick="dinerCancelAction(); return false;" class="flex-1 py-2 px-3 rounded-xl border border-rose-100 bg-rose-50 text-rose-800 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-rose-100">
+              <i data-lucide="x" class="w-4 h-4"></i><span>Leave Queue</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- No active pass state -->
+        <div id="mypassNoTicket" class="wm-cust-card p-12 text-center">
+          <div class="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
+            <i data-lucide="ticket" class="w-7 h-7 text-slate-400"></i>
+          </div>
+          <h3 class="font-heading font-bold text-lg text-[#0B0B0B] mb-2">No active pass</h3>
+          <p class="text-slate-600 text-sm mb-6">You don't have an active queue pass. Explore restaurants and join a queue to get your personal pass.</p>
+          <button onclick="openExplore(); return false;" class="wm-cust-btn wm-cust-btn--primary wm-cust-btn--full sm:w-auto">Explore restaurants</button>
+        </div>
+      </div>
     </div>
 
     <!-- ========================================================================= -->

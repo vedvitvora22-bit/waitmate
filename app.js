@@ -1258,6 +1258,100 @@ function closeMobileMenu() {
   nav.style.display = 'none';
 }
 
+// ---------------------------------------------------------------------------
+// Customer destination views: Home (brand), Explore (discovery), Live Queue,
+// My Pass (ticket). Active ticket state lives in module-level
+// activeTicketData / currentTicketId (restored from
+// waitmate_active_ticket / waitmate_ticket_id) and persists across view
+// switches — navigating never drops an in-progress ticket.
+// ---------------------------------------------------------------------------
+
+function renderPassState() {
+  const hasTicket = Boolean(currentTicketId || activeTicketData);
+  const d = activeTicketData || {};
+  const restaurant = (d.restaurant && d.restaurant.name) || d.restaurant_name || 'Partner Venue';
+  const ticketNumber = d.token_number || d.ticket_id || d.ticket_number || currentTicketId || '–';
+  const position = d.position_in_line != null ? `#${d.position_in_line}` : '#–';
+  const eta = d.estimated_remaining_mins != null ? d.estimated_remaining_mins : (d.estimated_wait_mins != null ? d.estimated_wait_mins : '–');
+  const party = d.party_size != null ? d.party_size : '–';
+  const joined = d.joined_time_ist || d.joined_at || '–';
+  const status = (d.status || 'waiting').charAt(0).toUpperCase() + (d.status || 'waiting').slice(1);
+  const statusClass = d.status === 'notified' ? 'wm-cust-status--near' : d.status === 'seated' ? 'wm-cust-status--ready' : d.status === 'delayed' ? 'wm-cust-status--near' : 'wm-cust-status--ready';
+  const address = (d.restaurant && d.restaurant.address) || d.address || '';
+  const guestName = d.customer_name || d.name || 'Guest';
+  const guestPhone = d.phone || '–';
+  const seating = d.seating_pref || 'First available';
+  const specialReqs = d.special_requests || '';
+  const channel = d.channel || 'remote';
+
+  function fill(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
+
+  // ---- Live Queue view ----
+  const qTicket = document.getElementById('queueActiveTicket');
+  const qNone = document.getElementById('queueNoTicket');
+  if (qTicket && qNone) {
+    if (hasTicket) {
+      qNone.classList.add('hidden');
+      qTicket.classList.remove('hidden');
+      fill('queueVenueName', restaurant);
+      fill('queueTicketNumber', `Ticket #${ticketNumber}`);
+      fill('queueStatusBadge', status);
+      fill('queuePosition', position);
+      fill('queueEta', eta === '–' ? '– mins' : `~${eta} mins`);
+      fill('queueParty', party);
+      fill('queueJoined', joined);
+      const sb = document.getElementById('queueStatusBadge');
+      if (sb) { sb.className = `wm-cust-status ${statusClass} text-xs font-bold`; }
+      const ab = document.getElementById('queueArriveBtn');
+      if (ab) ab.classList.toggle('hidden', Boolean(d.has_arrived));
+    } else {
+      qNone.classList.remove('hidden');
+      qTicket.classList.add('hidden');
+    }
+  }
+
+  // ---- My Pass view ----
+  const pTicket = document.getElementById('mypassTicket');
+  const pNone = document.getElementById('mypassNoTicket');
+  if (pTicket && pNone) {
+    if (hasTicket) {
+      pNone.classList.add('hidden');
+      pTicket.classList.remove('hidden');
+      fill('mypassVenueName', restaurant);
+      fill('mypassTicketNumber', `Ticket #${ticketNumber}`);
+      fill('mypassStatusBadge', status);
+      fill('mypassPosition', position);
+      fill('mypassEta', eta === '–' ? '– mins' : `~${eta} mins`);
+      fill('mypassParty', party);
+      fill('mypassChannel', channel);
+      fill('mypassAddress', address || '–');
+      fill('mypassGuestName', guestName);
+      fill('mypassGuestPhone', guestPhone);
+      fill('mypassSeating', seating);
+      const sr = document.getElementById('mypassSpecialReqs');
+      if (sr) { sr.classList.toggle('hidden', !specialReqs); if (!specialReqs) sr.textContent = ''; else sr.textContent = `Special requests: ${specialReqs}`; }
+      const psb = document.getElementById('mypassStatusBadge');
+      if (psb) { psb.className = `wm-cust-status ${statusClass} text-xs font-bold`; }
+      const ab = document.getElementById('mypassArriveBtn');
+      if (ab) ab.classList.toggle('hidden', Boolean(d.has_arrived));
+    } else {
+      pNone.classList.remove('hidden');
+      pTicket.classList.add('hidden');
+    }
+  }
+}
+
+function openExplore() { switchInterface('customer'); }
+function openLiveQueue() { switchView('queue'); }
+function openHomepage() { switchView('landing'); }
+function openMyPass() { switchView('mypass'); }
+
+// Refresh whichever customer pass view is currently visible after a ticket
+// state change (arrive / cancel / leave) so the UI never goes stale.
+function refreshPassViews() {
+  if (currentView === 'queue' || currentView === 'mypass') renderPassState();
+}
+
 function switchView(view) {
   // Route guard: when ?founder=1 is active, never let a background callback
   // (DOMContentLoaded, loadRestaurants, etc.) switch away from the Founder
@@ -1271,7 +1365,9 @@ function switchView(view) {
     customer: document.getElementById('customerView'),
     host: document.getElementById('ownerInterface'),
     founder: document.getElementById('founderInterface'),
-    share: document.getElementById('shareView')
+    share: document.getElementById('shareView'),
+    queue: document.getElementById('queueView'),
+    mypass: document.getElementById('mypassView')
   };
   Object.keys(views).forEach(function (key) {
     var el = views[key];
@@ -1293,9 +1389,15 @@ function switchView(view) {
   if (view === 'customer' && typeof renderRestaurantsGrid === 'function') {
     renderRestaurantsGrid();
     renderCustomerPhonePill();
+    renderPassState();
   }
   if (view === 'landing' && typeof renderHomepageView === 'function') {
     renderHomepageView();
+    renderPassState();
+  }
+  if ((view === 'queue' || view === 'mypass') && typeof renderPassState === 'function') {
+    renderCustomerPhonePill();
+    renderPassState();
   }
   // Reflect the public view in the URL so direct navigation, refresh and
   // back/forward land on the right page. Owner/Founder/Share views manage
@@ -1304,20 +1406,12 @@ function switchView(view) {
   syncViewUrl(view);
 }
 
-// Navigate to the dedicated customer Live Queue page and record it in the URL.
-function openLiveQueue() {
-  switchView('customer');
-}
-
-// Return to the restaurant discovery homepage and clear the Live Queue URL.
-function openHomepage() {
-  switchView('landing');
-}
-
 // Map a public view to its URL hash.
 function viewHashFor(view) {
-  if (view === 'customer') return LIVE_QUEUE_HASH;
+  if (view === 'customer') return '#explore';
   if (view === 'landing') return '';
+  if (view === 'queue') return LIVE_QUEUE_HASH;
+  if (view === 'mypass') return '#mypass';
   return null;
 }
 
@@ -1425,6 +1519,8 @@ const THEME_TOGGLES = [
   { btn: 'customerThemeToggle', sun: 'customerThemeIconSun', moon: 'customerThemeIconMoon' },
   { btn: 'ownerThemeToggle', sun: 'ownerThemeIconSun', moon: 'ownerThemeIconMoon' },
   { btn: 'founderThemeToggle', sun: 'founderThemeIconSun', moon: 'founderThemeIconMoon' },
+  { btn: 'queueThemeToggle', sun: 'queueThemeIconSun', moon: 'queueThemeIconMoon' },
+  { btn: 'mypassThemeToggle', sun: 'mypassThemeIconSun', moon: 'mypassThemeIconMoon' },
 ];
 
 function themeToggleButtons() {
@@ -4193,6 +4289,7 @@ async function dinerArrivedAction() {
     // Persist immediately to localStorage so cold starts don't lose arrival state
     localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
     updateTicketUI();
+    renderPassState();
     showAcknowledgedAlertBanner('entrance');
   }
 
@@ -4386,10 +4483,12 @@ async function dinerCancelAction() {
     }
     showToast(data.message || "Queue spot cancelled.", "info");
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   } catch (err) {
     showToast("Queue spot cancelled.", "info");
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   }
 }
@@ -5114,6 +5213,7 @@ async function submitDinerFeedback(e) {
     showToast("Thanks! Your 1–5 star rating has been saved for this visit.", "success");
     document.getElementById('feedbackModal').classList.add('hidden');
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   } catch (err) {
     // Offline fallback: still record the rating locally so the prompt doesn't reappear
@@ -5122,6 +5222,7 @@ async function submitDinerFeedback(e) {
     showToast("Rating saved locally for this visit. Thank you!", "success");
     document.getElementById('feedbackModal').classList.add('hidden');
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   } finally {
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Check-in & Update Score'; }

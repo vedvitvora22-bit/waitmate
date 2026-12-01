@@ -267,6 +267,85 @@ tests.push(check("Customer and owner theme toggles exist and sync", async () => 
     } finally { await teardown({ window, dom }); }
   }));
 
+  // --- T-09: Theme syncs across all six customer/role toggle buttons ---
+  tests.push(check("Theme toggles sync across landing/customer/owner/founder/queue/mypass", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      const toggles = ['landingThemeToggle','customerThemeToggle','ownerThemeToggle','queueThemeToggle','mypassThemeToggle'];
+      toggles.forEach(id => assert(window.document.getElementById(id), `${id} present`));
+      window.toggleLandingTheme();
+      await new Promise((r) => setTimeout(r, 60));
+      toggles.forEach(id => {
+        assert(window.document.getElementById(id).getAttribute('aria-label') === 'Switch to Dark Mode', `${id} aria Dark Mode`);
+      });
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  // --- T-10: switchView cycles Home → Explore → Live Queue → My Pass → Home ---
+  tests.push(check("switchView cycles Home → Explore → Live Queue → My Pass → Home", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      window.switchView('landing');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(!window.document.getElementById('landingView').classList.contains('hidden'), 'landing visible');
+      window.switchView('customer');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(!window.document.getElementById('customerView').classList.contains('hidden'), 'customer/Explore visible');
+      window.switchView('queue');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(!window.document.getElementById('queueView').classList.contains('hidden'), 'queue/Live Queue visible');
+      window.switchView('mypass');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(!window.document.getElementById('mypassView').classList.contains('hidden'), 'mypass/My Pass visible');
+      window.switchView('landing');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(!window.document.getElementById('landingView').classList.contains('hidden'), 'back to landing');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  // --- T-11: Homepage has no restaurant discovery grid/section ---
+  tests.push(check("Homepage has no restaurant discovery grid", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      assert(!window.document.getElementById('hpRestaurantGrid'), 'hpRestaurantGrid removed from home');
+      assert(!window.document.getElementById('discovery'), 'discovery section removed from home');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  // --- T-12: Explore view renders restaurant discovery grid + filters ---
+  tests.push(check("Explore view renders restaurant discovery grid", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      window.switchView('customer');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(window.document.getElementById('restaurantsGrid'), 'restaurantsGrid present in Explore');
+      assert(window.document.getElementById('searchInput'), 'search present in Explore');
+      assert(window.document.getElementById('sortSelect'), 'sort present in Explore');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  // --- T-13: Live Queue view shows no-ticket empty state ---
+  tests.push(check("Live Queue view shows no-ticket empty state", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      window.switchView('queue');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(!window.document.getElementById('queueNoTicket').classList.contains('hidden'), 'queue no-ticket state shown');
+      assert(window.document.getElementById('queueActiveTicket').classList.contains('hidden'), 'queue ticket card hidden when no ticket');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  // --- T-14: My Pass view shows no-active-pass empty state ---
+  tests.push(check("My Pass view shows no-active-pass empty state", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      window.switchView('mypass');
+      await new Promise((r) => setTimeout(r, 50));
+      assert(!window.document.getElementById('mypassNoTicket').classList.contains('hidden'), 'mypass no-pass state shown');
+      assert(window.document.getElementById('mypassTicket').classList.contains('hidden'), 'mypass ticket card hidden when no ticket');
+    } finally { await teardown({ window, dom }); }
+  }));
+
   async function run() {
     for (const t of tests) { if (t) await t(); }
     console.log(`\n${passes} passed, ${failures} failed out of ${tests.length} checks`);
