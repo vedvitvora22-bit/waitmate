@@ -5433,4 +5433,28 @@ html[data-theme="light"] .hp-footer-divider { border-top-color: var(--wm-divider
   .hp-footer-legal { flex-direction: row; align-items: flex-start; gap: 1rem; }
 }
 
+/* --- Customer navbar sample-data label (shared customer header) --- */
+.wm-sample-label {
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--wm-fg-muted);
+  background-color: var(--wm-bg-surface-alt);
+  margin-left: 0.5rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+html[data-theme="light"] .wm-sample-label {
+  background-color: var(--wm-bg-surface-alt);
+  border-color: var(--wm-border);
+  color: var(--wm-fg-muted);
+}
+
 

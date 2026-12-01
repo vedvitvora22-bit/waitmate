@@ -157,81 +157,384 @@
         <a class="hp-link" href="#" onclick="event.preventDefault(); document.getElementById('how-it-works').scrollIntoView({behavior:'smooth'}); return false;">How WaitMate Works &rarr;</a>
       </div>
       <div class="hp-hero-chip-row">
-        <button type="button" class="hp-chip" onclick="event.preventDefault(); openExplore(); return false;">Bandra &amp; Juhu</button>
-        <button type="button" class="hp-chip" onclick="event.preventDefault(); openExplore(); return false;">South Mumbai</button>
-        <button type="button" class="hp-chip" onclick="event.preventDefault(); openExplore(); return false;">Lower Parel &amp; Central</button>
+<button type="button" class="hp-chip" onclick="event.preventDefault(); setAreaFilter('west'); openExplore(); return false;">Bandra &amp; Juhu</button>
+<button type="button" class="hp-chip" onclick="event.preventDefault(); setAreaFilter('south'); openExplore(); return false;">South Mumbai</button>
+<button type="button" class="hp-chip" onclick="event.preventDefault(); setAreaFilter('central'); openExplore(); return false;">Lower Parel &amp; Central</button>
       </div>
     </div>
   </section>
 
-  <!-- Trust & Mechanics -->
-  <section id="trust" class="hp-trust">
-    <div class="hp-section-wrap">
+  <!-- SECTION 2: THE PROBLEM -->
+  <section class="hp-problem hp-section" id="problem" aria-label="The problem">
+    <div class="hp-section-inner">
       <div class="hp-section-head">
-        <p class="hp-eyebrow">Trust &amp; mechanics</p>
-        <h2 class="hp-section-title">Why the wait is finally honest</h2>
-        <p class="hp-section-desc">WaitMate pairs live queue data with a reliability score so you know whether the promised ETA will actually hold.</p>
+        <p class="hp-eyebrow">The problem</p>
+        <h2 class="hp-section-title">Great food shouldn't come with unnecessary waiting.</h2>
+        <p class="hp-section-desc">Diners lose time and confidence before they even sit down. WaitMate exists to remove the guesswork from going out.</p>
       </div>
-      <div class="hp-mechanics-grid">
-        <div class="hp-mechanic">
-          <span class="hp-mechanic-number">01</span>
-          <h3 class="hp-mechanic-title">Live ETA</h3>
-          <p class="hp-mechanic-desc">Estimated wait computed from live queue length, party sizes and table turnover speed.</p>
+      <div class="hp-problem-grid">
+        <div class="hp-problem-item">
+          <p class="hp-problem-number">01</p>
+          <div class="hp-problem-body">
+            <h3>Arriving to a long queue</h3>
+            <p>You show up at a popular restaurant only to find the door already lined with people you didn't expect.</p>
+          </div>
         </div>
-        <div class="hp-mechanic">
-          <span class="hp-mechanic-number">02</span>
-          <h3 class="hp-mechanic-title">Reliability Grade</h3>
-          <p class="hp-mechanic-desc">How consistently past estimates matched actual seating — spot-on, faster, or delayed.</p>
+        <div class="hp-problem-item">
+          <p class="hp-problem-number">02</p>
+          <div class="hp-problem-body">
+            <h3>Not knowing how long the wait will be</h3>
+            <p>There's no reliable way to tell whether you'll be seated in ten minutes or an hour.</p>
+          </div>
         </div>
-        <div class="hp-mechanic">
-          <span class="hp-mechanic-number">03</span>
-          <h3 class="hp-mechanic-title">&ldquo;I&rsquo;ve Arrived&rdquo;</h3>
-          <p class="hp-mechanic-desc">You confirm presence at the door so the host seats you in fair arrival order.</p>
+        <div class="hp-problem-item">
+          <p class="hp-problem-number">03</p>
+          <div class="hp-problem-body">
+            <h3>Wasting valuable time waiting outside</h3>
+            <p>Time spent standing in line is time taken away from the meal, the conversation and the evening.</p>
+          </div>
+        </div>
+        <div class="hp-problem-item">
+          <p class="hp-problem-number">04</p>
+          <div class="hp-problem-body">
+            <h3>Deciding where to dine</h3>
+            <p>Without honest wait information, picking a restaurant is a gamble rather than a plan.</p>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Restaurant partner strip -->
-  <section class="hp-partners">
-    <div class="hp-section-wrap">
-      <div class="hp-partner-head">
-        <p class="hp-eyebrow">Restaurant partners</p>
-        <h2 class="hp-section-title">Trusted by Mumbai venues</h2>
+  <!-- SECTION 3: OUR SOLUTION -->
+  <section class="hp-solution hp-section" id="solution" aria-label="Our solution">
+    <div class="hp-section-inner">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">Our solution</p>
+        <h2 class="hp-section-title">A smarter way to enjoy dining out.</h2>
+        <p class="hp-section-desc">WaitMate gives you honest waiting-time information and a digital pass so you can plan your evening instead of standing in line.</p>
       </div>
-      <div class="hp-partner-strip" aria-label="Restaurant partners">
-        <span class="hp-partner">The Bombay Canteen</span>
-        <span class="hp-partner">Rameshwaram Cafe</span>
-        <span class="hp-partner">Levantine</span>
-        <span class="hp-partner">Chai Truck Bandra</span>
-        <span class="hp-partner">The Brewhouse</span>
-        <span class="hp-partner">The Daily Bakery</span>
-        <span class="hp-partner">Britannia &amp; Co.</span>
-        <span class="hp-partner">Cafe Mondegar</span>
+      <div class="hp-solution-list">
+        <div class="hp-solution-item">
+          <span class="hp-solution-digit">1</span>
+          <div>
+            <h4>Discover restaurants in one place</h4>
+            <p>Browse the WaitMate restaurant directory with cuisines, locations and live queue signals before you choose.</p>
+          </div>
+        </div>
+        <div class="hp-solution-item">
+          <span class="hp-solution-digit">2</span>
+          <div>
+            <h4>Understand available waiting-time information</h4>
+            <p>See estimated waits and reliability signals so you know what to expect before you arrive.</p>
+          </div>
+        </div>
+        <div class="hp-solution-item">
+          <span class="hp-solution-digit">3</span>
+          <div>
+            <h4>Join supported queues remotely</h4>
+            <p>Add yourself to a restaurant's waitlist from your phone where remote joining is supported.</p>
+          </div>
+        </div>
+        <div class="hp-solution-item">
+          <span class="hp-solution-digit">4</span>
+          <div>
+            <h4>Track your queue pass</h4>
+            <p>Follow your live position and get notified when your table is close to ready.</p>
+          </div>
+        </div>
+        <div class="hp-solution-item">
+          <span class="hp-solution-digit">5</span>
+          <div>
+            <h4>Know when it is time to arrive</h4>
+            <p>Receive a clear signal when it's time to head to the restaurant so your table is held.</p>
+          </div>
+        </div>
+      </div>
+      <p class="hp-solution-note">All claims reflect WaitMate's actual functionality. WaitMate does not guarantee seating or specific waiting times.</p>
+    </div>
+  </section>
+
+  <!-- SECTION 4: HOW WAITMATE WORKS -->
+  <section class="hp-steps hp-section" id="how-it-works" aria-label="How WaitMate works">
+    <div class="hp-section-inner">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">How WaitMate works</p>
+        <h2 class="hp-section-title">Four steps. A better dining experience.</h2>
+      </div>
+      <div class="hp-steps-list">
+        <div class="hp-step">
+          <span class="hp-step-number">1</span>
+          <div class="hp-step-body">
+            <h4>Discover</h4>
+            <p>Find a restaurant that suits you from the WaitMate directory.</p>
+          </div>
+        </div>
+        <div class="hp-step">
+          <span class="hp-step-number">2</span>
+          <div class="hp-step-body">
+            <h4>Check</h4>
+            <p>Understand its available waiting-time information and reliability signal.</p>
+          </div>
+        </div>
+        <div class="hp-step">
+          <span class="hp-step-number">3</span>
+          <div class="hp-step-body">
+            <h4>Join</h4>
+            <p>Join the queue remotely where remote joining is supported.</p>
+          </div>
+        </div>
+        <div class="hp-step">
+          <span class="hp-step-number">4</span>
+          <div class="hp-step-body">
+            <h4>Enjoy</h4>
+            <p>Follow your pass and arrive at the right time.</p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- Footer -->
-  <footer class="hp-footer">
-    <div class="hp-section-wrap">
+  <!-- SECTION 5: WHY WAITMATE? -->
+  <section class="hp-benefits hp-section" id="benefits" aria-label="Why WaitMate">
+    <div class="hp-section-inner">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">Why WaitMate?</p>
+        <h2 class="hp-section-title">More time enjoying. Less time waiting.</h2>
+      </div>
+      <div class="hp-benefits-grid">
+        <div class="hp-benefit">
+          <h4>Less unnecessary waiting</h4>
+          <p>Join from your phone and arrive closer to your table time.</p>
+        </div>
+        <div class="hp-benefit">
+          <h4>Better-informed dining decisions</h4>
+          <p>Honest waiting-time information helps you choose with confidence.</p>
+        </div>
+        <div class="hp-benefit">
+          <h4>Convenient queue tracking</h4>
+          <p>Follow your live pass position from anywhere.</p>
+        </div>
+        <div class="hp-benefit">
+          <h4>More time enjoying the experience</h4>
+          <p>Spend your evening on the meal, not on the pavement.</p>
+        </div>
+        <div class="hp-benefit">
+          <h4>A smoother restaurant visit</h4>
+          <p>Clear status updates from join to seated.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: BUILT FOR DINERS AND RESTAURANTS -->
+  <section class="hp-built-for hp-section" id="built-for" aria-label="Built for diners and restaurants">
+    <div class="hp-section-inner">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">Built for everyone</p>
+        <h2 class="hp-section-title">Better experiences for everyone.</h2>
+      </div>
+      <div class="hp-built-for-grid">
+        <div class="hp-built-for-card">
+          <h4>For diners</h4>
+          <p>Discover restaurants, understand the wait and manage your queue pass from your phone.</p>
+          <div class="hp-built-for-ctas">
+            <button class="hp-built-for-cta hp-built-for-cta--primary" type="button" onclick="event.preventDefault(); openExplore(); return false;">Explore Restaurants</button>
+          </div>
+        </div>
+        <div class="hp-built-for-card">
+          <h4>For restaurants</h4>
+          <p>Organise queues, manage guest waiting and run the host stand from a dedicated restaurant platform.</p>
+          <div class="hp-built-for-ctas">
+            <a class="hp-built-for-cta hp-built-for-cta--primary" href="#" onclick="event.preventDefault(); openHostStand(); return false;">Explore the Restaurant Platform</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 7: TRUST AND TRANSPARENCY -->
+  <section class="hp-trust hp-section" id="trust" aria-label="Trust and transparency">
+    <div class="hp-section-inner">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">Trust and transparency</p>
+        <h2 class="hp-section-title">Know what to expect.</h2>
+      </div>
+      <div class="hp-trust-grid">
+        <div class="hp-truth">
+          <span class="hp-truth-number">01</span>
+          <div class="hp-truth-body">
+            <h4>How waiting-time information is communicated</h4>
+            <p>Estimated waits are shown before you join and updated as the queue moves, so you always work from the latest information.</p>
+          </div>
+        </div>
+        <div class="hp-truth">
+          <span class="hp-truth-number">02</span>
+          <div class="hp-truth-body">
+            <h4>Why estimated waiting times can change</h4>
+            <p>Estimates reflect live queue length, party sizes and table turnover. They are estimates, not guarantees, and can shift as the restaurant's service pace changes.</p>
+          </div>
+        </div>
+        <div class="hp-truth">
+          <span class="hp-truth-number">03</span>
+          <div class="hp-truth-body">
+            <h4>How queue status is presented</h4>
+            <p>Your pass shows your position in line and current status — waiting, delayed or table ready — so you know exactly where you stand.</p>
+          </div>
+        </div>
+        <div class="hp-truth">
+          <span class="hp-truth-number">04</span>
+          <div class="hp-truth-body">
+            <h4>Why restaurant-controlled availability matters</h4>
+            <p>Each restaurant controls whether its queue is open for joining. If a venue closes its queue, remote joining is unavailable until it reopens.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 8: FREQUENTLY ASKED QUESTIONS -->
+  <section class="hp-faq hp-section" id="faq" aria-label="Frequently asked questions">
+    <div class="hp-section-inner">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">Frequently asked questions</p>
+        <h2 class="hp-section-title">Questions? We've got answers.</h2>
+      </div>
+      <div class="hp-faq-list">
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-1" onclick="toggleHomepageFaq(this)">
+            What is WaitMate?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-1" hidden>
+            <p>WaitMate is a digital restaurant queue and waitlist platform. It lets diners discover venues, understand waiting-time information, join supported queues remotely and track a live queue pass from their phone.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-2" onclick="toggleHomepageFaq(this)">
+            Is WaitMate free for customers?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-2" hidden>
+            <p>Yes. Joining a restaurant queue as a customer is free on WaitMate.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-3" onclick="toggleHomepageFaq(this)">
+            Can I join a restaurant queue remotely?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-3" hidden>
+            <p>Yes, where the restaurant supports remote joining. You can add yourself to the waitlist from your phone without being at the venue.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-4" onclick="toggleHomepageFaq(this)">
+            Do all restaurants support remote joining?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-4" hidden>
+            <p>No. Each restaurant controls whether remote joining is available for its queue, so some venues may only accept walk-ins.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-5" onclick="toggleHomepageFaq(this)">
+            How accurate are waiting-time estimates?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-5" hidden>
+            <p>Estimates are computed from live queue length, party sizes and table turnover. They are estimates, not guaranteed times, and can change as service conditions change.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-6" onclick="toggleHomepageFaq(this)">
+            What happens after I join a queue?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-6" hidden>
+            <p>You receive a ticket number and your position in line, plus an estimated wait. You can track it in My Pass and get notified when your table is close to ready.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-7" onclick="toggleHomepageFaq(this)">
+            Can I track my queue pass?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-7" hidden>
+            <p>Yes. Open My Pass to see your live position, ETA and current status — waiting, delayed or table ready.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-8" onclick="toggleHomepageFaq(this)">
+            What if I am running late?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-8" hidden>
+            <p>You can use the running-late delay option in your pass to add time to your hold, or contact the venue directly.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-9" onclick="toggleHomepageFaq(this)">
+            Can I cancel my queue entry?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-9" hidden>
+            <p>Yes. You can cancel or leave the queue from your pass at any time.</p>
+          </div>
+        </div>
+        <div class="hp-faq-item" data-open="false">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-10" onclick="toggleHomepageFaq(this)">
+            How can my restaurant join WaitMate?
+            <span class="hp-faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="hp-faq-panel" id="faq-10" hidden>
+            <p>Through the WaitMate restaurant platform. Explore the Restaurant Platform or contact us to onboard your venue.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 9: FINAL CALL TO ACTION -->
+  <section class="hp-cta" id="cta" aria-label="Final call to action">
+    <div class="hp-cta-bg" style="background-image:url('https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=1600&auto=format&fit=crop&q=80');" aria-hidden="true"></div>
+    <div class="hp-cta-content">
+      <h2 class="hp-cta-headline">Your next great meal shouldn't begin with a long wait.</h2>
+      <button class="hp-btn-primary" type="button" onclick="event.preventDefault(); openExplore(); return false;">Explore Restaurants</button>
+    </div>
+  </section>
+
+  <!-- SECTION 10: FOOTER -->
+  <footer class="hp-footer" aria-label="Footer">
+    <div class="hp-footer-inner">
       <div class="hp-footer-grid">
         <div class="hp-footer-brand">
-          <div class="hp-brand" style="height:auto;">
+          <div class="hp-brand" style="height:auto; display:flex; align-items:center; gap:0.5rem;">
             <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded object-contain" width="28" height="28">
             <span class="hp-wordmark">WaitMate</span>
+            <span class="hp-sample-label" aria-hidden="true">SAMPLE DATA</span>
           </div>
-          <p class="hp-footer-tagline">Smarter <span class="hp-accent">restaurant queues</span>, happier dining.</p>
+          <p class="hp-footer-tagline">Good food. Less waiting.</p>
+          <div class="hp-footer-social">
+            <a href="#" class="hp-footer-social-link" aria-label="Instagram" title="Instagram"><i data-lucide="instagram" class="w-5 h-5"></i></a>
+            <a href="#" class="hp-footer-social-link" aria-label="Twitter" title="Twitter"><i data-lucide="x" class="w-5 h-5"></i></a>
+            <a href="#" class="hp-footer-social-link" aria-label="Facebook" title="Facebook"><i data-lucide="facebook" class="w-5 h-5"></i></a>
+          </div>
         </div>
         <div class="hp-footer-links">
-          <a href="#live-queue" class="hp-footer-link" onclick="event.preventDefault(); openLiveQueue(); return false;">Live Queue</a>
-          <a href="#trust" class="hp-footer-link">How It Works</a>
-          <a href="#" onclick="event.preventDefault(); openHostStand(); return false;" class="hp-footer-link">For Restaurants</a>
-          <a href="#" class="hp-footer-link">Reliability Scores</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openHome(); return false;">Home</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openExplore(); return false;">Explore</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openLiveQueue(); return false;">Live Queue</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openMyPass(); return false;">My Pass</a>
+        </div>
+        <div class="hp-footer-links">
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); return false;">About WaitMate</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openHostStand(); return false;">Restaurant partnerships</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); return false;">Contact</a>
         </div>
         <div class="hp-footer-legal">
-          <p>Demo · sample data · fictional venues · not live data · WaitMate India</p>
-          <p>&copy; 2026 WaitMate India. All rights reserved.</p>
+          <a href="/privacy-policy.md" class="hp-footer-link">Privacy Policy</a>
+          <a href="/terms-of-service.md" class="hp-footer-link">Terms of Service</a>
+          <p style="margin-top:var(--hp-space-8);">&copy; 2026 WaitMate. All rights reserved.</p>
         </div>
       </div>
       <hr class="hp-footer-divider" aria-hidden="true">
@@ -250,6 +553,7 @@
           <a href="#" onclick="event.preventDefault(); switchView('landing'); return false;" class="wm-cust-brand">
             <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
             <span class="wm-cust-brand-mark">WaitMate</span>
+            <span class="wm-sample-label" aria-hidden="true">SAMPLE DATA</span>
           </a>
 
           <!-- Right: editable phone pill + theme toggle -->
@@ -367,6 +671,7 @@
           <a href="#" onclick="event.preventDefault(); switchView('landing'); return false;" class="wm-cust-brand">
             <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
             <span class="wm-cust-brand-mark">WaitMate</span>
+            <span class="wm-sample-label" aria-hidden="true">SAMPLE DATA</span>
           </a>
           <div class="wm-cust-actions">
             <div id="queuePhonePill" class="hidden flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900/70 border border-white/10 text-slate-200 text-xs font-bold whitespace-nowrap shrink-0">
@@ -456,6 +761,7 @@
           <a href="#" onclick="event.preventDefault(); openLiveQueue(); return false;" class="wm-cust-brand">
             <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
             <span class="wm-cust-brand-mark">WaitMate</span>
+            <span class="wm-sample-label" aria-hidden="true">SAMPLE DATA</span>
           </a>
           <div class="wm-cust-actions">
             <button id="mypassThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">

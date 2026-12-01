@@ -1258,6 +1258,23 @@ function closeMobileMenu() {
   nav.style.display = 'none';
 }
 
+// Accessible homepage FAQ accordion: toggles data-open on the item,
+// aria-expanded on the native button (Enter/Space clickable) and the hidden
+// attribute on the panel. Never colour alone for state.
+function toggleHomepageFaq(btn) {
+  const item = btn.closest('.hp-faq-item');
+  if (!item) return;
+  const isOpen = item.getAttribute('data-open') === 'true';
+  const next = !isOpen;
+  item.setAttribute('data-open', String(next));
+  btn.setAttribute('aria-expanded', String(next));
+  const panel = item.querySelector('.hp-faq-panel');
+  if (panel) {
+    if (next) panel.removeAttribute('hidden');
+    else panel.setAttribute('hidden', '');
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Customer destination views: Home (brand), Explore (discovery), Live Queue,
 // My Pass (ticket). Active ticket state lives in module-level
@@ -1341,9 +1358,10 @@ function renderPassState() {
   }
 }
 
-function openExplore() { switchInterface('customer'); }
+function openExplore() { switchView('customer'); }
 function openLiveQueue() { switchView('queue'); }
 function openHomepage() { switchView('landing'); }
+function openHome() { switchView('landing'); }
 function openMyPass() { switchView('mypass'); }
 
 // Refresh whichever customer pass view is currently visible after a ticket
@@ -1438,6 +1456,10 @@ function onViewPopstate() {
     if (currentView === 'host' || currentView === 'founder' || currentView === 'share') return;
     const hash = (window.location.hash || '').toLowerCase();
     if (hash === LIVE_QUEUE_HASH || hash === '#livequeue') {
+      if (currentView !== 'queue') switchView('queue');
+    } else if (hash === '#mypass') {
+      if (currentView !== 'mypass') switchView('mypass');
+    } else if (hash === '#explore') {
       if (currentView !== 'customer') switchView('customer');
     } else {
       if (currentView !== 'landing') switchView('landing');
