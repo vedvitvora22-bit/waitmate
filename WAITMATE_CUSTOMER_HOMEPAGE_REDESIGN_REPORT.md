@@ -168,20 +168,20 @@ Active ticket state (`activeTicketData` / `currentTicketId`, localStorage `waitm
 ## 14. Git Commit and Push Details
 
 - **Branch:** `redesign` (tracking `origin/redesign`).
-- **Commit:** `bd1f3ad feat(customer): integrate brand-led homepage content with view separation` — files `app.js`, `index.html`, `style.css`, `tests/homepage_redesign.test.js`.
-- **Pushed:** `origin/redesign` → `bd1f3ad` (confirmed `origin/redesign` points to same SHA).
-- **Docs commits** (prior, same branch): `2c0b022 docs: update Phase 1 final report for integrated homepage content and production deployment`.
-- **Not committed (untracked, intentionally excluded):** `PRODUCTION_*.md` reports, `_cdp_*.js` scratch files, `public/js/`, `server.py` — these are scratch/generated artifacts, not part of the redesign.
+- **Commit:** `f2fe8ea feat(customer): add interactive hero slideshow to brand-led homepage` — files `app.js`, `index.html`, `style.css`, `tests/accessibility.test.js`, `tests/homepage_redesign.test.js`, `WAITMATE_CUSTOMER_HOMEPAGE_REDESIGN_REPORT.md`.
+- **Pushed:** `origin/redesign` → `f2fe8ea` (confirmed `origin/redesign` points to same SHA).
+- **Prior docs commits:** `2c0b022 docs: update Phase 1 final report...`, `bd1f3ad feat(customer): integrate brand-led homepage content with view separation`.
+- **Not committed (untracked, intentionally excluded):** `PRODUCTION_*.md` reports, `_cdp_*.js` / `_jsdom_verify.js` / `_qa_cdp.js` scratch files, `public/js/`, `server.py`, package.json/package-lock.json (unrelated puppeteer addition) — scratch/generated artifacts, not part of the redesign.
 
 ---
 
 ## 15. Vercel Deployment ID and Production URL
 
-- **Deployment ID:** `dpl_6ga5R1TbGALN53y35uWkFc92X6PS`
-- **Deployment URL:** `https://waitmate-pvcxiu1o4-kinetix17.vercel.app`
+- **Deployment ID:** `dpl_BX2QGz4HrRdvj4UvGh3NiZc5osQk`
+- **Deployment URL:** `https://waitmate-kg7pm5qck-kinetix17.vercel.app`
 - **Production URL:** `https://waitmate-weld.vercel.app`
 - **Target:** production; `readyState: READY`
-- **Production verification:** HTTP/2 200, all key content present (Section 12).
+- **Production verification:** HTTP/2 200; hero slideshow tagline "Dine smarter. Enjoy more.", `hp-hero-slideshow`/`hp-slide` markup, prev/next controls (chevron-left/right), scroll indicator, `SAMPLE DATA` label (5 instances), FAQ, footer links, Privacy Policy, Terms of Service all present.
 
 ---
 
@@ -196,8 +196,8 @@ Active ticket state (`activeTicketData` / `currentTicketId`, localStorage `waitm
 
 ## 17. Rollback Reference
 
-- **Last known-good Production deployment:** the deployment active before `dpl_6ga5R1TbGALN53y35uWkFc92X6PS` on `https://waitmate-weld.vercel.app` (previous Vercel production rollout; rollback via Vercel CLI `vercel rollback` or project dashboard if a critical defect emerges).
-- **Git rollback target:** commit prior to `bd1f3ad` on `redesign` = `581cf5a docs: document customer view architecture...` (pre-redesign homepage state).
+- **Last known-good Production deployment:** the deployment active before `dpl_BX2QGz4HrRdvj4UvGh3NiZc5osQk` on `https://waitmate-weld.vercel.app` (previous Vercel production rollout `dpl_6ga5R1TbGALN53y35uWkFc92X6PS`; rollback via Vercel CLI `vercel rollback` or project dashboard if a critical defect emerges).
+- **Git rollback target:** commit prior to `f2fe8ea` on `redesign` = `2c0b022 docs: update Phase 1 final report...` (pre-slideshow homepage state).
 
 ---
 
