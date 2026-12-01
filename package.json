@@ -4,6 +4,7 @@
     "test": "echo \"No tests configured\""
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "jsdom": "^31.0.1"
   }
 }

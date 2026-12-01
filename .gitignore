@@ -3,9 +3,24 @@ waitmate.db
 __pycache__/
 .env
 .env.*
+!.env.example
 server.log
 .vercel
 node_modules/
 dist/
 .kilo/
 .venv/
+
+# Firebase / service-account credentials
+*service-account*.json
+firebase-adminsdk-*.json
+*.service_account.json
+
+# Private key files
+*.pem
+*.key
+
+# Temporary secret exports / local credential files
+.env.local
+.secret
+secret-export-*

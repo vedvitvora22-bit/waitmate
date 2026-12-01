@@ -16,6 +16,20 @@ const {
   toFirestoreFields
 } = require("./_firestore");
 
+const auth = require("./_auth");
+
+// Validate a Founder session cookie on every protected founder request.
+// Returns null on success, or { status, error } on failure so callers can
+// respond consistently without leaking whether a founder credential exists.
+async function requireFounder(request) {
+  try {
+    await auth.requireFounderSession(request);
+    return null;
+  } catch (err) {
+    return { status: err.status || 401, error: err.message || "Founder session required." };
+  }
+}
+
 const {
   isTerminalStatus,
   recordTerminalTransition
@@ -36,6 +50,83 @@ function tokensEqual(supplied, expected) {
   const ha = crypto.createHash("sha256").update(sa).digest();
   const hb = crypto.createHash("sha256").update(sb).digest();
   return crypto.timingSafeEqual(ha, hb);
+}
+
+// ---------------------------------------------------------------------------
+// Customer ticket access tokens (Phase 6B.4)
+//
+// Every new ticket receives two independent, cryptographically random tokens:
+//   * access_token  — held only by the ticket holder; authorises reads of and
+//                     permitted actions on THAT ticket (arrive/delay/cancel/etc).
+//   * share_token   — separate read-only token for public share links (?share=).
+//
+// Only SHA-256 hashes and absolute expiry timestamps (epoch ms) are persisted.
+// Raw tokens are returned exactly once (in the join response) and never appear
+// in any other response, URL, or notification payload.
+// ---------------------------------------------------------------------------
+const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // maximum token lifetime: 24 hours
+
+function generateToken() {
+  return crypto.randomBytes(32).toString("hex"); // 256 bits, 64 hex chars
+}
+
+function hashToken(raw) {
+  return crypto.createHash("sha256").update(String(raw || "")).digest("hex");
+}
+
+function tokensMatch(suppliedRaw, storedHash) {
+  // Compare SHA-256(supplied) with the stored SHA-256 hash in constant time.
+  const suppliedHash = hashToken(suppliedRaw);
+  const a = Buffer.from(suppliedHash, "hex");
+  const b = Buffer.from(String(storedHash || ""), "hex");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+const TERMINAL_STATUSES = new Set(["cancelled", "seated", "no_show", "expired", "completed", "left"]);
+
+// Actions the ticket holder (access token) is explicitly permitted to perform.
+// Anything else (seat/seated, host actions, arbitrary writes) is rejected here.
+const CUSTOMER_ACTIONS = new Set(["arrived", "delay", "cancel", "rate", "skip"]);
+
+// Verify the bearer-style x-access-token against a ticket document.
+// Returns { ok: true } or { ok: false, status, error }. Never leaks whether a
+// ticket id exists when no/ wrong token is supplied beyond the status class.
+function verifyTicketAccess(request, ticket) {
+  const supplied = request.headers["x-access-token"] || "";
+  if (!supplied) {
+    return { ok: false, status: 401, error: "Access token required" };
+  }
+  const st = String(ticket.status || "").toLowerCase();
+  if (TERMINAL_STATUSES.has(st)) {
+    return { ok: false, status: 401, error: "Ticket access revoked" };
+  }
+  const expiresAt = Number(ticket.access_token_expires_at || 0);
+  if (expiresAt > 0 && Date.now() > expiresAt) {
+    return { ok: false, status: 401, error: "Access token expired" };
+  }
+  const storedHash = String(ticket.access_token_hash || "");
+  if (!storedHash) {
+    // Legacy ticket created before token support: no token can ever match.
+    // Ticket ID alone is not an authorization credential.
+    return { ok: false, status: 401, error: "Ticket not authorized for customer access" };
+  }
+  if (!tokensMatch(supplied, storedHash)) {
+    return { ok: false, status: 401, error: "Invalid access token" };
+  }
+  return { ok: true };
+}
+
+// Strip token material from any customer-facing ticket payload.
+function publicTicketFields(ticket) {
+  const out = { ...ticket };
+  delete out.access_token;
+  delete out.share_token;
+  delete out.access_token_hash;
+  delete out.share_token_hash;
+  delete out.access_token_expires_at;
+  delete out.share_token_expires_at;
+  return out;
 }
 
 // In-memory cooldown guard (module scope) so warm Vercel invocations can short-
@@ -59,7 +150,6 @@ const RATE_LIMITS = {
   "/api/queue/join": 20,
   "/api/customer/lead": 20,
   "/api/host/verify-password": 15,
-  "/api/founder/verify-password": 15,
   "/api/founder/login": 15,
   "/api/reviews": 30,
   "/api/queue/action": 60,
@@ -96,98 +186,17 @@ function checkRateLimit(request, pathParts) {
   return { allowed: b.count <= limit, limit, remaining, reset: b.reset + RATE_WINDOW_MS };
 }
 
-const FOUNDER_MASTER_PASSWORD = "waitmatefounder2026";
-const FOUNDER_SETTINGS_DOC = "settings/founder";
+// Founder authentication is now server-session based (see api/_auth.js).
+// The hardcoded FOUNDER_MASTER_PASSWORD, unsalted SHA-256 founder hashing and
+// plaintext X-Founder-Password comparison have been removed. Founder
+// credentials are verified via auth.verifyFounderPassword() against a bcrypt
+// hash (FOUNDER_PASSWORD env var or a Firestore-stored hash). No hardcoded
+// founder fallback is retained.
 
-let _founderFirestoreHashCache = null;
-let _founderFirestoreHashLoaded = false;
-
-async function loadFounderHashFromFirestore() {
-  if (_founderFirestoreHashLoaded) return _founderFirestoreHashCache;
-  _founderFirestoreHashLoaded = true;
-  try {
-    const doc = await getDocument("settings", "founder");
-    if (doc && doc.password_hash) {
-      _founderFirestoreHashCache = String(doc.password_hash);
-    }
-  } catch { /* ignore */ }
-  return _founderFirestoreHashCache;
-}
-
-function founderPassword() {
-  return process.env.FOUNDER_PASSWORD || FOUNDER_MASTER_PASSWORD;
-}
-
-function universalHostPassword() {
-  return process.env.UNIVERSAL_HOST_PASSWORD || "waitmatehost2026";
-}
-
-function getActiveUniversalHostHash() {
-  if (global._universalHostPwdHash) return global._universalHostPwdHash;
-  return hashPassword(universalHostPassword());
-}
-
-function isUniversalHostPassword(password) {
-  const provided = String(password || "").trim();
-  if (!provided) return false;
-  return hashPassword(provided) === getActiveUniversalHostHash();
-}
-
-function getActiveFounderHash() {
-  if (global._founderPwdHash) return global._founderPwdHash;
-  return hashPassword(founderPassword());
-}
-
-function founderMasterHash() {
-  return hashPassword(FOUNDER_MASTER_PASSWORD);
-}
-
-function isFounderPassword(password) {
-  const provided = String(password || "").trim();
-  if (!provided) return false;
-  // Direct string match against master recovery password (bypasses any hash/env issues)
-  if (provided === FOUNDER_MASTER_PASSWORD) return true;
-  const providedHash = hashPassword(provided);
-  // 1. Master recovery password (always works)
-  if (providedHash === founderMasterHash()) return true;
-  // 2. Env founder password (covers default master + any FOUNDER_PASSWORD env override)
-  if (providedHash === hashPassword(founderPassword())) return true;
-  // 3. Stored/in-memory founder hash (change-password cache in warm container)
-  const storedHash = getActiveFounderHash();
-  if (storedHash && providedHash === storedHash) return true;
-  // 4. Cached Firestore founder password hash (loaded lazily)
-  if (_founderFirestoreHashCache && providedHash === _founderFirestoreHashCache) return true;
-  return false;
-}
-
-function isFounderAuthorized(request) {
-  const supplied = String(request.headers["x-founder-password"] || "").trim();
-  if (!supplied) return false;
-  return isFounderPassword(supplied);
-}
-
-function verifyFounderPassword(password) {
-  return isFounderPassword(password);
-}
-
-function hashPassword(password) {
-  return crypto.createHash("sha256").update(String(password || "").trim()).digest("hex");
-}
-
-const fallbackRestaurants = [
-  { id: "rest-1", name: "The Rameshwaram Cafe", category: "Iconic South Indian & Filter Coffee", type: "restaurant", city: "Mumbai", address: "Linking Road, Bandra West, Mumbai", distance_km: 0.8, price_range: "₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800&auto=format&fit=crop&q=80", description: "Famous for crispy ghee podi dosa, medu vada, and authentic filter coffee.", base_prep_time: 8, available_tables: 2, total_tables: 18, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("rameshwaram123"), created_at: now - 86400000 },
-  { id: "rest-2", name: "Meghana Foods", category: "Spicy Andhra Biryani & Thalis", type: "restaurant", city: "Mumbai", address: "Senapati Bapat Marg, Lower Parel, Mumbai", distance_km: 1.6, price_range: "₹₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80", description: "Legendary boneless chicken biryani and traditional Andhra meals.", base_prep_time: 16, available_tables: 1, total_tables: 22, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("meghana123"), created_at: now - 172800000 },
-  { id: "rest-3", name: "Bademiya Street Kebab Truck & Rolls", category: "Late-Night Charcoal Kebabs & Baida Roti", type: "food_truck", city: "Mumbai", address: "Tulloch Road, Colaba, Mumbai", distance_km: 0.5, price_range: "₹₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&auto=format&fit=crop&q=80", description: "Mumbai's iconic street food institution.", base_prep_time: 7, available_tables: 0, total_tables: 10, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("bademiya123"), created_at: now - 259200000 },
-  { id: "rest-4", name: "Toit Brewpub & Kitchen", category: "Craft Microbrewery & Woodfired Pizza", type: "restaurant", city: "Mumbai", address: "Mathuradas Mill Compound, Lower Parel, Mumbai", distance_km: 1.2, price_range: "₹₹₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=800&auto=format&fit=crop&q=80", description: "Craft beer and woodfired sourdough pizza.", base_prep_time: 22, available_tables: 2, total_tables: 26, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("toit123"), created_at: now - 345600000 },
-  { id: "rest-5", name: "Chai Sutta Bar & Bun Maska Express", category: "Kulhad Chai, Bun Maska & Samosas", type: "food_truck", city: "Mumbai", address: "Juhu Tara Road, Juhu, Mumbai", distance_km: 0.4, price_range: "₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=800&auto=format&fit=crop&q=80", description: "Kulhad chai, bun maska, and hot samosas.", base_prep_time: 5, available_tables: 0, total_tables: 6, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("chaisutta123"), created_at: now - 432000000 },
-  { id: "rest-6", name: "Punjab Grill & Royal Tandoor", category: "North Indian, Dal Makhani & Kebabs", type: "restaurant", city: "Mumbai", address: "Palladium Mall, Lower Parel, Mumbai", distance_km: 3.2, price_range: "₹₹₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&auto=format&fit=crop&q=80", description: "North Indian dining with dal makhani and tandoori platters.", base_prep_time: 20, available_tables: 1, total_tables: 20, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("punjab123"), created_at: now - 518400000 },
-  { id: "rest-7", name: "Britannia & Co. Restaurant", category: "Parsi & Irani Heritage", type: "restaurant", city: "Mumbai", address: "Wakefield House, Ballard Estate, Fort, Mumbai", distance_km: 1.5, price_range: "₹₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=800&auto=format&fit=crop&q=80", description: "Legendary 1923 Parsi cafe famous for Mutton Berry Pulao, Sali Boti, and Caramel Custard.", base_prep_time: 18, available_tables: 3, total_tables: 14, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("britannia123"), created_at: now - 604800000 },
-  { id: "rest-8", name: "Kyani & Co. Bakery & Cafe", category: "Irani Cafe & Bakery", type: "restaurant", city: "Mumbai", address: "Jer Mahal Estate, Dhobi Talao, Marine Lines, Mumbai", distance_km: 0.6, price_range: "₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&auto=format&fit=crop&q=80", description: "Iconic South Mumbai Irani bakery serving fresh Bun Maska, Keema Pav, Mawa Cake, and Irani Chai.", base_prep_time: 10, available_tables: 4, total_tables: 18, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("kyani123"), created_at: now - 691200000 },
-  { id: "rest-9", name: "Prithvi Cafe", category: "Cafe & Outdoor Bistro", type: "restaurant", city: "Mumbai", address: "Janki Kutir, Juhu Church Road, Juhu, Mumbai", distance_km: 2.1, price_range: "₹₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80", description: "Bamboo-shaded theatre courtyard cafe in Juhu known for Irish Coffee, Suleimani Chai, and Amritsari Paratha.", base_prep_time: 15, available_tables: 2, total_tables: 16, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("prithvi123"), created_at: now - 777600000 },
-  { id: "rest-10", name: "Sardar Pav Bhaji Express Truck", category: "Mumbai Street Food & Pav Bhaji", type: "food_truck", city: "Mumbai", address: "Tardeo Road Junction, Mumbai Central, Mumbai", distance_km: 2.8, price_range: "₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1606491956689-2ea866880c84?w=800&auto=format&fit=crop&q=80", description: "High-turnover Mumbai street food counter famous for extra-butter Pav Bhaji and Masala Tawa Pulao.", base_prep_time: 8, available_tables: 5, total_tables: 20, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("sardar123"), created_at: now - 864000000 },
-  { id: "rest-11", name: "Juhu Tawa Junction", category: "Pav Bhaji & Tawa Pulao", type: "food_truck", city: "Mumbai", address: "Juhu Chowpatty, Juhu, Mumbai", distance_km: 3.5, price_range: "₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=800&auto=format&fit=crop&q=80", description: "Legendary Juhu Chowpatty street food truck serving butter-loaded Pav Bhaji, Masala Tawa Pulao, and grilled sandwiches.", base_prep_time: 6, available_tables: 0, total_tables: 8, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("juhutawa789"), created_at: now - 950400000 },
-  { id: "rest-12", name: "Bandra Woodfire Truck", category: "Wood-Fired Pizza & Artisanal Sandwiches", type: "food_truck", city: "Mumbai", address: "Chapel Road, Bandra West, Mumbai", distance_km: 1.0, price_range: "₹₹", meal_times: ["Breakfast", "Lunch", "Snacks", "Dinner", "Late Night"], image_url: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80", description: "Gourmet wood-fired Neapolitan pizzas with fresh mozzarella, basil, and spicy fermented hot honey drizzle.", base_prep_time: 12, available_tables: 0, total_tables: 6, is_queue_open: true, manual_override_wait: null, password_hash: hashPassword("bandrapizza456"), created_at: now - 1036800000 }
-];
+// Restaurant owner password verification uses bcrypt via api/_auth.js.
+// The universal host password, hardcoded fallbackRestaurants table, and
+// unsalted SHA-256 password comparison have been removed. No plaintext or
+// reversible password fallbacks are retained.
 
 function sanitizeRestaurant(restaurant) {
   const copy = { ...restaurant };
@@ -196,36 +205,50 @@ function sanitizeRestaurant(restaurant) {
   return copy;
 }
 
-function verifyRestaurantPassword(restaurant, password) {
+async function verifyRestaurantPassword(restaurant, password) {
   const provided = String(password || "").trim();
-  if (!provided) return false;
-  if (isUniversalHostPassword(provided)) return true;
-  const lower = provided.toLowerCase();
-  if (restaurant.password_hash) {
-    if (hashPassword(provided) === restaurant.password_hash || hashPassword(lower) === restaurant.password_hash) {
-      return true;
-    }
+  if (!provided || !restaurant || !restaurant.password_hash) return false;
+  const hash = String(restaurant.password_hash);
+  // bcrypt hash (modern)
+  if (hash.startsWith("$2a$") || hash.startsWith("$2b$") || hash.startsWith("$2c$")) {
+    return await auth.verifyPassword(provided, hash);
   }
-  const fallback = fallbackRestaurants.find(r => r.id === restaurant.id || String(r.name || "").toLowerCase() === String(restaurant.name || "").toLowerCase());
-  if (fallback && fallback.password_hash) {
-    if (hashPassword(provided) === fallback.password_hash || hashPassword(lower) === fallback.password_hash) {
-      return true;
-    }
+  // Legacy SHA-256 migration: verify then mark for rehash on success.
+  if (auth.isLegacySha256(hash) && auth.sha256Hex(provided) === hash) {
+    return { ok: true, needsRehash: true };
   }
   return false;
 }
 
-function send(response, status, data) {
+// CORS origin applied to API responses.
+// Default '*' preserves existing cross-origin behavior until the production
+// origin is configured via CORS_ALLOWED_ORIGINS (comma-separated). When an
+// allowlist is configured and the request origin does not match, no CORS
+// header is emitted so browsers block the cross-origin read.
+let corsOrigin = "*";
+function resolveCorsOrigin(request) {
+  const configured = process.env.CORS_ALLOWED_ORIGINS;
+  const origins = configured ? String(configured).split(",").map(s => s.trim()).filter(Boolean) : [];
+  const origin = request && request.headers && (request.headers.origin || request.headers["Origin"]);
+  if (origin && origins.includes(origin)) return origin;
+  if (origins.length) return null;
+  return "*";
+}
+
+function send(response, status, data, headers = {}) {
   response.status(status);
   response.setHeader("Content-Type", "application/json");
-  response.setHeader("Access-Control-Allow-Origin", "*");
-  response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Restaurant-Password, X-Founder-Password");
+  response.setHeader("Access-Control-Allow-Origin", corsOrigin);
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Founder-Password");
   response.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   // Live queue/ticket data must never be cached by browsers or proxies, so the
   // Host Stand and diner passes always reflect the latest Firestore state.
   response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   response.setHeader("Pragma", "no-cache");
   response.setHeader("Expires", "0");
+  for (const [key, value] of Object.entries(headers || {})) {
+    response.setHeader(key, value);
+  }
   response.send(JSON.stringify(data));
 }
 
@@ -366,7 +389,7 @@ async function findRestaurantById(id) {
     return null;
   } catch (error) {
     if (isMemoryFallbackActive()) {
-      return fallbackRestaurants.find(r => r.id === id) || null;
+      return null;
     }
     throw error;
   }
@@ -459,7 +482,11 @@ function normalizeQueueEntry(raw) {
     parties_ahead_at_join: Math.max(0, Number(pick("28_parties_ahead_at_join", "parties_ahead_at_join", "parties_ahead") || 0)),
     available_tables_at_join: Math.max(0, Number(pick("29_available_tables_at_join", "available_tables_at_join") || 0)),
     total_tables_at_join: Math.max(1, Number(pick("30_total_tables_at_join", "total_tables_at_join") || 0)),
-    occupied_tables_at_join: Math.max(0, Math.max(1, Number(pick("30_total_tables_at_join", "total_tables_at_join") || 1)) - Math.max(0, Number(pick("29_available_tables_at_join", "available_tables_at_join") || 0)))
+    occupied_tables_at_join: Math.max(0, Math.max(1, Number(pick("30_total_tables_at_join", "total_tables_at_join") || 1)) - Math.max(0, Number(pick("29_available_tables_at_join", "available_tables_at_join") || 0))),
+    access_token_hash: pick("26_access_token_hash", "access_token_hash"),
+    share_token_hash: pick("27_share_token_hash", "share_token_hash"),
+    access_token_expires_at: pick("31_access_token_expires_at", "access_token_expires_at"),
+    share_token_expires_at: pick("32_share_token_expires_at", "share_token_expires_at")
   };
 
   // Preserve any legacy/auxiliary fields the UI still relies on (delay_mins,
@@ -517,7 +544,11 @@ function toNumberedEntry(entry) {
     "24_hold_used": Boolean(e.hold_used),
     "28_parties_ahead_at_join": Math.max(0, Number(e.parties_ahead_at_join || e.parties_ahead || 0)),
     "29_available_tables_at_join": Math.max(0, Number(e.available_tables_at_join || 0)),
-    "30_total_tables_at_join": Math.max(1, Number(e.total_tables_at_join || 0))
+    "30_total_tables_at_join": Math.max(1, Number(e.total_tables_at_join || 0)),
+    "26_access_token_hash": e.access_token_hash || "",
+    "27_share_token_hash": e.share_token_hash || "",
+    "31_access_token_expires_at": e.access_token_expires_at || null,
+    "32_share_token_expires_at": e.share_token_expires_at || null
   };
   return numbered;
 }
@@ -788,7 +819,7 @@ async function getRawRestaurant(id) {
     return null;
   } catch (error) {
     if (isMemoryFallbackActive()) {
-      return fallbackRestaurants.find(r => r.id === id) || null;
+      return null;
     }
     throw error;
   }
@@ -804,15 +835,13 @@ async function ensureRestaurants() {
     const publicRestaurants = docs.map(publicRestaurant);
     
     if (!publicRestaurants.length) {
-      await safeCommit(fallbackRestaurants.map(restaurant => setDocument("restaurants", restaurant.id, restaurant)));
-      const seededDocs = await listCollection("restaurants");
-      return seededDocs.map(publicRestaurant);
+      return [];
     }
     
     return publicRestaurants;
   } catch (error) {
     if (isMemoryFallbackActive()) {
-      return fallbackRestaurants.map(publicRestaurant);
+      return [];
     }
     throw error;
   }
@@ -1213,14 +1242,117 @@ async function route(request, response, pathParts) {
       firestoreFailed = true;
       console.warn(`[verify-password] Firestore read failed for ${restId}:`, error.message || error);
     }
-    if (!restaurant) {
-      restaurant = fallbackRestaurants.find(r => r.id === restId || String(r.name || "").toLowerCase() === String(restId || "").toLowerCase());
-    }
     if (!restaurant) return send(response, 404, { ok: false, valid: false, authenticated: false, success: false, error: "Restaurant not found" });
-    if (!verifyRestaurantPassword(restaurant, password)) {
+    const result = await verifyRestaurantPassword(restaurant, password);
+    const ok = result === true || (result && result.ok === true);
+    const needsRehash = result && result.needsRehash === true;
+    if (!ok) {
       return send(response, 401, { ok: false, valid: false, authenticated: false, success: false, error: "Incorrect restaurant password." });
     }
+    // Rehash legacy SHA-256 password to bcrypt and persist (best-effort).
+    if (needsRehash) {
+      try {
+        const newHash = await auth.hashPassword(password);
+        await safeCommit([setDocument("restaurants", restaurant.id, { ...restaurant, password_hash: newHash })]);
+      } catch (rehashErr) {
+        console.warn(`[verify-password] bcrypt rehash failed for ${restId}:`, rehashErr.message || rehashErr);
+      }
+    }
     return send(response, 200, { ok: true, valid: true, authenticated: true, success: true, message: "Access granted.", firestore_unavailable: firestoreFailed });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Restaurant owner session infrastructure (cookie-based, shared with _auth.js).
+  // ---------------------------------------------------------------------------
+
+  // Validate the owner session cookie and return the session, or null.
+  async function getOwnerSession(request) {
+    try {
+      return await auth.requireOwnerSession(request);
+    } catch {
+      return null;
+    }
+  }
+
+  // POST /api/host/login — verify restaurant credentials and create a
+  // server-managed owner session with an HttpOnly SameSite=Strict cookie.
+  if (request.method === "POST" && path === "/api/host/login") {
+    const restId = body.restaurant_id;
+    const pwdErr = validatePasswordBody(body, "password");
+    if (pwdErr) return send(response, pwdErr.status, { error: pwdErr.error });
+    if (!restId || typeof restId !== "string" || String(restId).length > 64) {
+      return send(response, 400, { error: "restaurant_id is required." });
+    }
+    const password = String(body.password || "").trim();
+    if (!password) return send(response, 400, { error: "Password is required." });
+
+    let restaurant;
+    try {
+      restaurant = await findRestaurantById(restId);
+    } catch (error) {
+      return send(response, 503, { error: "Database unavailable." });
+    }
+    if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
+
+    const result = await verifyRestaurantPassword(restaurant, password);
+    const ok = result === true || (result && result.ok === true);
+    const needsRehash = result && result.needsRehash === true;
+    if (!ok) return send(response, 401, { error: "Incorrect restaurant password." });
+
+    // Rehash legacy SHA-256 password to bcrypt and persist (best-effort).
+    if (needsRehash) {
+      try {
+        const newHash = await auth.hashPassword(password);
+        await safeCommit([setDocument("restaurants", restaurant.id, { ...restaurant, password_hash: newHash })]);
+      } catch (rehashErr) {
+        console.warn(`[login] bcrypt rehash failed for ${restId}:`, rehashErr.message || rehashErr);
+      }
+    }
+
+    const session = await auth.createSession(restaurant.id, auth.OWNER_ROLE);
+    const secure = auth.isSecureConnection(request);
+    const cookieHeader = auth.createOwnerSessionCookie(session.sessionId, secure);
+
+    return send(response, 200, {
+      ok: true,
+      authenticated: true,
+      restaurant_id: restaurant.id,
+      role: "owner",
+      message: "Owner session created."
+    }, {
+      "Set-Cookie": cookieHeader,
+      "Access-Control-Allow-Credentials": "true"
+    });
+  }
+
+  // POST /api/host/logout — revoke the current owner session and clear the cookie.
+  if (request.method === "POST" && path === "/api/host/logout") {
+    try { auth.assertSameOrigin(request); } catch (err) {
+      return send(response, err.status || 403, { error: err.message || "Origin mismatch." });
+    }
+    const sessionId = auth.getOwnerSessionCookieFromRequest(request);
+    if (sessionId) {
+      try { await auth.revokeSession(sessionId); } catch { /* ignore */ }
+    }
+    const secure = auth.isSecureConnection(request);
+    return send(response, 200, { ok: true, message: "Logged out." }, {
+      "Set-Cookie": auth.clearOwnerSessionCookie(secure),
+      "Access-Control-Allow-Credentials": "true"
+    });
+  }
+
+  // GET /api/host/session — return the current owner session (for frontend
+  // session restoration) or 401 if none.
+  if (request.method === "GET" && path === "/api/host/session") {
+    const session = await getOwnerSession(request);
+    if (!session) return send(response, 401, { error: "No active owner session." });
+    return send(response, 200, {
+      ok: true,
+      authenticated: true,
+      restaurant_id: session.principalId,
+      role: session.role,
+      expires_at: session.expiresAt
+    });
   }
 
   if (request.method === "POST" && path === "/api/customer/lead") {
@@ -1337,12 +1469,18 @@ async function route(request, response, pathParts) {
       return send(response, 500, { error: "Refused to issue a ghost ticket number." });
     }
     const joinedAt = Date.now();
+    const expiresAt = joinedAt + TOKEN_TTL_MS;
     const partySize = Number(body.party_size || 2);
     // Entry channel: "walk_in" when the diner is already at the venue (QR/deep
     // link or the in-modal channel selector), otherwise "remote".
     const isWalkin = body.entry_type === "walk_in" || body.entry_type === "walkin" || body.channel === "walk_in";
     // parties_ahead stored on ticket = total active parties already in line (for display)
     const partiesAhead = realParties;
+    // Cryptographically random, ticket-specific access tokens (256-bit each).
+    // Raw values are returned to the customer exactly once (below); only hashes
+    // and expiry are persisted.
+    const accessTokenRaw = generateToken();
+    const shareTokenRaw = generateToken();
     const ticket = {
       id: ticketId,
       ticket_number: ticketNumber,
@@ -1373,16 +1511,25 @@ async function route(request, response, pathParts) {
       has_arrived: false,
       delay_mins: 0,
       parties_ahead: partiesAhead,
-      isRealHuman: true
+      isRealHuman: true,
+      access_token_hash: hashToken(accessTokenRaw),
+      share_token_hash: hashToken(shareTokenRaw),
+      access_token_expires_at: expiresAt,
+      share_token_expires_at: expiresAt
     };
     await safeCommit([setDocument("queue_entries", ticketId, toNumberedEntry(ticket))]);
-    return send(response, 200, { success: true, ticket_id: ticketId, ticket_number: ticketNumber, estimated_wait_mins: promisedWait, promised_wait_mins: promisedWait, parties_ahead: partiesAhead, position_in_line: partiesAhead + 1, message: `Spot confirmed! Your ticket is ${ticketNumber}.` });
+    return send(response, 200, { success: true, ticket_id: ticketId, ticket_number: ticketNumber, estimated_wait_mins: promisedWait, promised_wait_mins: promisedWait, parties_ahead: partiesAhead, position_in_line: partiesAhead + 1, access_token: accessTokenRaw, share_token: shareTokenRaw, message: `Spot confirmed! Your ticket is ${ticketNumber}.` });
   }
 
   if (request.method === "GET" && path.startsWith("/api/queue/ticket/")) {
     const id = pathParts[pathParts.length - 1];
     const ticket = await fetchQueueEntry(id);
     if (!ticket) return send(response, 404, { error: "Ticket not found" });
+
+    // Customer ticket access is authorized ONLY by a valid access token bound
+    // to this specific ticket. Ticket ID alone is never sufficient.
+    const access = verifyTicketAccess(request, ticket);
+    if (!access.ok) return send(response, access.status, { error: access.error });
 
     // Run hold expiry before any counts so host/diner views agree.
     const expiredEntry = checkHoldExpiry({ ...ticket });
@@ -1442,7 +1589,7 @@ async function route(request, response, pathParts) {
     const holdRemainingMs = holdActive ? Math.max(0, holdUntil - adjustedServerNow) : 0;
 
     return send(response, 200, {
-      ...ticket,
+      ...publicTicketFields(ticket),
       position_in_line: position,
       parties_ahead: ahead,
       estimated_remaining_mins: remaining,
@@ -1457,12 +1604,63 @@ async function route(request, response, pathParts) {
     });
   }
 
+  // GET /api/queue/share/:token — read-only public share view.
+  // Authorised by the separate share token (never the customer access token).
+  // Returns ONLY queue position, wait and status — no customer PII, no tokens,
+  // and no ability to cancel, delay or modify the ticket.
+  if (request.method === "GET" && path.startsWith("/api/queue/share/")) {
+    const rawToken = pathParts[pathParts.length - 1] || "";
+    if (!rawToken) return send(response, 404, { error: "Share link not found" });
+    const shareHash = hashToken(rawToken);
+
+    const entries = await fetchQueueEntries();
+    let match = null;
+    for (const entry of entries) {
+      const stored = String(entry.share_token_hash || "");
+      if (!stored) continue;
+      try {
+        if (crypto.timingSafeEqual(Buffer.from(shareHash, "hex"), Buffer.from(stored, "hex"))) {
+          match = entry;
+          break;
+        }
+      } catch { /* length mismatch — not a match */ }
+    }
+    if (!match) return send(response, 404, { error: "Share link not found" });
+
+    const st = String(match.status || "").toLowerCase();
+    if (TERMINAL_STATUSES.has(st)) return send(response, 404, { error: "Share link not found" });
+    const expiresAt = Number(match.share_token_expires_at || 0);
+    if (expiresAt > 0 && Date.now() > expiresAt) return send(response, 404, { error: "Share link not found" });
+
+    const restaurant = await getDocument("restaurants", match.restaurant_id);
+    const firestoreEntries = await fetchQueueEntries();
+    const allEntries = allQueueEntries(firestoreEntries);
+    const ahead = allEntries.filter(entry => entry.restaurant_id === match.restaurant_id && isActiveTicketStatus(entry.status) && Number(entry.joined_at) < Number(match.joined_at)).length;
+    const rank = ahead + 1;
+    const elapsed = Math.floor((Date.now() - Number(match.joined_at || Date.now())) / 60000);
+    const availableTables = Math.max(1, Number(restaurant?.available_tables || 0));
+    const partiesAheadOfTables = Math.max(0, ahead - availableTables);
+    const promised = restaurant
+      ? getEstimatedWaitMinutes(restaurant, partiesAheadOfTables, availableTables)
+      : Number(match.promised_wait_mins ?? match.estimated_wait_mins ?? null);
+    const promisedFinal = partiesAheadOfTables === 0
+      ? (restaurant ? Math.max(5, Math.min(10, Number(restaurant.base_prep_time || 8))) : 8)
+      : promised;
+    const rawRemaining = (match.status === "waiting" || match.status === "delayed")
+      ? promisedFinal + Number(match.delay_mins ?? 0) - elapsed
+      : 0;
+    const wait = rawRemaining <= 0 ? 0 : Math.max(1, rawRemaining);
+
+    return send(response, 200, { rank, wait, status: match.status });
+  }
+
   if (request.method === "GET" && path.startsWith("/api/host/queue/")) {
     const id = pathParts[pathParts.length - 1];
     const restaurant = await findRestaurantById(id);
     if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-    const suppliedPwd = request.headers["x-restaurant-password"] || request.query?.password;
-    if (!verifyRestaurantPassword(restaurant, suppliedPwd)) return send(response, 401, { error: "Restaurant password required." });
+    const session = await getOwnerSession(request);
+    if (!session) return send(response, 401, { error: "Owner session required." });
+    if (String(session.principalId) !== String(id)) return send(response, 403, { error: "Access denied: session restaurant does not match." });
     const firestoreQueue = await fetchQueueEntries();
     let queue = allQueueEntries(firestoreQueue);
     // Hold expiry: mark notified/delayed tickets whose holdUntil has passed as expired, and persist.
@@ -1513,7 +1711,11 @@ async function route(request, response, pathParts) {
     });
   }
 
-  if (request.method === "POST" && (path === "/api/founder/verify-password" || path === "/api/founder/login")) {
+  // POST /api/founder/login — verify founder credential and create a
+  // server-managed session (8-hour absolute / 30-minute idle) with an
+  // HttpOnly SameSite=Strict cookie. Prevents session fixation by issuing a
+  // fresh session id on every login.
+  if (request.method === "POST" && path === "/api/founder/login") {
     const provided = String(body.password || "").trim();
     if (provided.length > 128) {
       return send(response, 400, { error: "Password too long." });
@@ -1521,30 +1723,81 @@ async function route(request, response, pathParts) {
     if (!provided) {
       return send(response, 401, { ok: false, success: false, authorized: false, error: "Missing password in request body." });
     }
-    // Load any Firestore-stored founder hash before checking so a custom
-    // password set via /api/founder/change-password also unlocks on cold start.
-    await loadFounderHashFromFirestore();
-    if (verifyFounderPassword(provided)) {
-      return send(response, 200, { ok: true, valid: true, authenticated: true, success: true, authorized: true, message: "Founder access granted." });
+    const ok = await auth.verifyFounderPassword(provided);
+    if (!ok) {
+      return send(response, 401, { ok: false, success: false, authorized: false, error: "Incorrect Founder password." });
     }
-    return send(response, 401, { ok: false, valid: false, authenticated: false, success: false, authorized: false, error: "Incorrect Founder Master Password." });
+    // Fresh session id → prevents session fixation.
+    const session = await auth.createSession(auth.FOUNDER_PRINCIPAL, auth.FOUNDER_ROLE);
+    const secure = auth.isSecureConnection(request);
+    return send(response, 200, {
+      ok: true,
+      success: true,
+      authorized: true,
+      message: "Founder session created."
+    }, { "Set-Cookie": auth.createSessionCookie(session.sessionId, secure) });
+  }
+
+  // POST /api/founder/logout — revoke the server-side session and clear the
+  // session cookie. Rejects CSRF-invalid origins.
+  if (request.method === "POST" && path === "/api/founder/logout") {
+    try {
+      auth.assertSameOrigin(request);
+    } catch (err) {
+      return send(response, err.status || 403, { error: err.message || "Origin mismatch." });
+    }
+    const sessionId = auth.getSessionCookieFromRequest(request);
+    if (sessionId) {
+      try {
+        await auth.revokeSession(sessionId);
+      } catch {
+        /* best-effort revocation */
+      }
+    }
+    const secure = auth.isSecureConnection(request);
+    return send(response, 200, { success: true, message: "Founder session revoked." }, { "Set-Cookie": auth.clearSessionCookie(secure) });
+  }
+
+  // GET /api/founder/session — returns the current Founder session principal
+  // and role if a valid unexpired session cookie is present, otherwise 401.
+  // Used by the frontend to restore founder UI state on page load without
+  // storing any credential in browser storage.
+  if (request.method === "GET" && path === "/api/founder/session") {
+    try {
+      const session = await auth.requireFounderSession(request);
+      return send(response, 200, { ok: true, authenticated: true, principal: session.principalId, role: session.role });
+    } catch (err) {
+      return send(response, err.status || 401, { ok: false, authenticated: false, error: err.message || "Founder session required." });
+    }
   }
 
   if (request.method === "POST" && path === "/api/founder/change-password") {
-    if (!verifyFounderPassword(body.current_password)) {
+    const session = await auth.requireFounderSession(request);
+    auth.assertSameOrigin(request);
+    const currentPwd = String(body.current_password || "").trim();
+    if (!currentPwd) {
+      return send(response, 400, { error: "Current password is required." });
+    }
+    const ok = await auth.verifyFounderPassword(currentPwd);
+    if (!ok) {
       return send(response, 401, { error: "Current Founder password is incorrect." });
     }
     const nextPwd = String(body.new_password || "").trim();
     if (nextPwd.length < 8) {
       return send(response, 400, { error: "New password must be at least 8 characters." });
     }
-    global._founderPwdHash = hashPassword(nextPwd);
-    await safeCommit([setDocument("settings", "founder", { password_hash: global._founderPwdHash })]);
-    return send(response, 200, { success: true, message: "Founder password updated successfully." });
+    const newHash = await auth.hashPassword(nextPwd);
+    // Invalidate ALL existing founder sessions before rotating the credential.
+    await auth.revokeAllSessionsForPrincipal(auth.FOUNDER_PRINCIPAL, auth.FOUNDER_ROLE);
+    await safeCommit([setDocument("settings", "founder", { password_hash: newHash, updated_at: Date.now() })]);
+    auth.clearFounderHashCache();
+    const secure = auth.isSecureConnection(request);
+    return send(response, 200, { success: true, message: "Founder password updated. All sessions invalidated." }, { "Set-Cookie": auth.clearSessionCookie(secure) });
   }
 
   if (request.method === "GET" && path === "/api/founder/analytics") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
     const restaurants = await ensureRestaurants();
     const firestoreEntries = await fetchQueueEntries();
     let queueEntries = allQueueEntries(firestoreEntries);
@@ -1565,20 +1818,28 @@ async function route(request, response, pathParts) {
   }
 
   if (request.method === "POST" && path === "/api/queue/action") {
-  const body = await parseBody(request);
+    // Body already parsed once at the top of route(); reuse it to avoid
+    // re-reading an already-consumed request stream (double-parse fix).
     const ticket = await fetchQueueEntry(body.ticket_id);
     if (!ticket) return send(response, 404, { error: "Ticket not found" });
-    
+
+    // Every customer action requires a valid access token bound to this ticket.
+    const access = verifyTicketAccess(request, ticket);
+    if (!access.ok) return send(response, access.status, { error: access.error });
+
+    const action = String(body.action || "");
     // Seating is recorded by the host only (with owner password). The diner
     // endpoint must never accept a diner-set seated status.
-    if (body.action === "seat" || body.action === "seated") {
+    if (action === "seat" || action === "seated" || action === "seat_self") {
       return send(response, 403, { error: "Seating is recorded by the host only." });
     }
-    // Enforce arrival requirement for seating actions (host-only, handled elsewhere)
-    if (body.action === "seat_self") {
-      if (!ticket.has_arrived) {
-        return send(response, 400, { error: "Customer must click I've Arrived at the Venue before seating" });
-      }
+    if (!CUSTOMER_ACTIONS.has(action)) {
+      return send(response, 400, { error: "Unknown action" });
+    }
+    // Terminal tickets have revoked tokens — no further customer actions.
+    const st = String(ticket.status || "").toLowerCase();
+    if (TERMINAL_STATUSES.has(st)) {
+      return send(response, 401, { error: "Ticket access revoked" });
     }
     
     let updates = { ...ticket };
@@ -1634,14 +1895,6 @@ async function route(request, response, pathParts) {
     } else if (body.action === "seated") {
       // Diner cannot set seated status — only the host (with owner password) can seat.
       return send(response, 403, { error: "Seating is recorded by the host only. Diner cannot set seated status." });
-      const now = Date.now();
-      updates.status = "seated";
-      updates.arrived_at = now;
-      updates.arrived_time_ist = new Date(now).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
-      updates.seated_at = now;
-      updates.seated_time_ist = new Date(now).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST';
-      updates.has_arrived = true;
-      updates.actual_wait_mins = Math.max(1, Math.floor((now - Number(ticket.joined_at || now)) / 60000));
     } else if (body.action === "rate") {
       // Save the post-seating 1-5 star rating and mark the ticket as rated.
       // A submitted rating always implies the party was seated, so enforce the
@@ -1679,19 +1932,24 @@ async function route(request, response, pathParts) {
     } else return send(response, 400, { error: "Unknown action" });
     await safeCommit([setDocument("queue_entries", updates.id, toNumberedEntry(updates))]);
     try { await recomputeReliabilityScore(ticket.restaurant_id); } catch (e) { console.warn("post-action reliability recompute failed:", e); }
-    return send(response, 200, { success: true, message: "Queue action saved.", ticket: updates });
+    return send(response, 200, { success: true, message: "Queue action saved.", ticket: publicTicketFields(updates) });
   }
 
   if (request.method === "POST" && path === "/api/host/action") {
-    const suppliedPwd = request.headers["x-restaurant-password"] || body.password;
+    const session = await getOwnerSession(request);
+    if (!session) return send(response, 401, { error: "Owner session required." });
+    try { auth.assertSameOrigin(request); } catch (err) {
+      return send(response, err.status || 403, { error: err.message || "Origin mismatch." });
+    }
+    const ownerRestaurantId = String(session.principalId);
+
     if (body.action === "notify" || body.action === "seat" || body.action === "remove" || body.action === "reinstate") {
       const ticket = await fetchQueueEntry(body.ticket_id);
       if (!ticket) return send(response, 404, { error: "Ticket not found" });
       const restaurant = await findRestaurantById(ticket.restaurant_id);
       if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-      if (!verifyRestaurantPassword(restaurant, suppliedPwd)) {
-        return send(response, 401, { error: "Invalid restaurant password." });
-      }
+      // Never trust client-supplied restaurant IDs; enforce session binding.
+      if (String(ticket.restaurant_id) !== ownerRestaurantId) return send(response, 403, { error: "Access denied: ticket belongs to a different restaurant." });
       
       // Enforce arrival requirement for seating - customer must have clicked "I've Arrived at the Venue"
       if (body.action === "seat" && !ticket.has_arrived) {
@@ -1712,16 +1970,12 @@ async function route(request, response, pathParts) {
       }
       if (body.action === "seat") { 
         const now = Date.now();
-        // Seating opens the diner's 1–5★ rating flow: mark the visit explicitly
-        // un-rated so the customer's real-time listener reliably catches the
-        // seated + rated:false transition and shows the rating screen.
         updates.rated = false;
         markSeated(updates);
         updates.actual_wait_mins = Math.max(1, Math.floor((now - Number(ticket.joined_at || now)) / 60000)); 
       }
       if (body.action === "remove") updates.status = "no_show";
       if (body.action === "reinstate") {
-        // Host-only: reinstate an expired ticket back to waiting.
         updates.status = "waiting";
         updates.holdUntil = null;
         updates.hold_used = false;
@@ -1735,9 +1989,7 @@ async function route(request, response, pathParts) {
     if (body.action === "toggle_queue") {
       const restaurant = await getRawRestaurant(body.restaurant_id);
       if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-      if (!verifyRestaurantPassword(restaurant, suppliedPwd)) {
-        return send(response, 401, { error: "Invalid restaurant password." });
-      }
+      if (String(restaurant.id) !== ownerRestaurantId) return send(response, 403, { error: "Access denied: session restaurant does not match." });
       const newState = Boolean(body.is_open);
       await safeCommit([setDocument("restaurants", restaurant.id, { ...restaurant, is_queue_open: newState })]);
       return send(response, 200, { success: true, message: "Queue status updated." });
@@ -1746,9 +1998,7 @@ async function route(request, response, pathParts) {
     if (body.action === "update_announcement") {
       const restaurant = await getRawRestaurant(body.restaurant_id);
       if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-      if (!verifyRestaurantPassword(restaurant, suppliedPwd)) {
-        return send(response, 401, { error: "Invalid restaurant password." });
-      }
+      if (String(restaurant.id) !== ownerRestaurantId) return send(response, 403, { error: "Access denied: session restaurant does not match." });
       const announcement = String(body.announcement || '');
       await safeCommit([setDocument("restaurants", restaurant.id, { ...restaurant, announcement })]);
       return send(response, 200, { success: true, message: "Announcement published.", announcement });
@@ -1757,18 +2007,14 @@ async function route(request, response, pathParts) {
     if (body.action === "update_wait_estimate") {
       const restaurant = await getRawRestaurant(body.restaurant_id);
       if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-      if (!verifyRestaurantPassword(restaurant, suppliedPwd)) {
-        return send(response, 401, { error: "Invalid restaurant password." });
-      }
+      if (String(restaurant.id) !== ownerRestaurantId) return send(response, 403, { error: "Access denied: session restaurant does not match." });
       await safeCommit([setDocument("restaurants", restaurant.id, { ...restaurant, manual_override_wait: body.manual_wait_mins })]);
       return send(response, 200, { success: true, message: "Wait time estimate updated." });
     }
     if (body.action === "update_whatsapp_phone") {
       const restaurant = await getRawRestaurant(body.restaurant_id);
       if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-      if (!verifyRestaurantPassword(restaurant, suppliedPwd)) {
-        return send(response, 401, { error: "Invalid restaurant password." });
-      }
+      if (String(restaurant.id) !== ownerRestaurantId) return send(response, 403, { error: "Access denied: session restaurant does not match." });
       const phone = String(body.whatsappAlertPhone || "").trim();
       if (phone !== "" && !/^[6-9]\d{9}$/.test(phone)) {
         return send(response, 400, { error: "Enter a valid 10-digit Indian mobile number (must start with 6–9) or leave blank to disable WhatsApp alerts." });
@@ -1779,15 +2025,13 @@ async function route(request, response, pathParts) {
     if (body.action === "add_walkin") {
       const restaurant = await findRestaurantById(body.restaurant_id);
       if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-      if (!verifyRestaurantPassword(restaurant, suppliedPwd)) return send(response, 401, { error: "Invalid restaurant password." });
+      if (String(restaurant.id) !== ownerRestaurantId) return send(response, 403, { error: "Access denied: session restaurant does not match." });
       const firestoreWalkinEntries = await fetchQueueEntries();
       const entries = allQueueEntries(firestoreWalkinEntries);
-      // Permanent ticket number from the atomic counter (generated once).
       const ticketNumber = await nextTicketNumber();
       const revTs2 = String(9999999999999 - Date.now()).padStart(13, "0");
       const ticketId = `q-${revTs2}-${Math.floor(100 + Math.random() * 900)}`;
       const now = Date.now();
-      // Compute wait for walk-in using shared formula (parties already in line before this guest)
       const realActiveWalkin = entries.filter(entry => entry.restaurant_id === body.restaurant_id && ["waiting","notified","delayed"].includes(entry.status));
       const realPartiesWalkin = realActiveWalkin.length;
       const availableTablesWalkin = Math.max(1, Number(restaurant.available_tables || 0));
@@ -1795,7 +2039,6 @@ async function route(request, response, pathParts) {
       const promisedWalkin = getEstimatedWaitMinutes(restaurant, partiesAheadWalkin, availableTablesWalkin);
       const ticket = { id: ticketId, ticket_number: ticketNumber, restaurant_id: body.restaurant_id, restaurant_name: restaurant.name || "", customer_name: String(body.name || "Walk-in Guest").trim(), guest_name: String(body.name || "Walk-in Guest").trim(), phone: String(body.phone || ""), party_size: Number(body.party_size || 2), seating_pref: body.seating_pref || "First Available", special_requests: "", "09_channel": "walk_in", channel: "walk_in", entry_type: "walk_in", source: "walk-in", status: "waiting", estimated_wait_mins: promisedWalkin, promised_wait_mins: promisedWalkin, actual_wait_mins: 0, createdAt: now, joined_at: now, joined_time_ist: formatIST(now), notified_at: null, arrived_at: null, arrived_time_ist: null, seated_at: null, seated_time_ist: null, has_arrived: false, delay_mins: 0, parties_ahead: realPartiesWalkin };
       await safeCommit([setDocument("queue_entries", ticketId, toNumberedEntry(ticket))]);
-      // Update aggregates after adding walk-in guest
       await updateRestaurantAggregates(body.restaurant_id);
       return send(response, 200, { success: true, ticket_id: ticketId, ticket_number: ticketNumber, message: "Walk-in guest added." });
     }
@@ -1803,7 +2046,9 @@ async function route(request, response, pathParts) {
   }
 
   if (request.method === "POST" && path === "/api/founder/restaurant/toggle") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     // `body` is parsed at the top of route(); do not re-read the raw stream.
     let restaurant;
     try {
@@ -1822,7 +2067,9 @@ async function route(request, response, pathParts) {
   }
 
   if (request.method === "POST" && path === "/api/founder/restaurant/add") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const name = String(body.name || "").trim();
     const category = String(body.category || "").trim();
     const type = body.type || "restaurant";
@@ -1857,7 +2104,7 @@ async function route(request, response, pathParts) {
       meal_times: mealTimes,
       image_url: imageUrl,
       description,
-      password_hash: hashPassword(password),
+      password_hash: await auth.hashPassword(password),
       whatsappAlertPhone,
       base_prep_time: basePrepTime,
       available_tables: Math.max(1, Math.floor(totalTables / 4)),
@@ -1873,7 +2120,11 @@ async function route(request, response, pathParts) {
   }
 
   if (request.method === "POST" && path === "/api/founder/restaurant/delete") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) {
+      return send(response, err.status || 403, { error: err.message || "Origin mismatch." });
+    }
     const restaurantId = body.restaurant_id;
     if (!restaurantId) return send(response, 400, { error: "Missing restaurant_id" });
 
@@ -1889,37 +2140,60 @@ async function route(request, response, pathParts) {
   }
 
   if (request.method === "POST" && (path === "/api/restaurants" || path === "/api/owner/restaurants/create")) {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Unauthorized. Only the Founder can add new restaurants." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     if (!body.name || !body.category || !body.address) return send(response, 400, { error: "Please provide Restaurant Name, Cuisine Category, and Address." });
     const id = `rest-${Date.now().toString().slice(-6)}`;
-    const restaurant = { id, password_hash: hashPassword(body.password), name: body.name, category: body.category, type: body.type || "restaurant", city: body.city || "Mumbai", address: body.address, distance_km: 1.0, price_range: body.price_range || "₹₹", meal_times: normalizeMealTimes(body.meal_times), image_url: body.image_url || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80", description: body.description || "", owner_name: body.owner_name || "Owner", owner_phone: body.owner_phone || "", base_prep_time: Number(body.base_prep_time || 12), available_tables: Math.max(1, Math.floor(Number(body.total_tables || 16) / 4)), total_tables: Number(body.total_tables || 16), manual_override_wait: null, is_queue_open: true, created_at: Date.now() };
+    const newHash = await auth.hashPassword(body.password);
+    const restaurant = { id, password_hash: newHash, name: body.name, category: body.category, type: body.type || "restaurant", city: body.city || "Mumbai", address: body.address, distance_km: 1.0, price_range: body.price_range || "₹₹", meal_times: normalizeMealTimes(body.meal_times), image_url: body.image_url || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80", description: body.description || "", owner_name: body.owner_name || "Owner", owner_phone: body.owner_phone || "", base_prep_time: Number(body.base_prep_time || 12), available_tables: Math.max(1, Math.floor(Number(body.total_tables || 16) / 4)), total_tables: Number(body.total_tables || 16), manual_override_wait: null, is_queue_open: true, created_at: Date.now() };
     await safeCommit([setDocument("restaurants", id, restaurant)]);
 
     return send(response, 200, { success: true, restaurant_id: id, message: `Congratulations! '${body.name}' was added to WaitMate India (demo).`, restaurant: sanitizeRestaurant(restaurant) });
   }
 
   if (request.method === "POST" && path === "/api/host/change-password") {
+    const session = await getOwnerSession(request);
+    if (!session) return send(response, 401, { error: "Owner session required." });
+    try { auth.assertSameOrigin(request); } catch (err) {
+      return send(response, err.status || 403, { error: err.message || "Origin mismatch." });
+    }
     const restaurant = await findRestaurantById(body.restaurant_id);
     if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
-    if (!verifyRestaurantPassword(restaurant, body.current_password)) {
-      return send(response, 401, { error: "Current password is incorrect." });
-    }
+    if (String(restaurant.id) !== String(session.principalId)) return send(response, 403, { error: "Access denied: session restaurant does not match." });
+    const result = await verifyRestaurantPassword(restaurant, body.current_password);
+    const ok = result === true || (result && result.ok === true);
+    if (!ok) return send(response, 401, { error: "Current password is incorrect." });
     const nextPwd = String(body.new_password || "").trim();
     if (nextPwd.length < 8) return send(response, 400, { error: "New password must be at least 8 characters." });
-    const newHash = hashPassword(nextPwd);
+    const newHash = await auth.hashPassword(nextPwd);
     await safeCommit([setDocument("restaurants", restaurant.id, { ...restaurant, password_hash: newHash })]);
-    return send(response, 200, { success: true, message: "Restaurant password updated successfully." });
+    // Revoke all owner sessions for this restaurant so the password change
+    // takes effect immediately across all devices.
+    await auth.revokeAllSessionsForPrincipal(restaurant.id, auth.OWNER_ROLE);
+    const secure = auth.isSecureConnection(request);
+    return send(response, 200, {
+      success: true,
+      message: "Restaurant password updated successfully. All sessions revoked."
+    }, {
+      "Set-Cookie": auth.clearOwnerSessionCookie(secure),
+      "Access-Control-Allow-Credentials": "true"
+    });
   }
 
   if (request.method === "POST" && path === "/api/founder/restaurant/reset-password") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurant = await findRestaurantById(body.restaurant_id);
     if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
     const nextPwd = String(body.new_password || "").trim();
     if (nextPwd.length < 8) return send(response, 400, { error: "New password must be at least 8 characters." });
-    const newHash = hashPassword(nextPwd);
+    const newHash = await auth.hashPassword(nextPwd);
     await safeCommit([setDocument("restaurants", restaurant.id, { ...restaurant, password_hash: newHash })]);
-    return send(response, 200, { success: true, message: "Password reset successfully." });
+    // Invalidate all owner sessions belonging to the affected restaurant.
+    await auth.revokeAllSessionsForPrincipal(restaurant.id, auth.OWNER_ROLE);
+    return send(response, 200, { success: true, message: "Password reset successfully. All owner sessions invalidated." });
   }
 
   if (request.method === "POST" && (path === "/api/feedback" || path === "/api/reliability/feedback")) {
@@ -2010,7 +2284,13 @@ async function route(request, response, pathParts) {
   }
 
   // POST /api/reviews/seed - One-time sample reviews for all 12 Mumbai restaurants
+  // Protected: founder session + same-origin CSRF (matches other founder state-changing endpoints).
   if (request.method === "POST" && path === "/api/reviews/seed") {
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) {
+      return send(response, err.status || 403, { error: err.message || "Origin mismatch." });
+    }
     const restaurants = await ensureRestaurants();
     const now = Date.now();
     const SAMPLE_NAMES = [
@@ -2096,12 +2376,14 @@ async function route(request, response, pathParts) {
 
   // -----------------------------------------------------------------------
   // FOUNDER SUPER-ADMIN ("GOD MODE") ENDPOINTS
-  // Every endpoint below is protected with isFounderAuthorized(request).
+  // Every endpoint below is protected with a server-side Founder session
+  // (requireFounder) plus CSRF origin validation on state-changing requests.
   // -----------------------------------------------------------------------
 
   // Full restaurant directory for the Founder edit table (no password hashes)
   if (request.method === "GET" && path === "/api/founder/restaurants") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
     const restaurants = await ensureRestaurants();
     const firestoreEntries = await fetchQueueEntries();
     let queueEntries = allQueueEntries(firestoreEntries);
@@ -2138,7 +2420,9 @@ async function route(request, response, pathParts) {
   // Update any restaurant: name, category, type, city, address, price tier,
   // table capacity, dining pace, cover photo, bio, queue state.
   if (request.method === "POST" && path === "/api/founder/restaurant/update") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurantId = body.restaurant_id;
     if (!restaurantId) return send(response, 400, { error: "Missing restaurant_id" });
     const restaurant = await getRawRestaurant(restaurantId);
@@ -2171,7 +2455,9 @@ async function route(request, response, pathParts) {
 
   // Direct override of a restaurant's Reliability Score and Grade
   if (request.method === "POST" && path === "/api/founder/restaurant/reliability") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurantId = body.restaurant_id;
     if (!restaurantId) return send(response, 400, { error: "Missing restaurant_id" });
     const restaurant = await getRawRestaurant(restaurantId);
@@ -2197,7 +2483,9 @@ async function route(request, response, pathParts) {
 
   // Publish / edit / clear a single venue's live announcement
   if (request.method === "POST" && path === "/api/founder/restaurant/announcement") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurantId = body.restaurant_id;
     if (!restaurantId) return send(response, 400, { error: "Missing restaurant_id" });
     const restaurant = await getRawRestaurant(restaurantId);
@@ -2210,7 +2498,9 @@ async function route(request, response, pathParts) {
 
   // Force-override a restaurant's live estimated wait time
   if (request.method === "POST" && path === "/api/founder/restaurant/manual-wait") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurantId = body.restaurant_id;
     if (!restaurantId) return send(response, 400, { error: "Missing restaurant_id" });
     const restaurant = await getRawRestaurant(restaurantId);
@@ -2226,7 +2516,9 @@ async function route(request, response, pathParts) {
 
   // Global network banner shown across all venues
   if (request.method === "POST" && path === "/api/founder/announcement/global") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const value = String(body.announcement === undefined ? "" : body.announcement);
     await safeCommit([setDocument("settings", "global_announcement", { value, updated_at: Date.now() })]);
     return send(response, 200, { success: true, message: value ? "Global network banner published." : "Global network banner cleared.", announcement: value });
@@ -2234,7 +2526,8 @@ async function route(request, response, pathParts) {
 
   // Read runtime settings (global banner, etc.)
   if (request.method === "GET" && path === "/api/founder/settings") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
     const settings = await listCollection("settings");
     const found = settings.find(s => s.id === "global_announcement");
     return send(response, 200, { success: true, settings, global_announcement: found ? (found.value || "") : "" });
@@ -2242,7 +2535,8 @@ async function route(request, response, pathParts) {
 
   // Live cross-platform queue stream: every active party across all venues
   if (request.method === "GET" && path === "/api/founder/queues") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
     const firestoreEntries = await fetchQueueEntries();
     let entries = allQueueEntries(firestoreEntries);
     // ?status=all returns seated / cancelled / no_show / expired history too; default is live queues only.
@@ -2270,7 +2564,9 @@ async function route(request, response, pathParts) {
 
   // Founder queue action on any ticket: notify / seat / remove / edit party size
   if (request.method === "POST" && path === "/api/founder/queue/action") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const ticket = await fetchQueueEntry(body.ticket_id);
     if (!ticket) return send(response, 404, { error: "Ticket not found" });
     const updates = { ...ticket };
@@ -2305,7 +2601,9 @@ async function route(request, response, pathParts) {
 
   // Clear a venue's active queue (waiting / notified / delayed tickets removed)
   if (request.method === "POST" && path === "/api/founder/queue/clear-venue") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurantId = body.restaurant_id;
     if (!restaurantId) return send(response, 400, { error: "Missing restaurant_id" });
     const firestoreEntries = await fetchQueueEntries();
@@ -2319,7 +2617,9 @@ async function route(request, response, pathParts) {
 
   // Purge test / stale entries: all historical (non-active) queue entries
   if (request.method === "POST" && path === "/api/founder/queue/purge") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const firestoreEntries = await fetchQueueEntries();
     const entries = allQueueEntries(firestoreEntries);
     const targets = entries.filter(e => !["waiting","notified","delayed"].includes(e.status));
@@ -2336,7 +2636,9 @@ async function route(request, response, pathParts) {
   // or any non-real-human entry) from Firestore. Reads the RAW collection so the
   // display filter above cannot hide the very documents we intend to delete.
   if (request.method === "POST" && path === "/api/founder/queue/purge-ghosts") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const rawEntries = await listCollection("queue_entries");
     const ghosts = rawEntries.filter(e => isGhostTicket(normalizeQueueEntry(e)));
     for (const e of ghosts) await deleteDocument("queue_entries", e.id);
@@ -2349,7 +2651,8 @@ async function route(request, response, pathParts) {
 
   // Full network review feed for the Reliability Audit Watchdog
   if (request.method === "GET" && path === "/api/founder/reviews") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
     const docs = await listCollection("reviews");
     const firestoreReviews = docs;
     const unique = Object.values(firestoreReviews.reduce((acc, r) => { if (r && r.id) acc[r.id] = r; return acc; }, {}));
@@ -2363,7 +2666,9 @@ async function route(request, response, pathParts) {
 
   // Delete / hide a review and recalculate the restaurant's Reliability Score
   if (request.method === "DELETE" && path.startsWith("/api/founder/reviews/")) {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const reviewId = path.split("/").pop();
     if (!reviewId) return send(response, 400, { error: "Missing review id" });
     const docs = await listCollection("reviews");
@@ -2399,7 +2704,9 @@ async function route(request, response, pathParts) {
 
   // Edit a review (rating / comment) and recalculate the restaurant's Reliability Score
   if (request.method === "PATCH" && path.startsWith("/api/founder/reviews/")) {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const reviewId = path.split("/").pop();
     if (!reviewId) return send(response, 400, { error: "Missing review id" });
     const docs = await listCollection("reviews");
@@ -2456,7 +2763,9 @@ async function route(request, response, pathParts) {
 
   // Recalculate a restaurant's Reliability Score from its current reviews (clears manual override)
   if (request.method === "POST" && path === "/api/founder/reliability/recalculate") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurantId = body.restaurant_id;
     if (!restaurantId) return send(response, 400, { error: "Missing restaurant_id" });
     const all = await listCollection("reviews");
@@ -2473,7 +2782,9 @@ async function route(request, response, pathParts) {
 
   // Reorder a restaurant's live queue: move ticket_id to new_position (1-based, earliest joined first)
   if (request.method === "POST" && path === "/api/founder/queue/reorder") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
+    try { auth.assertSameOrigin(request); } catch (err) { return send(response, err.status || 403, { error: err.message || "Origin mismatch." }); }
     const restaurantId = body.restaurant_id;
     const ticketId = body.ticket_id;
     const newPosition = Number(body.new_position);
@@ -2499,7 +2810,8 @@ async function route(request, response, pathParts) {
 
   // Export full network data (JSON). CSV is rendered client-side from this payload.
   if (request.method === "GET" && path === "/api/founder/export") {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
     const restaurants = await ensureRestaurants().then(list => list.map(sanitizeRestaurant));
     const firestoreEntries = await fetchQueueEntries();
     const queueEntries = allQueueEntries(firestoreEntries);
@@ -2521,7 +2833,8 @@ async function route(request, response, pathParts) {
   // Founder impersonation: open any restaurant's Host Stand Dashboard without
   // the restaurant owner password (Founder authorization only).
   if (request.method === "GET" && path.startsWith("/api/founder/host-stand/queue/")) {
-    if (!isFounderAuthorized(request)) return send(response, 401, { error: "Invalid Founder Master Password." });
+    const founderErr = await requireFounder(request);
+    if (founderErr) return send(response, founderErr.status, { error: founderErr.error });
     const id = pathParts[pathParts.length - 1];
     const restaurant = await findRestaurantById(id);
     if (!restaurant) return send(response, 404, { error: "Restaurant not found" });
@@ -2548,6 +2861,7 @@ function formatIST(ms) {
   return new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) + " IST";
 }
 module.exports = async function handler(request, response) {
+  corsOrigin = resolveCorsOrigin(request);
   if (request.method === "OPTIONS") return send(response, 204, {});
 
   let pathParts = Array.isArray(request.query?.path)

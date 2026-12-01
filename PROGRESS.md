@@ -121,6 +121,26 @@ Old commit a7015ea:`api/[...path].js` → valid. Current file → valid.
 ## Later (deferred, out of scope for this UI-only task)
 - Backend work: api/, server.py, tests, scoring, Firestore — explicitly not touched in this session.
 
+## Phase 4A — Homepage structure (Hospitality Pulse) — done (2026-11-30)
+- Replaced the old `#landingView` landing-page layout in index.html (lines 135–425) with the Hospitality Pulse design: obsidian #0B0B0B canvas, lime #C6F432 accent, white cards.
+- Sections implemented: header & navigation (hp-header / hp-nav), hero (hp-hero), Live Restaurant Discovery structure (hp-discovery / hp-grid, static cards — no live data), Trust & Mechanics (hp-trust / hp-mechanics-grid), restaurant partner strip (hp-partners / hp-partner-strip), footer (hp-footer).
+- Added `--hp-*` design tokens + responsive homepage CSS to style.css (hp-header, hp-hero, hp-discovery, hp-trust, hp-partners, hp-footer; breakpoints 480/768/1024; light-theme overrides preserving the theme-toggle contract).
+- Preserved JS-referenced IDs (`#landingThemeToggle`, `#landingThemeIconSun/Moon`) and call sites (`openCustomerFlow`, `setAreaFilter`, `openHostStand`, `toggleLandingTheme`). Removed `#landingDemo`, `#landingEta`, `#landingGrade` — their app.js accessors guard with `if (!el) return`, so no runtime impact.
+- No live filtering / discovery JS (deferred to Phase 4B). Backend, API, scoring, Firestore untouched.
+- Build OK (`node --check` all pass).
+
+## Phase 4B — Live Discovery & Shared Functionality — done (2026-11-30)
+- Extracted shared filtering engine `getFilteredRestaurants()` in app.js:2366 — returns filtered + sorted restaurant array using existing global state (`currentCity`, `currentArea`, `currentCategory`, `currentSearch`, `openOnly`, `currentSort`, `favorites`). `renderRestaurantsGrid()` now calls `getFilteredRestaurants()`; no duplicated filter/sort logic.
+- Implemented homepage discovery rendering in app.js:4308+ — `renderHomepageView()`, `renderHomepageDiscovery(filtered)`, `renderHomepageCard(r)`, `renderHomepageLoading()`, `renderHomepageError()`, `renderHomepageFeatured(filtered)`, `getFeaturedRestaurant(filtered)`. Renders into `#hpRestaurantGrid` (the actual existing grid ID).
+- Connected homepage filter controls: `setHomepageAreaFilter(area)`, `applyHomepageFilters()`, `resetHomepageFilters()` — search input, area pills (all/west/south/central), sort select (reliability/wait_asc).
+- Featured restaurant selection: deterministic — prefers open queue + reliability score + usable image; falls back to queue-open restaurant, then first in filtered list.
+- Queue/reliability actions: Join Queue → `openJoinModal(venueId, 'remote')`; Walk-in → `openJoinModal(venueId, 'walk_in')`; Reliability → `openReliabilityModal(venueId)`; For Restaurants → `openHostStand()`.
+- Loading/empty/error states: homepage shows loader while loading, empty state when no matches, error state with retry on API failure.
+- Theme integration: homepage theme toggle (`#landingThemeToggle`, `#landingThemeIconSun/Moon`) reuses existing `toggleLandingTheme()` / `syncLandingThemeIcon()` / `wm_landing_theme`. Light theme overrides added for all new HP classes.
+- `switchView('landing')` now calls `renderHomepageView()`. `loadRestaurants()` calls `renderHomepageLoading()` at start, `renderHomepageView()` on success, `renderHomepageError()` on failure.
+- Customer-directory rendering preserved: `renderRestaurantsGrid()` unchanged except using `getFilteredRestaurants()`. All existing entry points (customer, owner, founder) unaffected.
+- Build OK (`node --check` all pass). No backend, API, Firestore, auth, queue, ticket, ETA, or service-worker changes.
+
 ## Landing acceptance (reported by code read; this environment cannot render the page)
 | # | Criterion | Result | Basis |
 |---|-----------|--------|-------|

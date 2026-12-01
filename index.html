@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https:; font-src 'self' https: data:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' https:; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https:; font-src 'self' https: data:;">
   <title>WaitMate India 🇮🇳 • Restaurant Queues & Reliability — Demo</title>
   <link rel="icon" href="/logo.png?v=2" type="image/png">
   <link rel="apple-touch-icon" href="/logo.png?v=2">
@@ -13,41 +13,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <!-- Tailwind CSS CDN -->
+  <script src="/js/tailwind-config.js" defer></script>
   <script src="https://cdn.tailwindcss.com" defer></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              50: '#fff7ed',
-              100: '#ffedd5',
-              200: '#fed7aa',
-              500: '#f97316',
-              600: '#ea580c',
-              700: '#c2410c',
-              900: '#7c2d12',
-            },
-            slate: {
-              850: '#151f32',
-              950: '#090d16',
-            }
-          }
-        }
-      }
-    }
-  </script>
-  <!-- Zero-flash theme restore: apply saved app theme before body paint -->
-  <script>
-    (function(){
-      try {
-        if (localStorage.getItem('wm_landing_theme') === 'light') {
-          document.documentElement.setAttribute('data-theme', 'light');
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <!-- Zero-flash theme restore: apply saved app theme before body paint (external parser-blocking script, runs during head parse) -->
+  <script src="/js/theme-init.js"></script>
   <style>
     /* =========================================================================
    CRITICAL LAYOUT FALLBACKS — applied even if Tailwind CDN fails to load so
@@ -132,324 +101,211 @@
         <!-- ========================================================================= -->
     <!-- INTERFACE 1: LANDING PAGE (scrolling, off-white)                        -->
     <!-- ========================================================================= -->
-    <div id="landingView" class="bg-[#FAFAF7] text-[#0B0B0B] min-h-[100dvh] flex flex-col">
+<div id="landingView" class="min-h-[100dvh] flex flex-col bg-[#0B0B0B] text-white">
 
-      <!-- Header: logo + demo tag (light page) -->
-      <header class="px-4 py-3 flex items-center justify-between sticky top-0 z-40 bg-[#FAFAF7]/80 backdrop-blur-sm border-b border-[#E5E7EB]">
-        <div class="flex items-center gap-2">
-          <!-- Original black-badge logo, visible on light background -->
-          <svg class="w-7 h-7 shrink-0" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-label="WaitMate">
-            <defs>
-              <style>
-                .wm-badge-light { fill: #0F172A; }
-                .wm-mark-light { fill: none; stroke: #FFFFFF; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
-                .wm-cutout-light { fill: #0F172A; }
-                .wm-dot-light { fill: #10B981; }
-              </style>
-            </defs>
-            <rect class="wm-badge-light" x="4" y="4" width="92" height="92" rx="14"/>
-            <path class="wm-mark-light" d="M 34 26 L 34 48 Q 30 52 36 58 Q 42 74 46 58 Q 50 52 50 48 L 50 22 L 66 48 Q 70 52 70 60 Q 74 76 68 68 Q 72 56 76 44 Q 78 32 70 24"/>
-            <rect class="wm-cutout-light" x="67" y="54" width="10" height="10" rx="1"/>
-            <rect class="wm-cutout-light" x="68" y="62" width="6" height="10" rx="1"/>
-            <ellipse class="wm-cutout-light" cx="73" cy="64" rx="5" ry="3"/>
-            <circle class="wm-cutout-light" cx="41" cy="59" r="4"/>
-            <circle class="wm-dot-light" cx="41" cy="59" r="1.8"/>
-          </svg>
-          <span class="font-heading font-bold text-base whitespace-nowrap text-[#0B0B0B]">WaitMate</span>
-        </div>
-        <span class="wm-chip text-xs px-2.5 py-1 bg-[#0B0B0B] text-white">Demo · sample data</span>
-      </header>
+  <!-- ========================================================================= -->
+  <!-- HOMEPAGE — HOSPITALITY PULSE (Phase 4A)                                   -->
+  <!-- Obsidian canvas · Lime #C6F432 accent · White cards · Responsive          -->
+  <!-- ========================================================================= -->
 
-      <!-- Section 1: Hero (one phone screen) -->
-      <section class="flex-1 px-4 py-6 flex flex-col items-center justify-start gap-5 max-w-sm mx-auto" style="min-height: 100dvh;">
-        <div class="w-full flex flex-col items-center justify-center gap-4 text-center">
-          <!-- Tagline -->
-          <div class="inline-flex items-center gap-1.5">
-            <span class="wm-live-dot shrink-0" aria-hidden="true" style="width:6px;height:6px;"></span>
-            <span class="text-[13px] uppercase tracking-widest text-[#6B7280] font-semibold">Know before you go.</span>
-          </div>
-          <!-- Headline -->
-          <h1 class="wm-text-3xl font-heading font-extrabold tracking-tight leading-tight text-[#0B0B0B]">
-            Skip the line.<br>
-            <span style="background:#C6F432; color:#0B0B0B; padding:0 4px; border-radius:2px;">Know your real wait.</span>
-          </h1>
-          <!-- One sentence -->
-          <p class="text-[#6B7280] text-sm leading-relaxed max-w-xs">
-            Join Mumbai restaurant queues from your phone and see an honest wait time.
-          </p>
-          <!-- Primary button -->
-          <button onclick="openCustomerFlow()" class="wm-btn wm-btn--primary w-full sm:w-auto py-3">
-            See live queues
-          </button>
-          <!-- Secondary link -->
-          <a href="#howItWorks" onclick="event.preventDefault(); document.getElementById('howItWorks').scrollIntoView({behavior:'smooth'});" class="text-[12px] text-[#6B7280] hover:text-[#0B0B0B] underline underline-offset-4 font-medium">How it works →</a>
-          <!-- Area chips -->
-          <div class="flex gap-2 flex-wrap justify-center w-full mt-2">
-            <span class="wm-chip cursor-pointer text-xs px-3 py-1.5" onclick="setAreaFilter('west'); openCustomerFlow();" role="button" tabindex="0">Bandra</span>
-            <span class="wm-chip cursor-pointer text-xs px-3 py-1.5" onclick="setAreaFilter('south'); openCustomerFlow();" role="button" tabindex="0">South Mumbai</span>
-            <span class="wm-chip cursor-pointer text-xs px-3 py-1.5" onclick="setAreaFilter('central'); openCustomerFlow();" role="button" tabindex="0">Lower Parel</span>
-          </div>
-        </div>
-        <!-- Dark live card (may sit partly below fold) -->
-        <div class="wm-card w-full bg-[#0B0B0B] border-[#1F2937] p-4 text-white shadow-none mt-auto">
-          <div class="flex items-start justify-between mb-2">
-            <div>
-              <p class="text-xs text-[#D1D5DB] uppercase tracking-wider mb-0.5">Sample venue · Mumbai</p>
-              <h2 class="wm-text-lg font-bold text-white leading-tight">The Sample Bistro</h2>
-              <p class="text-xs text-[#D1D5DB] mt-0.5">Linking Road, Bandra West</p>
-              <span class="inline-flex items-center gap-1 mt-1 text-xs text-[#D1D5DB]">
-                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C6F432;"></span>
-                <span style="color:#C6F432;font-weight:700;">₹₹</span>
-              </span>
-            </div>
-            <span class="wm-chip text-xs px-2 py-1 bg-[#11182A] border-[#374151] text-[#C6F432]">Open</span>
-          </div>
-          <div class="mt-3 flex items-center gap-3">
-            <span class="wm-live-dot shrink-0" aria-hidden="true"></span>
-            <span id="landingEta" data-eta-start="22" data-eta-current="22" class="text-3xl font-mono font-black text-[#C6F432] tabular-nums">~22 min</span>
-            <span class="text-xs text-[#D1D5DB]">table ready</span>
-          </div>
-          <div class="mt-3 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-[#C6F432] shrink-0"></span>
-            <span class="text-xs font-semibold text-white">Reliability <span id="landingGrade" class="text-[#C6F432]">Grade A</span></span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 2: Interactive demo — fictional venue, self-contained, no API calls -->
-      <section class="px-4 pt-12 pb-16 max-w-sm mx-auto">
-        <p class="text-xs uppercase tracking-widest text-[#6B7280] font-semibold mb-3">Sample demo, not live data</p>
-        <div class="wm-demo-phone mx-auto">
-          <div class="wm-demo-header flex items-center justify-between mb-4">
-            <div>
-              <p class="text-xs text-[#6B7280] uppercase tracking-wider mb-0.5">The Sample Bistro · Bandra</p>
-              <h3 class="font-heading font-bold text-[#0B0B0B] text-sm leading-tight">Demo venue — fictional</h3>
-            </div>
-            <button id="landingDemoPause" class="wm-demo-toggle text-xs font-bold px-2.5 py-1.5 rounded border border-[#0B0B0B]/20 bg-[#0B0B0B] text-white" aria-pressed="false">Pause</button>
-          </div>
-          <div class="wm-demo-picker flex gap-2 mb-6" role="tablist" aria-label="Demo stages">
-            <button type="button" class="wm-demo-stage wm-demo-stage--active" role="tab" aria-selected="true" onclick="landingDemoSetStage(0)">
-              <span class="font-heading font-bold text-[#0B0B0B]">1</span>
-              <span class="block text-[11px] font-bold text-[#0B0B0B] mt-0.5">Join remotely</span>
-            </button>
-            <button type="button" class="wm-demo-stage" role="tab" aria-selected="false" onclick="landingDemoSetStage(1)">
-              <span class="font-heading font-bold text-[#6B7280]">2</span>
-              <span class="block text-[11px] font-semibold text-[#6B7280] mt-0.5">I've arrived</span>
-            </button>
-            <button type="button" class="wm-demo-stage" role="tab" aria-selected="false" onclick="landingDemoSetStage(2)">
-              <span class="font-heading font-bold text-[#6B7280]">3</span>
-              <span class="block text-[11px] font-semibold text-[#6B7280] mt-0.5">Seated &amp; rated</span>
-            </button>
-          </div>
-          <div class="wm-demo-stageview">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs text-[#6B7280] uppercase tracking-wider">Your position</span>
-              <span id="landingDemoRank" class="font-mono font-black text-[#0B0B0B] text-lg tabular-nums">—</span>
-            </div>
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs text-[#6B7280] uppercase tracking-wider">ETA to table</span>
-              <span id="landingDemoEta" class="font-mono font-black text-[#0B0B0B] text-lg tabular-nums">—</span>
-            </div>
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs text-[#6B7280] uppercase tracking-wider">Status</span>
-              <span id="landingDemoBadge" class="wm-demo-badge">Queue open</span>
-            </div>
-            <div class="mb-4">
-              <div class="flex justify-between text-[10px] uppercase tracking-wider text-[#6B7280] mb-1">
-                <span>Progress</span>
-                <span id="landingDemoPct">0%</span>
-              </div>
-              <div class="wm-demo-bar">
-                <div id="landingDemoBarFill" class="wm-demo-bar-fill" style="width:0%"></div>
-              </div>
-            </div>
-            <p id="landingDemoHostCaption" class="wm-demo-caption">Host sees: party added to the digital waitlist — your rank is locked when you travel.</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 3: The problem -->
-      <section class="px-4 py-12 max-w-sm mx-auto bg-[#F4FAD6]">
-        <h2 class="wm-text-2xl font-heading font-bold text-[#0B0B0B] mb-4">The posted wait is usually a guess.</h2>
-        <p class="text-[#6B7280] text-sm leading-relaxed mb-4">
-          Venues quote a number, but it’s often wrong. You show up and wait far longer than promised.
-        </p>
-        <p class="text-xs uppercase tracking-widest text-[#6B7280] font-semibold mb-3">Example</p>
-        <div class="grid grid-cols-2 gap-3 bg-[#0B0B0B] p-4 rounded-xl">
-          <div class="text-center">
-            <span class="text-xs text-[#D1D5DB] uppercase block mb-1">Quoted</span>
-            <span class="text-xl font-heading font-black text-white">10 min</span>
-          </div>
-          <div class="text-center border-l border-[#374151] pl-4">
-            <span class="text-xs text-[#D1D5DB] uppercase block mb-1">Actual</span>
-            <span class="text-xl font-heading font-black text-[#C6F432]">35 min</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 3: How WaitMate solves it -->
-      <section id="howItWorks" class="px-4 py-12 max-w-sm mx-auto bg-[#FAFAF7]">
-        <h2 class="wm-text-2xl font-heading font-bold text-[#0B0B0B] mb-8">How WaitMate solves it</h2>
-        <div class="space-y-4">
-          <!-- Card 1: Live ETA -->
-          <div class="wm-card p-5 rounded-xl border border-[#E5E7EB] hover:shadow-md transition-shadow cursor-pointer" role="button" tabindex="0" aria-expanded="false" onclick="toggleCard(this)">
-            <div class="flex items-start gap-3 mb-2">
-              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#0B0B0B] font-bold text-lg">⏱</span>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">Live ETA</h3>
-            </div>
-            <p class="text-[#6B7280] text-sm leading-relaxed">Based on queue length, party sizes and how fast the venue turns tables.</p>
-          </div>
-          <!-- Card 2: Reliability Grade -->
-          <div class="wm-card p-5 rounded-xl border border-[#E5E7EB] hover:shadow-md transition-shadow cursor-pointer" role="button" tabindex="0" aria-expanded="false" onclick="toggleCard(this)">
-            <div class="flex items-start gap-3 mb-2">
-              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#0B0B0B] font-bold text-lg">★</span>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">Reliability Grade</h3>
-            </div>
-            <p class="text-[#6B7280] text-sm leading-relaxed">How often past estimates matched actual seating.</p>
-          </div>
-          <!-- Card 3: "I've Arrived" -->
-          <div class="wm-card p-5 rounded-xl border border-[#E5E7EB] hover:shadow-md transition-shadow cursor-pointer" role="button" tabindex="0" aria-expanded="false" onclick="toggleCard(this)">
-            <div class="flex items-start gap-3 mb-2">
-              <span class="w-8 h-8 rounded-lg bg-[#F3F4F6] flex items-center justify-center text-[#0B0B0B] font-bold text-lg">📍</span>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">"I've Arrived"</h3>
-            </div>
-            <p class="text-[#6B7280] text-sm leading-relaxed">Host seats you only after you tap it at the venue.</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 4: How it works (5 steps) -->
-      <section class="px-4 py-12 max-w-sm mx-auto bg-[#F3EFE6]">
-        <h2 class="wm-text-2xl font-heading font-bold text-[#0B0B0B] mb-6">How it works</h2>
-        <div class="space-y-4">
-          <div class="flex items-start gap-4">
-            <span class="w-8 h-8 rounded-full bg-[#0B0B0B] text-white flex items-center justify-center font-heading font-bold text-xs shrink-0">01</span>
-            <div>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">Compare Venues & Scores</h3>
-              <p class="text-[#6B7280] text-sm leading-relaxed">Check live ETA and Reliability scores before you leave.</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-4">
-            <span class="w-8 h-8 rounded-full bg-[#0B0B0B] text-white flex items-center justify-center font-heading font-bold text-xs shrink-0">02</span>
-            <div>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">Join Queue Remotely</h3>
-              <p class="text-[#6B7280] text-sm leading-relaxed">Tap Join queue to lock your rank before you step out.</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-4">
-            <span class="w-8 h-8 rounded-full bg-[#0B0B0B] text-white flex items-center justify-center font-heading font-bold text-xs shrink-0">03</span>
-            <div>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">Track Live Position</h3>
-              <p class="text-[#6B7280] text-sm leading-relaxed">Watch your rank and ETA update live on your pass.</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-4">
-            <span class="w-8 h-8 rounded-full bg-[#0B0B0B] text-white flex items-center justify-center font-heading font-bold text-xs shrink-0">04</span>
-            <div>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">Tap "I've Arrived" at Door</h3>
-              <p class="text-[#6B7280] text-sm leading-relaxed">Confirm presence so the host seats you in fair order.</p>
-            </div>
-          </div>
-          <div class="flex items-start gap-4">
-            <span class="w-8 h-8 rounded-full bg-[#C6F432] text-[#0B0B0B] flex items-center justify-center font-heading font-bold text-xs shrink-0">05</span>
-            <div>
-              <h3 class="font-bold text-[#0B0B0B] text-sm">Get Seated & Rate</h3>
-              <p class="text-[#6B7280] text-sm leading-relaxed">Your check-in sharpens the Reliability Score.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 5: FAQ (accordion) -->
-      <section class="px-4 py-12 max-w-sm mx-auto bg-[#FAFAF7]">
-        <h2 class="wm-text-2xl font-heading font-bold text-[#0B0B0B] mb-6">Transparent FAQ</h2>
-        <div class="space-y-3" id="faqList">
-          <div class="bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]" onclick="toggleFaqItem(this)">
-            <div class="faq-head flex items-center justify-between p-4 cursor-pointer" id="faqHead1" aria-expanded="false">
-              <h4 class="font-bold text-[#0B0B0B] text-sm">How is the ETA calculated?</h4>
-              <i data-lucide="chevron-down" class="w-4 h-4 text-[#6B7280] transition-transform duration-300"></i>
-            </div>
-            <div class="faq-body overflow-hidden" style="max-height: 0; transition: max-height 0.4s ease;">
-              <div class="p-4 border-t border-[#E5E7EB] text-[#6B7280] text-sm leading-relaxed">
-                From live queue length, active party sizes and table turnover speed.
-              </div>
-            </div>
-          </div>
-          <div class="bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]" onclick="toggleFaqItem(this)">
-            <div class="faq-head flex items-center justify-between p-4 cursor-pointer" id="faqHead2" aria-expanded="false">
-              <h4 class="font-bold text-[#0B0B0B] text-sm">How is the Reliability Score calculated?</h4>
-              <i data-lucide="chevron-down" class="w-4 h-4 text-[#6B7280] transition-transform duration-300"></i>
-            </div>
-            <div class="faq-body overflow-hidden" style="max-height: 0; transition: max-height 0.4s ease;">
-              <div class="p-4 border-t border-[#E5E7EB] text-[#6B7280] text-sm leading-relaxed">
-                From historical on-time seating accuracy — how often promises match reality.
-              </div>
-            </div>
-          </div>
-          <div class="bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]" onclick="toggleFaqItem(this)">
-            <div class="faq-head flex items-center justify-between p-4 cursor-pointer" id="faqHead3" aria-expanded="false">
-              <h4 class="font-bold text-[#0B0B0B] text-sm">Why tap "I've Arrived" at the venue?</h4>
-              <i data-lucide="chevron-down" class="w-4 h-4 text-[#6B7280] transition-transform duration-300"></i>
-            </div>
-            <div class="faq-body overflow-hidden" style="max-height: 0; transition: max-height 0.4s ease;">
-            <div class="p-4 border-t border-[#E5E7EB] text-[#6B7280] text-sm leading-relaxed">
-              It confirms your presence before a table is assigned, so walk-ins aren't skipped.
-            </div>
-          </div>
-          <div class="bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]" onclick="toggleFaqItem(this)">
-            <div class="faq-head flex items-center justify-between p-4 cursor-pointer" id="faqHead4" aria-expanded="false">
-              <h4 class="font-bold text-[#0B0B0B] text-sm">What does "I'm running late" do?</h4>
-              <i data-lucide="chevron-down" class="w-4 h-4 text-[#6B7280] transition-transform duration-300"></i>
-            </div>
-            <div class="faq-body overflow-hidden" style="max-height: 0; transition: max-height 0.4s ease;">
-              <div class="p-4 border-t border-[#E5E7EB] text-[#6B7280] text-sm leading-relaxed">
-                Once per ticket, it adds 5 minutes to your table hold. If the hold runs out, the ticket expires and you rejoin the queue.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 7: Final CTA + footer -->
-      <section class="px-4 py-12 max-w-sm mx-auto text-center bg-[#FAFAF7]">
-        <button onclick="openCustomerFlow()" class="wm-btn wm-btn--primary w-full sm:w-auto py-3 mb-6">
-          See live queues
+  <!-- Header & Navigation -->
+  <header class="hp-header">
+    <div class="hp-header-wrap">
+      <a href="#" onclick="event.preventDefault(); switchView('landing'); window.scrollTo({top:0, behavior:'smooth'}); return false;" class="hp-brand">
+        <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded object-contain" width="28" height="28">
+        <span class="hp-wordmark">WaitMate</span>
+      </a>
+      <nav class="hp-nav" id="hpNav">
+        <a href="#discovery" class="hp-nav-link" onclick="closeMobileMenu()">Live Queues</a>
+        <a href="#trust" class="hp-nav-link" onclick="closeMobileMenu()">How It Works</a>
+        <a href="#" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;" class="hp-nav-link">For Restaurants</a>
+      </nav>
+      <div class="hp-actions">
+        <button id="landingThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
+          <svg id="landingThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg id="landingThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
         </button>
-        <footer class="border-t border-[#E5E7EB] pt-8 text-center">
-          <p class="font-heading font-bold text-[#0B0B0B] mb-2">Smarter <span style="background:#C6F432; color:#0B0B0B; padding:0 4px; border-radius:2px;">restaurant queues</span>, happier dining.</p>
-          <a href="#" onclick="event.preventDefault(); openHostStand();" class="text-xs text-[#6B7280] hover:text-[#0B0B0B] underline underline-offset-2">For restaurants →</a>
-          <p class="text-xs text-[#9CA3AF] mt-4">Demo · sample data · fictional venue · not live data · WaitMate India</p>
-        </footer>
-      </section>
-
+        <a href="#" onclick="event.preventDefault(); openCustomerFlow(); return false;" class="hp-btn-primary hidden sm:inline-flex">Join a Queue</a>
+      </div>
+      <button id="hpMobileMenu" class="hp-mobile-menu" onclick="toggleMobileMenu()" aria-label="Toggle navigation" aria-expanded="false" aria-controls="hpNav">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
     </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hp-hero">
+    <div class="hp-hero-bg">
+      <div class="hp-hero-grid"></div>
+      <div class="hp-hero-radar" aria-hidden="true"></div>
+    </div>
+    <div class="hp-hero-content">
+      <div class="hp-hero-eyebrow">
+        <span class="hp-hero-dot" aria-hidden="true"></span>
+        <span>Live restaurant queues</span>
+      </div>
+      <h1 class="hp-hero-title">
+        Skip the line.<br>
+        <span class="hp-accent">Know your real wait.</span>
+      </h1>
+      <p class="hp-hero-sub">
+        Join Mumbai restaurant queues from your phone and see an honest, reliability-backed wait time before you step out.
+      </p>
+      <div class="hp-hero-cta">
+        <button onclick="openCustomerFlow()" class="hp-btn-primary">See live queues</button>
+        <a href="#trust" class="hp-link">How it works &rarr;</a>
+      </div>
+      <div class="hp-hero-chip-row">
+        <button type="button" class="hp-chip" onclick="setAreaFilter('west'); openCustomerFlow();">Bandra</button>
+        <button type="button" class="hp-chip" onclick="setAreaFilter('south'); openCustomerFlow();">South Mumbai</button>
+        <button type="button" class="hp-chip" onclick="setAreaFilter('central'); openCustomerFlow();">Lower Parel</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Restaurant Discovery (structure only — live data wired in Phase 4B) -->
+  <section id="discovery" class="hp-discovery">
+    <div class="hp-section-wrap">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">Live discovery</p>
+        <h2 class="hp-section-title">Restaurants near you, right now</h2>
+        <p class="hp-section-desc">Browse live Mumbai venues with real queue positions, reliability grades, and honest ETAs.</p>
+      </div>
+      <!-- Featured Restaurant -->
+      <div id="hpFeaturedRestaurant"></div>
+
+      <!-- Filter Toolbar -->
+      <div class="hp-filter-toolbar mb-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="hpSearchInput" oninput="applyHomepageFilters()" placeholder="Search restaurants…" class="wm-input w-full pl-10 pr-4 py-2 text-sm placeholder-slate-400 bg-[#11181A] border border-white/10 text-white focus:border-[#C6F432]">
+          </div>
+          <div class="flex items-center gap-2 overflow-x-auto pb-1">
+            <button onclick="setHomepageAreaFilter('all')" class="hp-area-pill hp-area-pill--active px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition" data-area="all">All Areas</button>
+            <button onclick="setHomepageAreaFilter('west')" class="hp-area-pill px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition" data-area="west">Bandra</button>
+            <button onclick="setHomepageAreaFilter('south')" class="hp-area-pill px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition" data-area="south">South Mumbai</button>
+            <button onclick="setHomepageAreaFilter('central')" class="hp-area-pill px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition" data-area="central">Lower Parel</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-[#9CA3AF]">Sort:</span>
+            <select id="hpSortSelect" onchange="applyHomepageFilters()" class="wm-input w-auto text-xs py-1.5 px-2.5 font-medium appearance-none bg-[#11181A] border border-white/10 text-white cursor-pointer">
+              <option value="reliability">Highest Reliability</option>
+              <option value="wait_asc">Shortest Wait</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="hp-grid" id="hpRestaurantGrid">
+        <!-- Populated via JavaScript -->
+        <div class="hp-empty">
+          <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-3 text-[#C6F432]"></i>
+          <p class="hp-section-desc">Loading live restaurants &amp; queues…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust & Mechanics -->
+  <section id="trust" class="hp-trust">
+    <div class="hp-section-wrap">
+      <div class="hp-section-head">
+        <p class="hp-eyebrow">Trust &amp; mechanics</p>
+        <h2 class="hp-section-title">Why the wait is finally honest</h2>
+        <p class="hp-section-desc">WaitMate pairs live queue data with a reliability score so you know whether the promised ETA will actually hold.</p>
+      </div>
+      <div class="hp-mechanics-grid">
+        <div class="hp-mechanic">
+          <span class="hp-mechanic-number">01</span>
+          <h3 class="hp-mechanic-title">Live ETA</h3>
+          <p class="hp-mechanic-desc">Estimated wait computed from live queue length, party sizes and table turnover speed.</p>
+        </div>
+        <div class="hp-mechanic">
+          <span class="hp-mechanic-number">02</span>
+          <h3 class="hp-mechanic-title">Reliability Grade</h3>
+          <p class="hp-mechanic-desc">How consistently past estimates matched actual seating — spot-on, faster, or delayed.</p>
+        </div>
+        <div class="hp-mechanic">
+          <span class="hp-mechanic-number">03</span>
+          <h3 class="hp-mechanic-title">&ldquo;I&rsquo;ve Arrived&rdquo;</h3>
+          <p class="hp-mechanic-desc">You confirm presence at the door so the host seats you in fair arrival order.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Restaurant partner strip -->
+  <section class="hp-partners">
+    <div class="hp-section-wrap">
+      <div class="hp-partner-head">
+        <p class="hp-eyebrow">Restaurant partners</p>
+        <h2 class="hp-section-title">Trusted by Mumbai venues</h2>
+      </div>
+      <div class="hp-partner-strip" aria-label="Restaurant partners">
+        <span class="hp-partner">The Bombay Canteen</span>
+        <span class="hp-partner">Rameshwaram Cafe</span>
+        <span class="hp-partner">Levantine</span>
+        <span class="hp-partner">Chai Truck Bandra</span>
+        <span class="hp-partner">The Brewhouse</span>
+        <span class="hp-partner">The Daily Bakery</span>
+        <span class="hp-partner">Britannia &amp; Co.</span>
+        <span class="hp-partner">Cafe Mondegar</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="hp-footer">
+    <div class="hp-section-wrap">
+      <div class="hp-footer-grid">
+        <div class="hp-footer-brand">
+          <div class="hp-brand" style="height:auto;">
+            <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded object-contain" width="28" height="28">
+            <span class="hp-wordmark">WaitMate</span>
+          </div>
+          <p class="hp-footer-tagline">Smarter <span class="hp-accent">restaurant queues</span>, happier dining.</p>
+        </div>
+        <div class="hp-footer-links">
+          <a href="#discovery" class="hp-footer-link">Live Queues</a>
+          <a href="#trust" class="hp-footer-link">How It Works</a>
+          <a href="#" onclick="event.preventDefault(); openHostStand(); return false;" class="hp-footer-link">For Restaurants</a>
+          <a href="#" class="hp-footer-link">Reliability Scores</a>
+        </div>
+        <div class="hp-footer-legal">
+          <p>Demo · sample data · fictional venues · not live data · WaitMate India</p>
+          <p>&copy; 2026 WaitMate India. All rights reserved.</p>
+        </div>
+      </div>
+      <hr class="hp-footer-divider" aria-hidden="true">
+    </div>
+  </footer>
+
+</div>
 
 <!-- VIEW 2: DEDICATED CUSTOMER QUEUE WORKSPACE                                -->
     <!-- ========================================================================= -->
     <div id="customerView" class="hidden bg-[#FAFAF7] text-[#0B0B0B] min-h-screen">
       <!-- Single-row customer navbar: brand + phone pill + theme toggle -->
-      <header class="sticky top-0 z-40 mb-6 flex items-center justify-between gap-2 px-4 h-14 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
-        <!-- Left: WaitMate logo + wordmark -->
-        <div class="flex items-center gap-2 shrink-0">
-          <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded-lg object-contain" width="28" height="28">
-          <span class="font-heading font-bold text-base text-white whitespace-nowrap">WaitMate</span>
-        </div>
+      <header class="wm-cust-header">
+        <div class="wm-cust-header-wrap">
+          <!-- Left: WaitMate logo + wordmark -->
+          <a href="#" onclick="event.preventDefault(); switchView('landing'); return false;" class="wm-cust-brand">
+            <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
+            <span class="wm-cust-brand-mark">WaitMate</span>
+          </a>
 
-        <!-- Right: editable phone pill + Sun/Moon theme toggle -->
-        <div class="flex items-center gap-2 shrink-0">
-          <div id="customerPhonePill" class="hidden flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900/70 border border-white/10 text-slate-200 text-xs font-bold whitespace-nowrap shrink-0">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-pulse"></span>
-            <span id="customerPhoneText" class="text-slate-100">📱 +91 99999 99999</span>
+          <!-- Right: editable phone pill + theme toggle -->
+          <div class="wm-cust-actions">
+            <div id="customerPhonePill" class="hidden flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900/70 border border-white/10 text-slate-200 text-xs font-bold whitespace-nowrap shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-pulse"></span>
+              <span id="customerPhoneText" class="text-slate-100">📱 +91 99999 99999</span>
+            </div>
+            <button id="customerThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
+              <svg id="customerThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+              <svg id="customerThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
+            </button>
           </div>
-          <button id="customerThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch to light mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
-            <svg id="customerThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="2"/>
-              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-            </svg>
-            <svg id="customerThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/>
-            </svg>
-          </button>
         </div>
       </header>
 
@@ -458,96 +314,71 @@
       <!-- Area filters, search, sort, active diner count, queue-join flow, and      -->
       <!-- Details / Reliability History & Heatmap buttons all kept unchanged.       -->
       <!-- ========================================================================= -->
-      <section id="sectionC" class="py-10 sm:py-14">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex items-center justify-between gap-3 mb-8">
+      <section id="sectionC" class="wm-cust-section">
+        <div class="wm-cust-container">
+          <div class="flex items-center justify-between gap-3 mb-6">
             <div>
-              <h2 class="text-2xl font-heading font-bold text-white mb-1">Live Restaurant Directory</h2>
-              <p id="sectionCDinerBadge" class="text-xs text-slate-400">0 active diners in line</p>
+              <h2 class="wm-cust-card-title">Live Restaurant Directory</h2>
+              <p id="sectionCDinerBadge" class="wm-cust-metric-label">0 active diners in line</p>
             </div>
-            <button onclick="switchView('landing'); return false;" aria-label="Back to Overview" title="Back to Overview" class="w-9 h-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-slate-300 hover:bg-white/20 hover:text-white flex items-center justify-center transition-colors active:scale-95 data-[theme=light]:bg-slate-100 data-[theme=light]:border-slate-200 data-[theme=light]:text-slate-700 data-[theme=light]:hover:bg-slate-200 data-[theme=light]:hover:text-slate-900">
+            <button onclick="switchView('landing'); return false;" aria-label="Back to Overview" title="Back to Overview" class="wm-cust-btn-icon">
               <i data-lucide="arrow-left" class="w-5 h-5"></i>
             </button>
           </div>
 
           <!-- Mumbai Neighborhood Filter Pills (single-line scrollable) -->
           <div class="area-pill-row mb-6 overflow-x-auto no-scrollbar pb-1 text-xs whitespace-nowrap flex gap-2 px-4 -mx-4" role="group" aria-label="Mumbai Area">
-            <button onclick="setAreaFilter('all')" class="area-pill wm-chip--active px-3 py-1.5 rounded-lg font-bold whitespace-nowrap flex-shrink-0" data-area="all">All Mumbai</button>
-            <button onclick="setAreaFilter('south')" class="area-pill wm-chip px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="south">South Mumbai</button>
-            <button onclick="setAreaFilter('west')" class="area-pill wm-chip px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="west">Bandra &amp; Juhu</button>
-            <button onclick="setAreaFilter('central')" class="area-pill wm-chip px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="central">Lower Parel &amp; Central</button>
+            <button onclick="setAreaFilter('all')" class="wm-cust-pill wm-cust-pill--active px-3 py-1.5 rounded-lg font-bold whitespace-nowrap flex-shrink-0" data-area="all">All Mumbai</button>
+            <button onclick="setAreaFilter('south')" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="south">South Mumbai</button>
+            <button onclick="setAreaFilter('west')" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="west">Bandra &amp; Juhu</button>
+            <button onclick="setAreaFilter('central')" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="central">Lower Parel &amp; Central</button>
           </div>
 
           <!-- Filters & Search Toolbar -->
-          <div class="bg-slate-900/70 border border-white/10 rounded-xl p-4 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 backdrop-blur-md">
-            
-            <!-- Search bar -->
-            <div class="relative flex-1">
-              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-              <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Search dosa, biryani, kebabs, Rameshwaram, Meghana, Toit..." class="wm-input w-full pl-10 pr-4 py-2 text-sm placeholder-slate-400">
-            </div>
-
-            <!-- Category Filters -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 pl-4 pr-4 sm:pl-6 sm:pr-6">
-              <button onclick="setCategoryFilter('all')" class="cat-pill wm-chip--active px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="all">
-                All Spots
-              </button>
-              <button onclick="setCategoryFilter('saved')" class="cat-pill wm-chip px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="saved">
-                Saved ♥
-              </button>
-              <button onclick="setCategoryFilter('restaurant')" class="cat-pill wm-chip px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="restaurant">
-                🍽️ Restaurants
-              </button>
-              <button onclick="setCategoryFilter('food_truck')" class="cat-pill wm-chip px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="food_truck">
-                🚚 Food Trucks & Kiosks
-              </button>
-            </div>
-
-            <!-- Sort By & Toggles -->
-            <div class="flex items-center gap-3">
-              <div class="flex items-center gap-1.5 text-xs text-slate-400">
-                <span>Sort:</span>
-                <select id="sortSelect" onchange="applyFilters()" class="wm-input w-auto text-xs py-1.5 px-2.5 font-medium appearance-none bg-white cursor-pointer">
-                  <option value="reliability">Highest Reliability Score</option>
-                   <option value="wait_asc">Shortest Wait Time</option>
-                </select>
+          <div class="wm-cust-card mb-6 p-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              
+              <!-- Search bar -->
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Search dosa, biryani, kebabs, Rameshwaram, Meghana, Toit…" class="wm-input w-full pl-10 pr-4 py-2 text-sm placeholder-slate-400">
               </div>
-              <label class="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
-                <input type="checkbox" id="openOnlyCheckbox" onchange="applyFilters()" checked class="rounded text-emerald-400 focus:ring-emerald-400">
-                <span>Open Queues</span>
-              </label>
-        </div>
 
-        <!-- Expired Tickets Section -->
-        <div class="hidden" id="hostExpiredSection">
-          <div class="bg-[#11181A] border border-white/10 rounded-xl overflow-hidden">
-            <div class="p-4 border-b border-white/10 flex items-center justify-between">
-              <h3 class="font-bold text-white text-sm">Expired — Past Hold</h3>
-              <span class="text-xs text-slate-400" id="hostExpiredCount">0 tickets</span>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm">
-                <thead class="bg-[#0B0B0B]/60 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-white/10">
-                  <tr>
-                    <th class="py-3 px-4">Ticket</th>
-                    <th class="py-3 px-4">Guest Info</th>
-                    <th class="py-3 px-4">Party & Seating</th>
-                    <th class="py-3 px-4">Expired At</th>
-                    <th class="py-3 px-4 text-right">Host Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="hostExpiredTableBody" class="divide-y divide-white/10">
-                  <!-- Rendered via JS -->
-                </tbody>
-              </table>
-            </div>
+              <!-- Category Filters -->
+              <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 pl-4 pr-4 sm:pl-6 sm:pr-6 border-l border-white/20">
+                <button onclick="setCategoryFilter('all')" class="wm-cust-pill wm-cust-pill--active px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="all">
+                  All Spots
+                </button>
+                <button onclick="setCategoryFilter('saved')" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="saved">
+                  Saved ♥
+                </button>
+                <button onclick="setCategoryFilter('restaurant')" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="restaurant">
+                  🍽️ Restaurants
+                </button>
+                <button onclick="setCategoryFilter('food_truck')" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="food_truck">
+                  🚚 Food Trucks &amp; Kiosks
+                </button>
+              </div>
+
+              <!-- Sort By & Toggles -->
+              <div class="flex items-center gap-3">
+                <div class="flex items-center gap-1.5 text-xs text-slate-400">
+                  <span>Sort:</span>
+                  <select id="sortSelect" onchange="applyFilters()" class="wm-input w-auto text-xs py-1.5 px-2.5 font-medium appearance-none bg-white cursor-pointer">
+                    <option value="reliability">Highest Reliability Score</option>
+                     <option value="wait_asc">Shortest Wait Time</option>
+                  </select>
+                </div>
+                <label class="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
+                  <input type="checkbox" id="openOnlyCheckbox" onchange="applyFilters()" checked class="rounded text-emerald-400 focus:ring-emerald-400">
+                  <span>Open Queues</span>
+                </label>
+              </div>
+
           </div>
-        </div>
-
-      </div>
 
           <!-- Restaurant Grid -->
-          <div id="restaurantsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div id="restaurantsGrid" class="wm-cust-grid">
             <!-- Rendered via JavaScript -->
             <div class="col-span-full py-16 text-center text-slate-400">
               <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-400"></i>
@@ -563,253 +394,265 @@
     <!-- ========================================================================= -->
     <!-- INTERFACE 2: RESTAURANT OWNER PORTAL                                      -->
     <!-- ========================================================================= -->
-    <div id="ownerInterface" class="hidden bg-[#060913] text-slate-100 min-h-screen">
+    <div id="ownerInterface" class="wm-owner-page hidden">
       
       <!-- Dedicated Host Stand top bar -->
-      <header class="sticky top-0 z-40 mb-6 flex items-center gap-4 bg-[#0B0B0B]/90 backdrop-blur-xl border-b border-white/10">
-        <button onclick="switchView('landing'); return false;" class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white transition underline underline-offset-2 whitespace-nowrap">
+      <header class="sticky top-0 z-40 flex items-center gap-4 border-b border-white/10">
+        <button onclick="switchView('landing'); return false;" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm flex items-center gap-2 whitespace-nowrap">
           <span>← Back to Overview</span>
         </button>
-        <div class="flex items-center gap-2">
-          <div class="w-7 h-7 rounded-xl bg-[#11181A] text-white flex items-center justify-center font-bold shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-[#0B0B0B] text-white flex items-center justify-center font-bold shrink-0">
             <i data-lucide="building-2" class="w-4 h-4 text-[#F59E0B]"></i>
           </div>
           <div>
-            <h2 class="font-heading font-bold text-lg text-white">Restaurant Host Stand</h2>
+            <h2 class="font-heading font-bold text-lg text-white leading-tight">Restaurant Host Stand</h2>
             <p class="text-xs text-slate-400">Walk-in &amp; remote • Seat controls • Announcements</p>
           </div>
         </div>
       </header>
 
-      <!-- Owner Navigation Tabs -->
-      <div class="flex items-center justify-between border-b border-white/10 mb-6 pb-2">
-        <div class="flex items-center gap-3">
-          <button onclick="switchOwnerTab('host')" id="ownerTabHost" class="px-4 py-2 font-bold text-sm text-white border-b-2 border-[#C6F432] flex items-center gap-2">
-            <i data-lucide="clipboard-list" class="w-4 h-4 text-[#C6F432]"></i>
-            <span>Live Host Stand & Queue Manager</span>
-          </button>
-        </div>
-        <span class="text-xs text-slate-400 font-medium hidden sm:inline">Owner Management Portal</span>
-      </div>
+      <div class="p-4 sm:p-6 lg:p-8 space-y-6">
 
-      <!-- SUB-TAB 1: LIVE HOST STAND -->
-      <div id="ownerSubTabHost">
-      <!-- Step 1: Browse Registered Restaurants Directory -->
-      <div id="ownerVenueDirectory" class="space-y-4">
-        <div class="bg-[#11181A] border border-white/10 p-5 rounded-2xl flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="font-heading font-extrabold text-lg text-white">Registered Restaurants on WaitMate</h3>
-            <p class="text-xs text-slate-400">Select your restaurant below and enter its owner password to access live queue data and host controls.</p>
+        <!-- Owner Navigation Tabs -->
+        <div class="flex items-center justify-between border-b border-white/10 pb-2">
+          <div class="flex items-center gap-3">
+            <button onclick="switchOwnerTab('host')" id="ownerTabHost" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm flex items-center gap-2 whitespace-nowrap">
+              <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+              <span>Live Host Stand &amp; Queue Manager</span>
+            </button>
           </div>
-          <span class="text-xs font-semibold px-3 py-1 bg-[#0B0B0B]/70 border border-white/10 text-slate-200 rounded-full">Owner Access Protected</span>
+          <span class="text-xs font-medium text-slate-400 hidden sm:inline">Owner Management Portal</span>
         </div>
-        <div id="ownerDirectoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-      </div>
 
-      <!-- Step 2: Locked Host Dashboard (Hidden until password verified) -->
-      <div id="ownerDashboardContent" class="hidden">
-        
-        
-        <!-- Host Top Control Bar -->
-        <div class="bg-[#11181A] border border-white/10 rounded-xl p-5 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- SUB-TAB 1: LIVE HOST STAND -->
+        <div id="ownerSubTabHost">
+        <!-- Step 1: Browse Registered Restaurants Directory -->
+        <div id="ownerVenueDirectory" class="space-y-4">
+          <div class="wm-owner-card p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-heading font-extrabold text-lg text-white">Registered Restaurants</h3>
+              <p class="text-xs text-slate-400">Select your restaurant below and enter its owner password to access live queue data and host controls.</p>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1 bg-[#0B0B0B]/70 border border-white/10 text-slate-200 rounded-full">Owner Access Protected</span>
+          </div>
+          <div id="ownerDirectoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Step 2: Locked Host Dashboard (Hidden until password verified) -->
+        <div id="ownerDashboardContent" class="hidden">
           
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-[#0B0B0B] text-white flex items-center justify-center font-bold">
-              <i data-lucide="store" class="w-5 h-5 text-[#C6F432]"></i>
+          <!-- Host Top Control Bar -->
+          <div class="wm-owner-card p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-[#0B0B0B] text-white flex items-center justify-center font-bold shrink-0">
+                <i data-lucide="store" class="w-5 h-5 text-[#C6F432]"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="font-heading font-extrabold text-xl text-white leading-tight" id="hostVenueName">The Rameshwaram Cafe</h2>
+                  <span id="hostQueueOpenBadge" class="wm-owner-badge wm-owner-badge--notified whitespace-nowrap">QUEUE ACTIVE</span>
+                </div>
+                <p class="text-xs text-slate-400" id="hostVenueLocationSub">Linking Road, Bandra West, Mumbai • Host Stand Dashboard</p>
+              </div>
             </div>
-            <div>
+
+            <!-- Venue Selector Dropdown & Actions -->
+            <div class="flex flex-wrap items-center gap-3">
               <div class="flex items-center gap-2">
-                <h2 class="font-heading font-extrabold text-xl text-white" id="hostVenueName">The Rameshwaram Cafe</h2>
-                <span id="hostQueueOpenBadge" class="bg-[#0B0B0B] text-[#C6F432] text-xs font-bold px-2 py-0.5 rounded-full border border-[#C6F432]/30 shadow-[0_0_10px_rgba(198,244,50,0.35)]">QUEUE ACTIVE</span>
+                <button onclick="showOwnerDirectory()" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm flex items-center gap-1.5 whitespace-nowrap">← All Restaurants</button>
+                <span class="text-xs font-medium text-slate-400">Your Restaurant:</span>
+                <select id="hostVenueSelect" onchange="switchHostVenue(this.value)" class="wm-owner-input wm-owner-input--sm text-xs font-semibold max-w-[200px]">
+                  <!-- Populated via JS -->
+                </select>
               </div>
-              <p class="text-xs text-slate-400" id="hostVenueLocationSub">Linking Road, Bandra West, Mumbai • Host Stand Dashboard</p>
+
+              <button onclick="openWalkinModal()" class="wm-owner-btn wm-owner-btn--primary flex items-center gap-2 whitespace-nowrap">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Add Walk-In Guest</span>
+              </button>
+
+              <button onclick="toggleQueueStatus()" id="hostToggleQueueBtn" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm flex items-center gap-2 whitespace-nowrap">
+                <i data-lucide="pause" class="w-4 h-4"></i>
+                <span id="hostToggleQueueLabel">Pause Queue</span>
+              </button>
+
+              <button onclick="openOwnerChangePasswordModal()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm flex items-center gap-2 whitespace-nowrap">
+                <i data-lucide="key" class="w-4 h-4"></i>
+                <span>Change Password</span>
+              </button>
+
+              <button onclick="openVenueQrModal(currentHostVenueId)" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm flex items-center gap-2 whitespace-nowrap">
+                <i data-lucide="qr-code" class="w-4 h-4"></i>
+                <span>QR Poster</span>
+              </button>
             </div>
           </div>
 
-          <!-- Venue Selector Dropdown & Actions -->
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="flex items-center gap-2">
-              <button onclick="showOwnerDirectory()" class="px-3 py-1.5 bg-[#374151]/60 hover:bg-[#374151]/80 border border-white/10 text-slate-300 rounded-lg text-xs font-bold transition mr-1">← All Restaurants</button>
-              <span class="text-xs text-slate-400 font-medium">Your Restaurant:</span>
-              <select id="hostVenueSelect" onchange="switchHostVenue(this.value)" class="bg-[#11181A]/70 border border-white/10 text-slate-200 text-xs rounded-lg py-2 px-3 font-semibold focus:outline-none focus:ring-1 focus:ring-[#C6F432] focus:border-[#C6F432] transition">
-                <!-- Populated via JS -->
-              </select>
-            </div>
-
-            <button onclick="openWalkinModal()" class="wm-btn wm-btn--primary px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
-              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-              <span>Add Walk-In Guest</span>
+          <!-- Live Venue Announcement / Specials -->
+          <div class="wm-owner-card p-5 flex flex-wrap items-center gap-3">
+            <span class="wm-owner-eyebrow">Live Announcement / Specials</span>
+            <input type="text" id="hostAnnouncementInput" placeholder="e.g. Today's Special: Butter Chicken 20% Off • Live music from 8 PM" class="flex-1 min-w-[200px] wm-owner-input text-xs">
+            <button onclick="updateHostAnnouncement()" id="hostAnnouncementPublishBtn" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm flex items-center gap-2">
+              <i data-lucide="megaphone" class="w-4 h-4"></i>
+              <span>Publish</span>
             </button>
-
-            <button onclick="toggleQueueStatus()" id="hostToggleQueueBtn" class="px-3 py-2 bg-[#374151]/60 hover:bg-[#374151]/80 border border-white/10 text-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
-              <i data-lucide="pause" class="w-3.5 h-3.5"></i>
-              <span>Pause Queue</span>
-            </button>
-
-            <button onclick="openOwnerChangePasswordModal()" class="px-3 py-2 bg-[#0B0B0B] hover:bg-[#11181A] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
-              <i data-lucide="key" class="w-3.5 h-3.5"></i>
-              <span>Change Password</span>
-            </button>
-
-            <button onclick="openVenueQrModal(currentHostVenueId)" class="wm-btn wm-btn--primary px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
-              <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
-              <span>Generate QR Code</span>
+            <button onclick="updateHostAnnouncement('')" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm flex items-center gap-2">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Clear</span>
             </button>
           </div>
-        </div>
 
-        <!-- Live Venue Announcement / Specials -->
-        <div class="bg-[#11181A] border border-white/10 rounded-xl p-5 mb-6 flex flex-wrap items-center gap-3">
-          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Live Announcement / Specials:</span>
-          <input type="text" id="hostAnnouncementInput" placeholder="e.g. Today's Special: Butter Chicken 20% Off • Live music from 8 PM" class="flex-1 min-w-[200px] px-3 py-2 bg-[#374151]/60 border border-white/10 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:ring-1 focus:ring-[#C6F432] focus:border-[#C6F432]">
-          <button onclick="updateHostAnnouncement()" id="hostAnnouncementPublishBtn" class="wm-btn wm-btn--primary px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1 transition shadow-sm">
-            <i data-lucide="megaphone" class="w-3.5 h-3.5"></i>
-            <span>Publish</span>
-          </button>
-          <button onclick="updateHostAnnouncement('')" class="px-3 py-2 bg-[#374151]/60 border border-white/10 text-slate-300 rounded-lg text-xs font-bold flex items-center gap-1 transition hover:bg-[#374151]/80">
-            <i data-lucide="trash-2" class="w-3 h-3"></i>
-            <span>Clear</span>
-          </button>
-        </div>
-
-        <!-- Host WhatsApp Alert Number -->
-        <div class="bg-[#11181A] border border-white/10 rounded-xl p-5 mb-6 flex flex-wrap items-center gap-3">
-          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Host WhatsApp Alert Number (+91):</span>
-          <div class="relative flex-shrink-0">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-xs font-bold bg-[#0B0B0B] text-[#34D399] px-1">+91</span>
-            <input type="tel" id="hostWhatsAppPhoneInput" inputmode="numeric" maxlength="10" placeholder="9XXXXXXXX" class="w-48 pl-8 pr-4 py-2 bg-[#374151]/60 border border-white/10 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:ring-1 focus:ring-[#C6F432] focus:border-[#C6F432] outline-none">
-          </div>
-          <button onclick="updateHostWhatsAppPhone()" id="hostWhatsAppPhoneSaveBtn" class="wm-btn wm-btn--primary px-3 py-2 rounded-lg text-xs font-bold transition shadow-sm">Save</button>
-          <button onclick="clearHostWhatsAppPhone()" class="px-3 py-2 bg-[#374151]/60 border border-white/10 text-slate-300 rounded-lg text-xs font-bold transition hover:bg-[#374151]/80">Clear</button>
-          <p class="text-xs text-slate-500">Leave blank to hide the WhatsApp "Table Ready" button and rely on in-app/chime Notify &amp; Seat alerts.</p>
-        </div>
-
-        <!-- Host KPI Summary Cards -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-          <div class="wm-card wm-card--dark p-4 rounded-xl">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-400">Active Waiting Parties</span>
-              <div class="w-7 h-7 rounded-lg bg-[#0B0B0B] text-[#C6F432] flex items-center justify-center border border-[#C6F432]/30">
-                <i data-lucide="users" class="w-4 h-4"></i>
-              </div>
+          <!-- Host WhatsApp Alert Number -->
+          <div class="wm-owner-card p-5 flex flex-wrap items-center gap-3">
+            <span class="wm-owner-eyebrow">Host WhatsApp Alert Number (+91)</span>
+            <div class="relative flex-shrink-0">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-xs font-bold bg-[#0B0B0B] text-[#34D399] px-1">+91</span>
+              <input type="tel" id="hostWhatsAppPhoneInput" inputmode="numeric" maxlength="10" placeholder="9XXXXXXXX" class="w-48 pl-8 pr-4 py-2 wm-owner-input text-xs">
             </div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-extrabold font-mono tabular-nums text-[#C6F432]" id="hostKpiParties">0</span>
-              <span class="text-xs text-slate-400" id="hostKpiHeads">(0 guests)</span>
-            </div>
+            <button onclick="updateHostWhatsAppPhone()" id="hostWhatsAppPhoneSaveBtn" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Save</button>
+            <button onclick="clearHostWhatsAppPhone()" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Clear</button>
+            <p class="text-xs text-slate-500">Leave blank to hide the WhatsApp "Table Ready" button and rely on in-app/chime Notify &amp; Seat alerts.</p>
           </div>
 
-          <div class="wm-card wm-card--dark p-4 rounded-xl">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-400">Current Wait Estimate</span>
-              <div class="w-7 h-7 rounded-lg bg-[#0B0B0B] text-[#C6F432] flex items-center justify-center border border-[#C6F432]/30">
-                <i data-lucide="clock" class="w-4 h-4"></i>
+          <!-- Host KPI Summary Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="wm-owner-card p-4">
+              <div class="wm-owner-kpi">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="wm-owner-kpi__label">Active Waiting Parties</span>
+                  <div class="wm-owner-kpi__icon"><i data-lucide="users" class="w-4 h-4"></i></div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span class="wm-owner-kpi__value wm-owner-kpi__accent" id="hostKpiParties">0</span>
+                  <span class="wm-owner-kpi__sub" id="hostKpiHeads">(0 guests)</span>
+                </div>
               </div>
             </div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-extrabold font-mono tabular-nums text-[#C6F432]" id="hostKpiWait">-- min</span>
-              <span class="text-xs text-slate-400" id="hostKpiCalcType">Algorithmic</span>
-            </div>
-          </div>
 
-          <div class="wm-card wm-card--dark p-4 rounded-xl">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-400">Reliability Score</span>
-              <div class="w-7 h-7 rounded-lg bg-[#0B0B0B] text-[#C6F432] flex items-center justify-center border border-[#C6F432]/30">
-                <i data-lucide="award" class="w-4 h-4"></i>
+            <div class="wm-owner-card p-4">
+              <div class="wm-owner-kpi">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="wm-owner-kpi__label">Current Wait Estimate</span>
+                  <div class="wm-owner-kpi__icon"><i data-lucide="clock" class="w-4 h-4"></i></div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span class="wm-owner-kpi__value" id="hostKpiWait">—</span>
+                  <span class="wm-owner-kpi__sub" id="hostKpiCalcType">Algorithmic</span>
+                </div>
               </div>
             </div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-extrabold font-mono tabular-nums text-[#C6F432]" id="hostKpiScore">--%</span>
-              <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-[#0B0B0B] text-[#C6F432] border border-[#C6F432]/30" id="hostKpiGrade">A</span>
-            </div>
-          </div>
 
-          <div class="wm-card wm-card--dark p-4 rounded-xl">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-400">Avg Wait Discrepancy</span>
-              <div class="w-7 h-7 rounded-lg bg-[#0B0B0B] text-[#C6F432] flex items-center justify-center border border-[#C6F432]/30">
-                <i data-lucide="activity" class="w-4 h-4"></i>
+            <div class="wm-owner-card p-4">
+              <div class="wm-owner-kpi">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="wm-owner-kpi__label">Reliability Score</span>
+                  <div class="wm-owner-kpi__icon"><i data-lucide="award" class="w-4 h-4"></i></div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span class="wm-owner-kpi__value wm-owner-kpi__accent" id="hostKpiScore">—%</span>
+                  <span class="wm-owner-kpi__sub" id="hostKpiGrade">New</span>
+                </div>
               </div>
             </div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-extrabold font-mono tabular-nums text-[#C6F432]" id="hostKpiVariance">± 0m</span>
-              <span class="text-xs text-slate-400">vs promised</span>
-            </div>
-          </div>
-        </div>
 
-        <!-- Host Wait Adjustment & Anti-Overpromising Warning -->
-        <div class="bg-[#11181A] border border-white/10 rounded-xl p-5 mb-6">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2 mb-1">
-                <span class="text-sm font-bold flex items-center gap-1.5 text-[#F59E0B]">
-                  <i data-lucide="sliders" class="w-4 h-4"></i> Wait Time Estimate Control
-                </span>
-                <span class="text-xs px-2 py-0.5 rounded bg-white/5 text-slate-400">Dynamic Anti-Overpromising Engine</span>
-              </div>
-              <p class="text-xs text-slate-400">
-                WaitMate automatically computes estimated wait based on table turnaround pace. You can manually override, but underestimating will harm your public Reliability Score!
-              </p>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <div class="flex items-center gap-2 bg-[#374151]/60 p-2 rounded-lg border border-white/10">
-                <span class="text-xs text-slate-400">Set Wait:</span>
-                <input type="number" id="hostManualWaitInput" min="0" max="180" step="5" class="w-16 px-2 py-1 bg-[#11181A] border border-white/10 rounded text-xs font-bold text-white text-center focus:outline-none focus:ring-1 focus:ring-[#C6F432] focus:border-[#C6F432]" placeholder="Auto">
-                <span class="text-xs text-slate-400">mins</span>
-                <button onclick="saveHostWaitEstimate()" class="wm-btn wm-btn--primary px-2.5 py-1 rounded text-xs font-bold transition">Apply</button>
-                <button onclick="resetHostWaitToAuto()" class="px-2.5 py-1 bg-[#374151]/60 hover:bg-[#374151]/80 text-slate-400 rounded text-xs transition" title="Revert to algorithm">Reset</button>
+            <div class="wm-owner-card p-4">
+              <div class="wm-owner-kpi">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="wm-owner-kpi__label">Avg Wait Discrepancy</span>
+                  <div class="wm-owner-kpi__icon"><i data-lucide="activity" class="w-4 h-4"></i></div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span class="wm-owner-kpi__value" id="hostKpiVariance">± 0m</span>
+                  <span class="wm-owner-kpi__sub">vs promised</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div id="hostOverrideWarning" class="hidden mt-3 p-2.5 rounded-lg bg-rose-900/20 border border-rose-500/30 text-rose-200 text-xs flex items-center gap-2">
-            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 shrink-0"></i>
-            <span><strong>Reliability Warning:</strong> You set wait to <span id="warnMins">10m</span>, but with multiple parties ahead, the real wait is estimated at <span id="warnAlgo">25m</span>. Diners will penalize this score if seated late!</span>
+          <!-- Host Wait Adjustment & Anti-Overpromising Warning -->
+          <div class="wm-owner-card p-5">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="text-sm font-bold flex items-center gap-1.5 text-[#F59E0B]">
+                    <i data-lucide="sliders" class="w-4 h-4"></i> Wait Time Estimate Control
+                  </span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10">Anti-Overpromising</span>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                  WaitMate automatically computes estimated wait based on table turnaround pace. You can manually override, but underestimating will harm your public Reliability Score!
+                </p>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 p-2 rounded-lg border border-white/10 bg-white/5">
+                  <span class="text-xs text-slate-400">Set Wait:</span>
+                  <input type="number" id="hostManualWaitInput" min="0" max="180" step="5" class="w-20 px-2 py-1.5 bg-[#0B0B0B] border border-white/10 rounded-md text-xs font-bold text-white text-center focus:outline-none focus:ring-1 focus:ring-[#C6F432] focus:border-[#C6F432]" placeholder="Auto">
+                  <span class="text-xs text-slate-400">mins</span>
+                  <button onclick="saveHostWaitEstimate()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Apply</button>
+                  <button onclick="resetHostWaitToAuto()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm" title="Revert to algorithmic">Reset</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="hostOverrideWarning" class="hidden mt-4 p-3 rounded-lg border border-rose-500/30 bg-rose-900/20 text-rose-200 text-xs flex items-center gap-3">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 shrink-0"></i>
+              <div>
+                <div class="font-semibold text-sm">Reliability Warning</div>
+                <div class="text-xs opacity-90">You set wait to <span id="warnMins" class="font-bold">10m</span>, but the algorithmic estimate is <span id="warnAlgo" class="font-bold">25m</span>. Diners may penalize your Reliability Score if seated late.</div>
+              </div>
+            </div>
           </div>
+
+          <!-- Live Queue Table -->
+          <div class="wm-owner-card overflow-hidden">
+            <div class="p-5 border-b border-white/10 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-white text-sm">Live Waitlist Queue</h3>
+                <span class="text-xs text-slate-400">Ranked by arrival / priority</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-xs text-slate-400 flex items-center gap-1">Live queue sync</span>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="wm-owner-queue-table">
+                <thead>
+                  <tr>
+                    <th class="w-20">Ticket / Rank</th>
+                    <th>Guest Info</th>
+                    <th class="w-40">Party &amp; Seating</th>
+                    <th class="w-32">Wait Progress</th>
+                    <th class="w-40">Arrival &amp; Radar</th>
+                    <th class="w-36">Customer Status</th>
+                    <th class="w-48 text-right">Host Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="hostQueueTableBody" class="divide-y divide-white/10">
+                  <!-- Rendered via JS -->
+                  <tr>
+                    <td colspan="7" class="py-12 text-center">
+                      <div class="wm-owner-empty">
+                        <div class="wm-owner-empty__icon"><i data-lucide="clock" class="w-6 h-6"></i></div>
+                        <div class="wm-owner-empty__title">Queue is clear</div>
+                        <div class="wm-owner-empty__desc">No parties are currently waiting. Walk-in guests will appear here when added.</div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
         </div>
 
-        <!-- Live Queue Table -->
-        <div class="bg-[#11181A] border border-white/10 rounded-xl overflow-hidden">
-          <div class="p-4 border-b border-white/10 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <h3 class="font-bold text-white text-sm">Live Waitlist Queue</h3>
-              <span class="text-xs text-slate-400">(Ranked by arrival / priority)</span>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-xs text-slate-400">Live queue sync</span>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="bg-[#0B0B0B]/60 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-white/10">
-                <tr>
-                  <th class="py-3 px-4">Ticket / Rank</th>
-                  <th class="py-3 px-4">Guest Info</th>
-                  <th class="py-3 px-4">Party & Seating</th>
-                  <th class="py-3 px-4">Wait Progress</th>
-                  <th class="py-3 px-4">Arrival & Near Radar</th>
-                  <th class="py-3 px-4">Customer Status</th>
-                  <th class="py-3 px-4 text-right">Host Actions</th>
-                </tr>
-              </thead>
-              <tbody id="hostQueueTableBody" class="divide-y divide-white/10">
-                <!-- Rendered via JS -->
-                <tr>
-                  <td colspan="7" class="py-8 text-center text-slate-400">Loading queue entries...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <!-- SUB-TAB 2: ADD NEW RESTAURANT ONBOARDING FORM -->
+        
         </div>
 
-      </div>
-
-      <!-- SUB-TAB 2: ADD NEW RESTAURANT ONBOARDING FORM -->
-      
       </div>
 
     </div>
@@ -817,97 +660,163 @@
     <!-- ========================================================================= -->
     <!-- INTERFACE 3: FOUNDER COMMAND CENTER (Network-wide QR posters & venue ctrl) -->
     <!-- ========================================================================= -->
-    <div id="founderInterface" class="hidden">
-      <div class="flex items-center justify-between border-b border-slate-200 mb-6 pb-2">
-        <div class="flex items-center gap-3">
-          <img src="/logo.png?v=2" alt="WaitMate" class="w-8 h-8 shrink-0 rounded object-contain" width="32" height="32">
-          <div>
-            <h2 class="font-heading font-extrabold text-lg text-slate-900">Founder Command Center</h2>
-            <p class="text-xs text-slate-600 font-medium">Network-wide venue QR posters, live queues & controls</p>
+    <div id="founderInterface" class="wm-fnd-shell" role="main" aria-label="Founder Command Center">
+      <div class="wm-fnd-appbar">
+        <div class="wm-fnd-brand">
+          <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
+          <div class="wm-fnd-brand-text">
+            <span class="wm-fnd-company">WaitMate</span>
+            <span class="wm-fnd-product">Founder Command Center</span>
           </div>
         </div>
-        <button onclick="founderDeepLinkActive = false; switchInterface('customer')" class="px-4 py-2 bg-slate-900 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition">
-          Back to Customer View
-        </button>
-      </div>
-
-      <div id="fndGlobalBannerStatus" class="mb-2 text-xs text-slate-600 font-medium"></div>
-
-      <!-- KPI Summary Cards — stack single column at 375px, lime for key numbers -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div class="wm-card wm-card--dark p-4 rounded-xl">
-          <span class="text-xs font-bold text-slate-400 uppercase block mb-1">Total Venues</span>
-          <div class="text-2xl font-extrabold font-mono tabular-nums" id="fndTotalVenues" style="color:#C6F432">0</div>
-        </div>
-        <div class="wm-card wm-card--dark p-4 rounded-xl">
-          <span class="text-xs font-bold text-slate-400 uppercase block mb-1">Venues Open Now</span>
-          <div class="text-2xl font-extrabold font-mono tabular-nums" id="fndCitiesSummary" style="color:#C6F432">0</div>
-        </div>
-        <div class="wm-card wm-card--dark p-4 rounded-xl">
-          <span class="text-xs font-bold text-slate-400 uppercase block mb-1">Waiting Diners</span>
-          <div class="text-2xl font-extrabold font-mono tabular-nums" id="fndWaitingDiners" style="color:#C6F432">0</div>
-        </div>
-        <div class="wm-card wm-card--dark p-4 rounded-xl">
-          <span class="text-xs font-bold text-slate-400 uppercase block mb-1">Avg Reliability</span>
-          <div class="text-2xl font-extrabold font-mono tabular-nums" id="fndAvgReliability" style="color:#C6F432">--%</div>
-        </div>
-      </div>
-
-      <!-- Venue Network Management -->
-      <div class="mb-6">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-0">Venue Network — Restaurants Management</h3>
-          <button onclick="openFounderAddRestaurantModal()" class="wm-btn wm-btn--primary px-3 py-1.5 rounded text-xs font-bold transition shadow-sm flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-3 h-3"></i> Add Restaurant / Food Truck
+        <div class="wm-fnd-appbar-actions">
+          <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--icon" onclick="founderDeepLinkActive = false; switchInterface('customer')" aria-label="Return to customer view">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Back to Customer View</span>
+          </button>
+          <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" onclick="openFounderChangePasswordModal()" aria-label="Change founder password">
+            Account
           </button>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 text-slate-600 font-bold uppercase text-xs border-b border-slate-200">
-              <tr>
-                <th class="py-3 px-4">Venue</th>
-                <th class="py-3 px-4">Queue</th>
-                <th class="py-3 px-4">Reliability</th>
-                <th class="py-3 px-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="fndRestaurantsTable"></tbody>
-          </table>
+      </div>
+
+      <!-- Global network banner (published by founder) -->
+      <div id="fndGlobalBannerStatus" class="wm-fnd-banner" aria-live="polite" aria-atomic="true"></div>
+
+      <!-- KPI Summary Cards -->
+      <div class="wm-fnd-kpi-grid">
+        <div class="wm-fnd-kpi">
+          <span class="wm-fnd-kpi-label">Total Venues</span>
+          <div class="wm-fnd-kpi-value" id="fndTotalVenues">0</div>
+          <div class="wm-fnd-kpi-delta" id="fndVenueCountBadge">0 venues</div>
+        </div>
+        <div class="wm-fnd-kpi">
+          <span class="wm-fnd-kpi-label">Queues Open</span>
+          <div class="wm-fnd-kpi-value" id="fndCitiesSummary">0</div>
+          <div class="wm-fnd-kpi-delta" id="fndWaitingParties">0 parties in queue</div>
+        </div>
+        <div class="wm-fnd-kpi">
+          <span class="wm-fnd-kpi-label">Waiting Diners</span>
+          <div class="wm-fnd-kpi-value" id="fndWaitingDiners">0</div>
+          <div class="wm-fnd-kpi-delta" id="fndSeatedDiners">0 seated</div>
+        </div>
+        <div class="wm-fnd-kpi">
+          <span class="wm-fnd-kpi-label">Avg Reliability</span>
+          <div class="wm-fnd-kpi-value" id="fndAvgReliability">--%</div>
+          <div class="wm-fnd-kpi-delta" id="fndWalkawaySaved">--</div>
         </div>
       </div>
 
-      <!-- Live Queue Stream -->
-      <div class="mt-8">
-        <div class="flex items-center gap-2">
-          <button onclick="founderSetQueueView('active')" id="fndQvActive" class="px-2 py-1 rounded text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">Live queues</button>
-          <button onclick="founderSetQueueView('all')" id="fndQvAll" class="px-2 py-1 rounded text-xs font-bold bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100">Include history</button>
+      <!-- ============ SECTION: RESTAURANT NETWORK ============ -->
+      <div class="wm-fnd-panel">
+        <div class="wm-fnd-panel-head">
+          <div>
+            <h3 class="wm-fnd-panel-title" aria-label="Restaurant network management">Restaurant Network</h3>
+            <p class="wm-fnd-section-sub">Manage every venue in the WaitMate Mumbai network — status, edits, and controls.</p>
+          </div>
+          <div class="wm-fnd-btn-group">
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" onclick="openFounderAddRestaurantModal()" aria-label="Add new restaurant to network">
+              <i data-lucide="plus" class="w-4 h-4"></i> Add Restaurant
+            </button>
+          </div>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 text-slate-600 font-bold uppercase text-xs border-b border-slate-200">
-              <tr>
-                <th class="py-2.5 px-4">Ticket</th>
-                <th class="py-2.5 px-4">Venue</th>
-                <th class="py-2.5 px-4">Guest</th>
-                <th class="py-2.5 px-4">Status</th>
-                <th class="py-2.5 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="fndLiveQueuesTable"></tbody>
-          </table>
+        <div class="wm-fnd-panel-body" style="padding-top: 0;">
+          <div class="wm-fnd-field" style="margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-end;">
+            <label class="wm-fnd-label" style="margin-bottom: 0; min-width: 70px;">Search</label>
+            <input type="search" id="fndNetworkSearch" class="wm-fnd-input" placeholder="Search venue, cuisine, address…" aria-label="Search restaurant network">
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--sm" onclick="fndResetNetworkSearch()" aria-label="Clear search" title="Clear search">✕</button>
+          </div>
+          <div class="wm-fnd-table-wrap">
+            <table class="wm-fnd-table">
+              <thead>
+                <tr>
+                  <th style="width: 26%;">Venue</th>
+                  <th style="width: 18%;">Type · Price</th>
+                  <th style="width: 16%;">Queue</th>
+                  <th style="width: 16%;">Reliability</th>
+                  <th style="width: 24%;" class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fndRestaurantsTable"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
-      <!-- Recent Diner Reviews -->
-      <div class="mt-8">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-0">Recent Diner Reviews</h3>
-          <button onclick="founderSeedReviews()" class="px-2.5 py-1 rounded text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 flex items-center gap-1">
-            <i data-lucide="sprout" class="w-3 h-3"></i> Demo tools
-          </button>
+      <!-- ============ SECTION: LIVE QUEUE STREAM ============ -->
+      <div class="wm-fnd-panel">
+        <div class="wm-fnd-panel-head">
+          <div>
+            <h3 class="wm-fnd-panel-title" aria-label="Live queue monitoring">Live Queue Stream</h3>
+            <p class="wm-fnd-section-sub">Every active party across all venues. Switch to history to review seated, removed, and expired tickets.</p>
+          </div>
+          <div class="wm-fnd-btn-group">
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" id="fndQvActive" onclick="founderSetQueueView('active')" aria-pressed="true">Live queues</button>
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" id="fndQvAll" onclick="founderSetQueueView('all')" aria-pressed="false">Include history</button>
+          </div>
         </div>
-        <div id="fndRecentReviewsList" class="text-xs text-slate-600 text-center py-6">No diner reviews yet</div>
-        <p class="text-xs text-slate-400 text-center mt-2">Demo tools — adds sample reviews for demo purposes.</p>
+        <div class="wm-fnd-panel-body" style="padding-top: 0;">
+          <div class="wm-fnd-table-wrap">
+            <table class="wm-fnd-table">
+              <thead>
+                <tr>
+                  <th style="width: 12%;">Ticket</th>
+                  <th style="width: 22%;">Venue</th>
+                  <th style="width: 18%;">Guest</th>
+                  <th style="width: 10%;">Party</th>
+                  <th style="width: 14%;">Status</th>
+                  <th style="width: 12%;">Joined</th>
+                  <th style="width: 12%;" class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fndLiveQueuesTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ SECTION: REVIEWS & RELIABILITY ============ -->
+      <div class="wm-fnd-panel">
+        <div class="wm-fnd-panel-head">
+          <div>
+            <h3 class="wm-fnd-panel-title" aria-label="Reviews and reliability">Reviews &amp; Reliability</h3>
+            <p class="wm-fnd-section-sub">Diner feedback network-wide. Delete or edit a review and the venue Reliability Score recalculates automatically.</p>
+          </div>
+          <div class="wm-fnd-btn-group">
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" onclick="founderSeedReviews()" aria-label="Seed sample reviews (demo)">
+              <i data-lucide="sprout" class="w-4 h-4"></i> Seed Reviews (demo)
+            </button>
+          </div>
+        </div>
+        <div class="wm-fnd-panel-body" style="padding-top: 0;">
+          <div id="fndRecentReviewsList" class="wm-fnd-empty">
+            <svg class="wm-fnd-empty-icon" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            <h3>No reviews yet</h3>
+            <p>Diner reviews appear here once guests rate their visits.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ SECTION: EXPORT & ACCOUNT ============ -->
+      <div class="wm-fnd-panel wm-fnd-panel--borderless">
+        <div class="wm-fnd-panel-body" style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start;">
+          <div>
+            <h4 class="wm-fnd-section-title" style="font-size: 15px;">Network Export</h4>
+            <p class="wm-fnd-section-sub" style="font-size: 12.5px;">Export the full network (restaurants, reliability, queue entries, reviews) as CSV for reporting.</p>
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" style="margin-top: 10px;" onclick="founderExportNetworkData()" aria-label="Export network data as CSV">
+              <i data-lucide="download" class="w-4 h-4"></i> Export CSV
+            </button>
+          </div>
+          <div>
+            <h4 class="wm-fnd-section-title" style="font-size: 15px;">Global Announcement</h4>
+            <p class="wm-fnd-section-sub" style="font-size: 12.5px;">Publish a network-wide banner shown across every venue. Leave empty to clear.</p>
+            <div class="wm-fnd-field" style="margin-bottom: 10px;">
+              <input type="text" id="fndGlobalAnnouncementInput" class="wm-fnd-input" placeholder="Enter global announcement…" aria-label="Global announcement text">
+            </div>
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" style="margin-top: 6px;" onclick="founderPublishGlobalAnnouncement()" aria-label="Publish global announcement">
+              Publish Banner
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -916,7 +825,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL 1: JOIN REMOTE QUEUE MODAL                                          -->
   <!-- ========================================================================= -->
-    <div id="joinQueueModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div id="joinQueueModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="joinModalVenueName" aria-describedby="joinModalAddress">
     <div class="modal-backdrop fixed inset-0" onclick="closeJoinModal()"></div>
     <div class="modal-content relative bg-[#FAFAF7] border border-[#E5E7EB] text-[#0B0B0B] w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden z-10">
       
@@ -928,7 +837,7 @@
           <p id="joinModalAddress" class="text-xs text-[#6B7280]">Linking Road, Bandra West, Mumbai</p>
           <p id="joinModalAnnouncement" class="text-xs font-medium text-[#6B7280] mt-1.5 bg-[#F3F4F6] border border-[#E5E7EB] rounded-lg px-3 py-1 hidden inline-flex items-center gap-1.5"></p>
         </div>
-        <button onclick="closeJoinModal()" class="text-[#6B7280] hover:text-[#0B0B0B] p-1 rounded-lg">
+        <button type="button" onclick="closeJoinModal()" class="text-[#6B7280] hover:text-[#0B0B0B] p-1 rounded-lg" aria-label="Close join queue dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -964,7 +873,7 @@
         <!-- Party Size -->
         <div>
           <label class="block text-xs font-bold text-[#6B7280] mb-2">Party size</label>
-          <div class="grid grid-cols-6 gap-2" id="joinPartySizeGrid">
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2" id="joinPartySizeGrid">
             <button type="button" onclick="setPartySize(1)" class="wm-chip cursor-pointer text-xs font-bold" data-size="1">1</button>
             <button type="button" onclick="setPartySize(2)" class="wm-chip--active text-xs font-bold" data-size="2">2</button>
             <button type="button" onclick="setPartySize(3)" class="wm-chip cursor-pointer text-xs font-bold" data-size="3">3</button>
@@ -1043,11 +952,11 @@
 
 <!-- MODAL: CUSTOMER WHATSAPP PHONE CAPTURE (Landing → Customer transition)    -->
   <!-- ========================================================================= -->
-  <div id="customerPhoneModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+  <div id="customerPhoneModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="customerPhoneModalTitle">
     <div class="modal-backdrop fixed inset-0" onclick="closeCustomerPhoneModal()"></div>
     <div class="modal-content relative bg-slate-900 border border-white/15 text-slate-100 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden z-10">
       <div class="bg-slate-900/80 border-b border-white/10 p-6">
-        <h3 class="text-lg font-heading font-bold text-white mb-2">Enter Your WhatsApp Number for Live Table Alerts</h3>
+        <h3 id="customerPhoneModalTitle" class="text-lg font-heading font-bold text-white mb-2">Enter Your WhatsApp Number for Live Table Alerts</h3>
         <p class="text-sm text-slate-400 leading-relaxed mb-4">Enter your 10-digit Indian mobile number (+91) to unlock your live digital pass and receive instant table alerts.</p>
       </div>
       <form id="customerPhoneForm" onsubmit="submitCustomerPhone(event)" class="p-6 space-y-4">
@@ -1070,7 +979,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL 2: LIVE DIGITAL QUEUE TICKET PASS & TRACKER                         -->
   <!-- ========================================================================= -->
-  <div id="ticketModal" class="fixed inset-0 z-50 hidden flex pointer-events-none items-start sm:items-center justify-center overflow-y-auto overflow-x-visible py-6 px-3 sm:py-10 sm:px-4">
+  <div id="ticketModal" class="fixed inset-0 z-50 hidden flex pointer-events-none items-start sm:items-center justify-center overflow-y-auto overflow-x-visible py-6 px-3 sm:py-10 sm:px-4" role="dialog" aria-modal="true" aria-labelledby="ticketVenueName">
     <div class="modal-backdrop fixed inset-0" onclick="closeTicketModal()"></div>
     <div class="modal-content relative w-full max-w-[420px] mx-auto z-10">
       
@@ -1088,7 +997,7 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-white live-pulse"></span>
                   LIVE QUEUE PASS
                 </span>
-                <button onclick="closeTicketModal()" class="text-slate-400 hover:text-white p-1">
+                <button type="button" onclick="closeTicketModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close ticket dialog">
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
@@ -1142,22 +1051,22 @@
               </div>
 
               <!-- Timeline Stepper -->
-              <div class="grid grid-cols-4 gap-1 text-xs font-semibold text-slate-400 pt-2 border-t border-white/20">
-                <div class="text-center" id="step1">
+              <div class="grid grid-cols-4 gap-1 text-xs font-semibold text-slate-400 pt-2 border-t border-white/20 ticket-stepper">
+                <div class="text-center step-cell" id="step1">
                   <div class="w-5 h-5 mx-auto rounded-full bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)] flex items-center justify-center mb-1 font-bold">✓</div>
-                  <span>Joined</span>
+                  <span class="step-label">Joined</span>
                 </div>
-                <div class="text-center" id="step2">
+                <div class="text-center step-cell" id="step2">
                   <div class="w-5 h-5 mx-auto rounded-full bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)] flex items-center justify-center mb-1 font-bold" id="step2Icon">✓</div>
-                  <span>In Queue</span>
+                  <span class="step-label">In Queue</span>
                 </div>
-                <div class="text-center" id="step3">
+                <div class="text-center step-cell" id="step3">
                   <div class="w-5 h-5 mx-auto rounded-full bg-white/10 text-slate-500 flex items-center justify-center mb-1" id="step3Icon">3</div>
-                  <span>Table Ready</span>
+                  <span class="step-label">Table Ready</span>
                 </div>
-                <div class="text-center" id="step4">
+                <div class="text-center step-cell" id="step4">
                   <div class="w-5 h-5 mx-auto rounded-full bg-white/10 text-slate-500 flex items-center justify-center mb-1" id="step4Icon">4</div>
-                  <span>Seated</span>
+                  <span class="step-label">Seated</span>
                 </div>
               </div>
 
@@ -1293,7 +1202,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL 2B: LIVE FRIEND PASS TRACKER (Read-only shared pass view)           -->
   <!-- ========================================================================= -->
-  <div id="friendPassModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+  <div id="friendPassModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="friendPassVenueName">
     <div class="modal-backdrop fixed inset-0" onclick="closeFriendPassModal()"></div>
     <div class="modal-content relative bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-10">
       
@@ -1307,7 +1216,7 @@
             <p id="friendPassVenueAddress" class="text-xs text-slate-300">Mumbai</p>
           </div>
         </div>
-        <button onclick="closeFriendPassModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close">
+        <button type="button" onclick="closeFriendPassModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close friend pass tracker">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -1406,7 +1315,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL 3: RELIABILITY AUDIT DEEP-DIVE                                      -->
   <!-- ========================================================================= -->
-  <div id="reliabilityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+  <div id="reliabilityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="relModalVenueName" aria-describedby="reliabilityModalDesc">
     <div class="modal-backdrop fixed inset-0" onclick="closeReliabilityModal()"></div>
     <div class="modal-content relative bg-slate-900 border border-white/15 text-slate-100 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden z-10 max-h-[90dvh] flex flex-col">
       
@@ -1417,9 +1326,9 @@
             <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> WaitMate Reliability Audit™
           </span>
           <h3 id="relModalVenueName" class="text-xl font-heading font-bold text-white mt-1">The Rameshwaram Cafe</h3>
-          <p class="text-xs text-slate-400">How estimated wait times compare with diner feedback (sample data)</p>
+          <p id="reliabilityModalDesc" class="text-xs text-slate-400">How estimated wait times compare with diner feedback (sample data)</p>
         </div>
-        <button onclick="closeReliabilityModal()" class="text-slate-400 hover:text-white p-1">
+        <button type="button" onclick="closeReliabilityModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close reliability audit dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -1547,14 +1456,14 @@
   <!-- ========================================================================= -->
   <!-- MODAL 4: POST-SEATING DINER ACCURACY VERIFICATION                         -->
   <!-- ========================================================================= -->
-  <div id="feedbackModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+  <div id="feedbackModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
     <div class="modal-backdrop fixed inset-0"></div>
     <div class="modal-content relative bg-slate-900 border border-white/15 text-slate-100 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden z-10">
       <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-5 text-center">
         <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2 text-2xl">
           🎉
         </div>
-        <h3 class="text-lg font-heading font-bold">You've Been Seated!</h3>
+        <h3 id="feedbackModalTitle" class="text-lg font-heading font-bold">You've Been Seated!</h3>
         <p class="text-xs text-emerald-100">Help the community improve the Reliability Score with your feedback</p>
       </div>
 
@@ -1628,32 +1537,32 @@
   <!-- ========================================================================= -->
   <!-- MODAL 5: HOST STAND ADD WALK-IN GUEST                                     -->
   <!-- ========================================================================= -->
-  <div id="walkinModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+  <div id="walkinModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="walkinModalTitle">
     <div class="modal-backdrop fixed inset-0" onclick="closeWalkinModal()"></div>
-    <div class="modal-content relative bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-10">
-      <div class="bg-slate-900 text-[var(--wm-text-primary)] p-5 flex items-center justify-between">
+    <div class="modal-content relative bg-[#11181A] w-full max-w-md rounded-2xl shadow-2xl border border-white/10 overflow-hidden z-10 text-slate-100">
+      <div class="bg-slate-900 text-white p-5 flex items-center justify-between">
         <div>
           <h3 class="text-base font-heading font-bold text-white">Add Walk-in to Queue</h3>
-          <p class="text-xs text-[#475569]">Guest at host stand</p>
+          <p class="text-xs text-slate-400">Guest at host stand</p>
         </div>
-        <button onclick="closeWalkinModal()" class="text-slate-400 hover:text-white p-1">
+        <button type="button" onclick="closeWalkinModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close walk-in dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <form id="walkinForm" onsubmit="submitWalkin(event)" class="p-6 space-y-4">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Customer / Party Name *</label>
-          <input type="text" id="walkinName" required placeholder="Rohan Verma" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none">
+          <label class="block text-xs font-bold text-slate-400 mb-1">Customer / Party Name *</label>
+          <input type="text" id="walkinName" required placeholder="Rohan Verma" class="w-full px-3 py-2 bg-[#0B0B0B]/60 border border-white/10 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-orange-500 focus:outline-none">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Party Size *</label>
-            <input type="number" id="walkinPartySize" min="1" max="20" value="2" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold focus:ring-2 focus:ring-orange-500 focus:outline-none">
+            <label class="block text-xs font-bold text-slate-400 mb-1">Party Size *</label>
+            <input type="number" id="walkinPartySize" min="1" max="20" value="2" required class="w-full px-3 py-2 bg-[#0B0B0B]/60 border border-white/10 rounded-lg text-xs font-bold text-slate-200 focus:ring-2 focus:ring-orange-500 focus:outline-none">
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Seating Pref</label>
-            <select id="walkinSeatingPref" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none">
+            <label class="block text-xs font-bold text-slate-400 mb-1">Seating Pref</label>
+            <select id="walkinSeatingPref" class="w-full px-3 py-2 bg-[#0B0B0B]/60 border border-white/10 rounded-lg text-xs text-slate-200 focus:ring-2 focus:ring-orange-500 focus:outline-none">
               <option value="First Available">First Available</option>
               <option value="Family AC Section">Family AC Section</option>
               <option value="Outdoor / Standing">Outdoor / Standing</option>
@@ -1672,22 +1581,22 @@
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
   <!-- Venue QR Code Poster Modal -->
-  <div id="venueQrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+  <div id="venueQrModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="qrModalVenueName">
+    <div class="bg-[#11181A] rounded-2xl border border-white/10 shadow-2xl max-w-md w-full p-6 space-y-4 text-slate-100">
       <div class="flex items-center justify-between">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200">Venue QR Poster</span>
-          <h3 id="qrModalVenueName" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Britannia & Co. Restaurant</h3>
-          <p id="qrModalVenueAddress" class="text-xs text-slate-600">Wakefield House, Ballard Estate, Fort, Mumbai</p>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-400 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/20">Venue QR Poster</span>
+          <h3 id="qrModalVenueName" class="font-heading font-extrabold text-lg text-white mt-1">Britannia & Co. Restaurant</h3>
+          <p id="qrModalVenueAddress" class="text-xs text-slate-400">Wakefield House, Ballard Estate, Fort, Mumbai</p>
         </div>
-        <button type="button" onclick="closeVenueQrModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeVenueQrModal()" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close QR poster">✕</button>
       </div>
       <div class="flex flex-col items-center gap-3 py-4">
-        <div id="venueQrCodeCanvas" class="w-60 h-60 border border-slate-200 rounded-lg bg-white flex items-center justify-center shadow-sm"></div>
-        <p id="qrModalDirectUrl" class="text-xs text-slate-600 text-center break-all font-mono">https://waitmate.in/?venue=rest-1</p>
+        <div id="venueQrCodeCanvas" class="w-60 h-60 border border-white/10 rounded-lg bg-[#0B0B0B]/60 flex items-center justify-center shadow-sm"></div>
+        <p id="qrModalDirectUrl" class="text-xs text-slate-400 text-center break-all font-mono">https://waitmate.in/?venue=rest-1</p>
         <div class="flex gap-2 w-full flex-wrap">
-          <button onclick="copyVenueQrLink()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold transition min-w-[90px]">Copy Link</button>
-          <button onclick="downloadVenueQrPng()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition min-w-[90px]">Download Printable QR (PNG)</button>
+          <button onclick="copyVenueQrLink()" class="flex-1 py-2 bg-white/10 hover:bg-white/20 text-slate-300 rounded-lg text-xs font-bold transition min-w-[90px]">Copy Link</button>
+          <button onclick="downloadVenueQrPng()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition min-w-[110px]">Download Printable QR (PNG)</button>
           <button onclick="window.print()" class="flex-1 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition min-w-[110px]">Print / Save Poster</button>
         </div>
       </div>
@@ -1695,39 +1604,39 @@
   </div>
 
   <!-- Owner Change Password Modal -->
-  <div id="ownerChangePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+  <div id="ownerChangePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ownerChangePwdModalTitle">
+    <div class="bg-[#11181A] rounded-2xl border border-white/10 shadow-2xl max-w-md w-full p-6 space-y-4 text-slate-100">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <img src="/logo.png?v=2" alt="WaitMate" class="w-6 h-6 shrink-0 rounded object-contain" width="24" height="24">
           <span class="text-xs font-bold uppercase tracking-wider text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">Owner Access</span>
-          <h3 id="ownerChangePwdModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Change Dashboard Password</h3>
+          <h3 id="ownerChangePwdModalTitle" class="font-heading font-extrabold text-lg text-white mt-1">Change Dashboard Password</h3>
         </div>
-        <button type="button" onclick="closeOwnerChangePasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeOwnerChangePasswordModal()" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close change password dialog">✕</button>
       </div>
-      <p id="ownerChangePwdModalSub" class="text-xs text-slate-600">Enter your current password and a new password (min 8 characters) to update your restaurant dashboard password.</p>
+      <p id="ownerChangePwdModalSub" class="text-xs text-slate-400">Enter your current password and a new password (min 8 characters) to update your restaurant dashboard password.</p>
       <form id="ownerChangePwdForm" onsubmit="submitOwnerChangePassword(event)" class="space-y-3">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Current Password</label>
+          <label class="block text-xs font-bold text-slate-400 mb-1">Current Password</label>
           <div class="relative">
-            <input type="password" id="ownerCurrentPwdInput" required placeholder="Enter current password" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
+            <input type="password" id="ownerCurrentPwdInput" required placeholder="Enter current password" class="w-full px-3.5 py-2.5 bg-[#0B0B0B]/60 border border-white/10 rounded-xl text-sm text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
             <button type="button" onclick="togglePasswordVisibility('ownerCurrentPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">New Password (min 8 chars)</label>
+          <label class="block text-xs font-bold text-slate-400 mb-1">New Password (min 8 chars)</label>
           <div class="relative">
-            <input type="password" id="ownerNewPwdInput" required minlength="8" placeholder="Enter new password" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
+            <input type="password" id="ownerNewPwdInput" required minlength="8" placeholder="Enter new password" class="w-full px-3.5 py-2.5 bg-[#0B0B0B]/60 border border-white/10 rounded-xl text-sm text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
             <button type="button" onclick="togglePasswordVisibility('ownerNewPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
-        <p id="ownerChangePwdError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+        <p id="ownerChangePwdError" class="hidden text-xs font-semibold text-rose-400 bg-rose-900/20 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeOwnerChangePasswordModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" onclick="closeOwnerChangePasswordModal()" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="ownerChangePwdSubmitBtn" class="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-sm transition">Update Password</button>
         </div>
       </form>
@@ -1735,7 +1644,7 @@
   </div>
 
   <!-- Founder Reset Password Modal -->
-  <div id="founderResetPasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="founderResetPasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="founderResetPwdModalTitle">
     <div class="wm-card rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -1743,7 +1652,7 @@
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Action</span>
           <h3 id="founderResetPwdModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Reset Restaurant Password</h3>
         </div>
-        <button type="button" onclick="closeFounderResetPasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeFounderResetPasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close reset password dialog">✕</button>
       </div>
       <p id="founderResetPwdModalSub" class="text-xs text-slate-600">Enter a new password (min 8 characters) for the restaurant dashboard. This will immediately replace the existing password.</p>
       <form id="founderResetPwdForm" onsubmit="submitFounderResetPassword(event)" class="space-y-3">
@@ -1767,60 +1676,60 @@
   </div>
 
   <!-- Owner Password Verification Modal -->
-  <div id="ownerPasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+  <div id="ownerPasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ownerPwdModalTitle">
+    <div class="bg-[#11181A] rounded-2xl border border-white/10 shadow-2xl max-w-md w-full p-6 space-y-4 text-slate-100">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <img src="/logo.png?v=2" alt="WaitMate" class="w-6 h-6 shrink-0 rounded object-contain" width="24" height="24">
           <span class="text-xs font-bold uppercase tracking-wider text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">Owner Access</span>
-          <h3 id="ownerPwdModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Unlock Restaurant Dashboard</h3>
+          <h3 id="ownerPwdModalTitle" class="font-heading font-extrabold text-lg text-white mt-1">Unlock Restaurant Dashboard</h3>
         </div>
-        <button type="button" onclick="closeOwnerPasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeOwnerPasswordModal()" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close unlock dashboard dialog">✕</button>
       </div>
-      <p id="ownerPwdModalSub" class="text-xs text-slate-600">Enter the owner dashboard password to view and manage live queue data.</p>
+      <p id="ownerPwdModalSub" class="text-xs text-slate-400">Enter the owner dashboard password to view and manage live queue data.</p>
       <form id="ownerPwdForm" onsubmit="submitOwnerPassword(event)" class="space-y-3">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Dashboard Password</label>
+          <label class="block text-xs font-bold text-slate-400 mb-1">Dashboard Password</label>
           <div class="relative">
-            <input type="password" id="ownerPwdInput" required placeholder="Enter restaurant password" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
-            <button type="button" onclick="togglePasswordVisibility('ownerPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
+            <input type="password" id="ownerPwdInput" required placeholder="Enter restaurant password" class="w-full px-3.5 py-2.5 bg-[#0B0B0B]/60 border border-white/10 rounded-xl text-sm text-slate-200 focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
+            <button type="button" onclick="togglePasswordVisibility('ownerPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Host WhatsApp Alert Number (+91, Optional)</label>
+          <label class="block text-xs font-bold text-slate-400 mb-1">Host WhatsApp Alert Number (+91, Optional)</label>
           <div class="relative">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-xs font-bold text-slate-500">+91</span>
-            <input type="tel" id="ownerPhoneInput" inputmode="numeric" maxlength="10" placeholder="9XXXXXXXX" class="w-full pl-8 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-xs font-bold text-slate-400">+91</span>
+            <input type="tel" id="ownerPhoneInput" inputmode="numeric" maxlength="10" placeholder="9XXXXXXXX" class="w-full pl-8 pr-4 py-2.5 bg-[#0B0B0B]/60 border border-white/10 rounded-xl text-sm text-slate-200 focus:ring-2 focus:ring-orange-500 focus:outline-none">
           </div>
-          <p class="text-xs text-slate-500 mt-1">Optional: Enter an active 10-digit Indian mobile number to enable 1-tap WhatsApp Ready alerts for this shift, or leave blank to use on-screen alerts only.</p>
+          <p class="text-xs text-slate-400 mt-1">Optional: Enter an active 10-digit Indian mobile number to enable 1-tap WhatsApp Ready alerts for this shift, or leave blank to use on-screen alerts only.</p>
         </div>
-        <p id="ownerPwdError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+        <p id="ownerPwdError" class="hidden text-xs font-semibold text-rose-400 bg-rose-900/20 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeOwnerPasswordModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" onclick="closeOwnerPasswordModal()" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="ownerPwdSubmitBtn" class="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-sm transition">Unlock Dashboard</button>
         </div>
       </form>
     </div>
   </div>
   <!-- Founder Login Modal (Secret Master Password) -->
-  <div id="founderLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="founderLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="founderLoginModalTitle">
     <div class="wm-card rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <img src="/logo.png?v=2" alt="WaitMate" class="w-6 h-6 shrink-0 rounded object-contain" width="24" height="24">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Access</span>
-          <h3 class="font-heading font-extrabold text-lg text-slate-900 mt-1">Founder Command Center</h3>
+          <h3 id="founderLoginModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Founder Command Center</h3>
         </div>
-        <button type="button" onclick="closeFounderLoginModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeFounderLoginModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close founder login dialog">✕</button>
       </div>
-      <p class="text-xs text-slate-600">Restricted area. Enter the Founder Master Password to access the network command center.</p>
+      <p class="text-xs text-slate-600">Restricted area. Enter the Founder password to access the network command center.</p>
       <form id="founderLoginForm" onsubmit="submitFounderLogin(event)" class="space-y-3">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Founder Master Password</label>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Founder Password</label>
           <div class="relative">
-            <input type="password" id="founderLoginInput" required placeholder="Enter Founder Master Password" autocomplete="off" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
+            <input type="password" id="founderLoginInput" required placeholder="Enter Founder password" autocomplete="off" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
             <button type="button" onclick="togglePasswordVisibility('founderLoginInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
@@ -1836,15 +1745,15 @@
   </div>
 
   <!-- Founder Change Password Modal -->
-  <div id="founderChangePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="founderChangePasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="founderChangePwdModalTitle">
     <div class="wm-card rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <img src="/logo.png?v=2" alt="WaitMate" class="w-6 h-6 shrink-0 rounded object-contain" width="24" height="24">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Access</span>
-          <h3 class="font-heading font-extrabold text-lg text-slate-900 mt-1">Change Founder Password</h3>
+          <h3 id="founderChangePwdModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Change Founder Password</h3>
         </div>
-        <button type="button" onclick="closeFounderChangePasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeFounderChangePasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close change founder password dialog">✕</button>
       </div>
       <p class="text-xs text-slate-500">Enter your current Founder password and a new password (min 8 characters) to update your command center master password.</p>
       <form id="founderChangePwdForm" onsubmit="submitFounderChangePassword(event)" class="space-y-3">
@@ -1876,14 +1785,14 @@
   </div>
 
   <!-- Founder Add New Restaurant Modal -->
-  <div id="founderAddRestaurantModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div id="founderAddRestaurantModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="founderAddRestaurantModalTitle">
     <div class="wm-card rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Action</span>
           <h3 class="font-heading font-extrabold text-lg text-slate-900 mt-1">Add New Restaurant to Mumbai Network</h3>
         </div>
-        <button type="button" onclick="closeFounderAddRestaurantModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeFounderAddRestaurantModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close add restaurant dialog">✕</button>
       </div>
       <p class="text-xs text-slate-500">Create a new live venue on WaitMate Mumbai. It appears across customer discovery, owner dashboards, and the founder command center with its own QR code, password lock, and dynamic wait algorithm.</p>
       <form id="founderAddRestaurantForm" onsubmit="submitFounderAddRestaurant(event)" class="space-y-3">
@@ -1969,7 +1878,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-2">Active Meal Windows *</label>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
             <label class="meal-checkbox flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition">
               <input type="checkbox" name="fndNewMealTime" value="Breakfast" class="rounded text-slate-600 focus:ring-slate-600">
               <span class="text-xs font-semibold leading-tight">🍳 Breakfast</span>
@@ -2002,14 +1911,14 @@
   </div>
 
   <!-- Founder Edit Restaurant Modal (Edit any venue's details) -->
-  <div id="founderEditRestaurantModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div id="founderEditRestaurantModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="fndEditModalTitle">
     <div class="wm-card rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Action</span>
           <h3 id="fndEditModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Edit Restaurant</h3>
         </div>
-        <button type="button" onclick="closeFounderEditRestaurantModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        <button type="button" onclick="closeFounderEditRestaurantModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close edit restaurant dialog">✕</button>
       </div>
       <p class="text-xs text-slate-500">Update any venue detail. Changes persist to the network and reflect live across customer discovery and Host Stands.</p>
       <form id="founderEditRestaurantForm" onsubmit="submitFounderEditRestaurant(event)" class="space-y-3">
@@ -2087,7 +1996,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-2">Active Meal Windows *</label>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
             <label class="meal-checkbox flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition">
               <input type="checkbox" name="fndEditMealTime" value="Breakfast" class="rounded text-slate-600 focus:ring-slate-600">
               <span class="text-xs font-semibold leading-tight">🍳 Breakfast</span>
@@ -2137,7 +2046,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: HOW WAIT TIMES WORK (ETA vs RELIABILITY)                            -->
   <!-- ========================================================================= -->
-  <div id="waitInfoModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="waitInfoModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="waitInfoModalTitle">
     <div class="modal-backdrop fixed inset-0" onclick="closeWaitInfoModal()"></div>
     <div class="modal-content relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-10">
       <div class="bg-slate-900 text-white p-5 flex items-start justify-between shrink-0">
@@ -2145,9 +2054,9 @@
           <span class="text-orange-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
             <i data-lucide="info" class="w-3.5 h-3.5"></i> How Wait Times Work
           </span>
-          <h3 class="text-xl font-heading font-bold text-white mt-1">ETA vs Reliability</h3>
+          <h3 id="waitInfoModalTitle" class="text-xl font-heading font-bold text-white mt-1">ETA vs Reliability</h3>
         </div>
-        <button onclick="closeWaitInfoModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close">
+        <button type="button" onclick="closeWaitInfoModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close wait info dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
