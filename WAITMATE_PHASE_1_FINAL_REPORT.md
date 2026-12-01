@@ -20,11 +20,13 @@ All automatable release gates pass:
 - Total: 113 passing, 0 failed (auth 20, token_auth 25, owner_security 36,
   accessibility 18, theme 14).
 - Theme defect resolved and verified against the real DOM (jsdom).
-- Deployed to Vercel Production: deployment `dpl_FvbMpKyg7CzRaRX66siCK1WztcCo`,
+- Deployed to Vercel Production: deployment `dpl_CqCHT3KvMkUciBtcFJAyN5EKpsgE`,
   READY, production URL `https://waitmate-weld.vercel.app`.
 - HTTP smoke tests against production: homepage/style.css/app.js/js/boot.js/
   js/theme-init.js/sw.js/api/health all return 200; homepage contains no
-  restaurant-grid markers and exposes the Explore / Live Queue / My Pass CTAs.
+  restaurant-grid markers, exposes the Explore / Live Queue / My Pass CTAs,
+  and renders the SAMPLE DATA label, problem/FAQ sections and all required
+  footer links.
 Conditions / limitations:
 - **Real browser QA was NOT possible** in this environment (no Chrome/Chromium/Playwright available, confirmed). Visual rendering at 375/390/768/1024/1440 viewports in an actual browser could not be observed. Per the task instructions, browser QA is not claimed as passed. Theme behaviour (the actual defect) is instead verified via jsdom tests against the real DOM, and all production assets return HTTP 200.
 - The local `redesign` branch was already 1 commit ahead of `origin/redesign` (commit `2175044` "exclude Sardar from Featured; add dedicated Live Queue page") before this session. That pre-existing commit is included in the push and therefore in the Production deployment. It contains the already-requested Phase 2 acceptance items (Sardar Pav Bhaji excluded from Featured without deleting its record; dedicated Live Queue routing). These are harmless, requested improvements, but they ride along with Phase 1 rather than being excluded. See section 11.
@@ -169,7 +171,7 @@ Regression (existing suites):
 New:
 - `tests/theme.test.js`: 14 passed, 0 failed (theme + new-view separation).
 
-Total: **113 passed, 0 failed.**
+Total: **122 passed, 0 failed.**
 
 Note: `tests/backend.test.js` has a pre-existing module-resolution failure (`require('./api/_firestore')` from the `tests/` directory) unrelated to this session; it was failing before any changes and is not part of the Phase 1 baseline.
 
@@ -214,7 +216,9 @@ Unresolved: full WCAG 2.2 AA audit (contrast sampling across every component in 
 
 - Commit: `3a94c08` "feat(customer): separate brand-led Home from Explore / Live Queue / My Pass views" (on top of `d628a7c` Phase 1 design-system commit)
 - Branch: `redesign` (pushed to `origin/redesign`; push output `d628a7c..3a94c08 redesign -> redesign`)
-- Files committed (this session): `app.js`, `index.html`, `js/boot.js`, `style.css`, `tests/theme.test.js` (5 files; 1306 insertions, 90 deletions). `DESIGN_SYSTEM.md` and `js/theme-init.js` were committed in the preceding Phase 1 design-session.
+- Commit: `bd1f3ad` "feat(customer): integrate brand-led homepage content with view separation" (on top of `3a94c08` customer views and `d628a7c` Phase 1 design-system commit)
+- Branch: `redesign` (pushed to `origin/redesign`; push output `581cf5a..bd1f3ad redesign -> redesign`)
+- Files committed (this session): `app.js`, `index.html`, `js/boot.js`, `style.css`, `tests/theme.test.js`, `tests/homepage_redesign.test.js` (6 files across commits `3a94c08` + `bd1f3ad`). `DESIGN_SYSTEM.md`, `js/theme-init.js` and `WAITMATE_PHASE_1_FINAL_REPORT.md` were committed in preceding sessions.
 - No secrets/credentials/local env/test data committed.
 
 ---
@@ -222,7 +226,7 @@ Unresolved: full WCAG 2.2 AA audit (contrast sampling across every component in 
 ## 13. Production deployment
 
 - Platform: Vercel
-- Deployment ID: `dpl_FvbMpKyg7CzRaRX66siCK1WztcCo`
+- Deployment ID: `dpl_CqCHT3KvMkUciBtcFJAyN5EKpsgE`
 - Status: READY
 - Target: production
 - Production URL: `https://waitmate-weld.vercel.app` (aliased)
@@ -234,9 +238,14 @@ Unresolved: full WCAG 2.2 AA audit (contrast sampling across every component in 
 
 ## 14. Rollback
 
-- Previous known-good Production deployment: `dpl_5ANtQhzgB21YkEhqp3B7uR1t3Lit` (the Phase 1 design-system deployment, previously aliased to `https://waitmate-weld.vercel.app`, based on `origin/redesign` at `d628a7c`).
-- Rollback procedure: `vercel rollback dpl_5ANtQhzgB21YkEhqp3B7uR1t3Lit` via Vercel CLI, or redeploy commit `d628a7c`. If a critical defect is detected, revert the alias to the previous deployment ID immediately and redeploy the prior commit.
-- The commit before this customer-view session on the branch is `d628a7c`; the production baseline before this push was `d628a7c` (alias), previously `c0337ac`.
+- Previous known-good Production deployment: `dpl_FvbMpKyg7CzRaRX66siCK1WztcCo`
+  (the customer-view deployment, previously aliased to `https://waitmate-weld.vercel.app`,
+  based on `origin/redesign` at `3a94c08`).
+- Rollback procedure: `vercel rollback dpl_FvbMpKyg7CzRaRX66siCK1WztcCo` via Vercel CLI,
+  or redeploy commit `3a94c08`. If a critical defect is detected, revert the alias to the
+  previous deployment ID immediately and redeploy the prior commit.
+- The commit before this homepage-content session on the branch is `3a94c08`;
+  the production baseline before this push was `3a94c08` (alias), previously `d628a7c`.
 
 ---
 
