@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "build": "node --check app.js && node --check sw.js && node --check qrcode.js && node --check api/_firestore.js && node --check \"api/[...path].js\" && echo \"WaitMate build OK\"",
+    "build": "node --check app.js && node --check sw.js && node --check qrcode.js && node --check js/boot.js && node --check api/_firestore.js && node --check \"api/[...path].js\" && echo \"WaitMate build OK\"",
     "test": "echo \"No tests configured\""
   },
   "dependencies": {
