@@ -6,8 +6,10 @@
 // real restaurants, and deletes everything it creates (even on failure).
 
 const crypto = require("crypto");
-const { setDocument, deleteDocument, getDocument } = require("./api/_firestore");
-const handler = require("./api/[...path].js");
+const firestore = require("../api/_firestore");
+const { setDocument, deleteDocument, getDocument } = firestore;
+firestore.enableMemoryFallback(); // test-only in-memory store; no production Firestore
+const handler = require("../api/[...path].js");
 
 const HOST_PW = "zz-test-backend-pw-12345678";
 const REST_ID = "zz-test-waitmate-backend";

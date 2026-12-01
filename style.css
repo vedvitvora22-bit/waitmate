@@ -1471,6 +1471,9 @@ html[data-theme="light"] #ownerPasswordModal .modal-content .bg-red-50 {
   --hp-space-12: var(--wm-space-12);
   --hp-space-16: var(--wm-space-16);
   --hp-space-20: var(--wm-space-16);
+  --hp-space-24: 96px;
+  --hp-space-7: var(--wm-space-5);
+  --hp-fg-secondary: var(--wm-fg-secondary);
   --hp-radius-md: var(--wm-radius-md);
   --hp-radius-lg: var(--wm-radius-lg);
   --hp-radius-xl: var(--wm-radius-xl);
@@ -1479,6 +1482,11 @@ html[data-theme="light"] #ownerPasswordModal .modal-content .bg-red-50 {
   --hp-font-sans: var(--wm-font-sans);
   --hp-font-heading: var(--wm-font-serif);
   --hp-container: 1200px;
+}
+
+::selection {
+  background: var(--wm-bg-accent);
+  color: var(--wm-accent-fg);
 }
 
 /* ---- Homepage header & navigation ---- */
@@ -1549,9 +1557,9 @@ html[data-theme="light"] #ownerPasswordModal .modal-content .bg-red-50 {
   color: var(--hp-accent-fg);
   border: 1px solid var(--hp-accent);
   border-radius: var(--hp-radius-md);
-  font-size: var(--hp-text-sm);
-  font-weight: 600;
-  padding: 0.5rem 1.25rem;
+  font-size: var(--hp-text-base);
+  font-weight: 700;
+  padding: 0.85rem 1.75rem;
   text-decoration: none;
   transition: background-color var(--wm-transition-base), border-color var(--wm-transition-base), transform var(--wm-transition-fast);
 }
@@ -1727,8 +1735,6 @@ html[data-theme="light"] #ownerPasswordModal .modal-content .bg-red-50 {
 .hp-hero-cta .hp-btn-primary {
   width: 100%;
   max-width: 26rem;
-  padding: 0.95rem 1.5rem;
-  font-size: var(--hp-text-base);
 }
 .hp-hero-cta .hp-link {
   font-size: var(--hp-text-sm);
@@ -3662,32 +3668,39 @@ html[data-theme="light"] .wm-btn--primary-on-light:hover {
 }
 
 /* =========================================================================
-   WaitMate Hospitality Pulse — Restaurant Owner Design System (Phase 8B)
-   Additive only: all classes use the wm-owner- prefix. No existing selectors
-   are modified. These styles apply exclusively to #ownerInterface and its
-   modals, keeping Customer and Founder workstreams unaffected.
+   WaitMate Restaurant Owner Design System (Phase 3 Redesign)
+   Brand palette: warm ivory, charcoal, terracotta, muted olive
+   Editorial headings: DM Serif Display; interface/body: DM Sans
    ========================================================================= */
 
 :root {
-  --wm-owner-bg: #060913;
-  --wm-owner-card: #0f172a;
-  --wm-owner-elevated: #11182a;
-  --wm-owner-surface: #1e293b;
-  --wm-owner-border: #1e293b;
-  --wm-owner-border-hover: #334155;
-  --wm-owner-accent: #C6F432;
-  --wm-owner-accent-fg: #0B0B0B;
-  --wm-owner-accent-hover: #B4E81E;
-  --wm-owner-text-primary: #ffffff;
-  --wm-owner-text-secondary: #cbd5e1;
-  --wm-owner-text-muted: #94a3b8;
-  --wm-owner-text-inverse: #0B0B0B;
-  --wm-owner-status-ready: #10b981;
-  --wm-owner-status-near: #f97316;
-  --wm-owner-status-late: #ef4444;
-  --wm-owner-status-expired: #64748b;
-  --wm-owner-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --wm-owner-shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.45);
+  /* Owner page background — warm deep charcoal (dark default) */
+  --wm-owner-bg: #1A1816;
+  --wm-owner-card: #23201C;
+  --wm-owner-elevated: #2A2622;
+  --wm-owner-surface: #33302A;
+  --wm-owner-border: #3D3832;
+  --wm-owner-border-hover: #5A5145;
+  /* Primary accent: terracotta */
+  --wm-owner-accent: #B65F43;
+  --wm-owner-accent-fg: #F3EFE6;
+  --wm-owner-accent-hover: #C97A5A;
+  --wm-owner-accent-sub: rgba(182, 95, 67, 0.15);
+  /* Secondary: muted olive */
+  --wm-owner-secondary: #788064;
+  --wm-owner-secondary-hover: #8C9676;
+  /* Text */
+  --wm-owner-text-primary: #F3EFE6;
+  --wm-owner-text-secondary: #C9C2B6;
+  --wm-owner-text-muted: #8E8676;
+  --wm-owner-text-inverse: #1A1816;
+  /* Status (never colour alone — icon + text) */
+  --wm-owner-status-ready: #5C7A5A;
+  --wm-owner-status-near: #B88A5C;
+  --wm-owner-status-late: #B5433C;
+  --wm-owner-status-expired: #8E8676;
+  --wm-owner-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --wm-owner-shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.55);
   --wm-owner-radius-md: 10px;
   --wm-owner-radius-lg: 16px;
   --wm-owner-radius-xl: 24px;
@@ -3701,16 +3714,26 @@ html[data-theme="light"] .wm-btn--primary-on-light:hover {
 }
 
 html[data-theme="light"] {
-  --wm-owner-bg: #f8fafc;
-  --wm-owner-card: #ffffff;
-  --wm-owner-elevated: #f1f5f9;
-  --wm-owner-surface: #e2e8f0;
-  --wm-owner-border: #cbd5e1;
-  --wm-owner-border-hover: #94a3b8;
-  --wm-owner-text-primary: #0f172a;
-  --wm-owner-text-secondary: #334155;
-  --wm-owner-text-muted: #64748b;
-  --wm-owner-text-inverse: #ffffff;
+  --wm-owner-bg: #F5F1E9;
+  --wm-owner-card: #FFFFFF;
+  --wm-owner-elevated: #F7F3EC;
+  --wm-owner-surface: #EDE3D2;
+  --wm-owner-border: #D8D2C4;
+  --wm-owner-border-hover: #BFB6A4;
+  --wm-owner-accent: #B65F43;
+  --wm-owner-accent-fg: #FFFFFF;
+  --wm-owner-accent-hover: #A44E35;
+  --wm-owner-accent-sub: rgba(182, 95, 67, 0.10);
+  --wm-owner-secondary: #788064;
+  --wm-owner-secondary-hover: #6E765A;
+  --wm-owner-text-primary: #24251F;
+  --wm-owner-text-secondary: #5A564A;
+  --wm-owner-text-muted: #8A8476;
+  --wm-owner-text-inverse: #FFFFFF;
+  --wm-owner-status-ready: #5C7A5A;
+  --wm-owner-status-near: #B88A5C;
+  --wm-owner-status-late: #B5433C;
+  --wm-owner-status-expired: #8A8476;
 }
 
 /* ── Page & Layout ────────────────────────────────────────────────────── */
@@ -3779,8 +3802,8 @@ html[data-theme="light"] .wm-owner-card--elevated {
 .wm-owner-btn--primary {
   background-color: var(--wm-owner-accent);
   color: var(--wm-owner-accent-fg);
-  border: 1px solid #0B0B0B;
-  box-shadow: 0 0 0 0 rgba(198, 244, 50, 0);
+  border: 1px solid var(--wm-owner-accent);
+  box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
 }
 .wm-owner-btn--primary:hover:not(:disabled) {
   background-color: var(--wm-owner-accent-hover);
@@ -3800,10 +3823,10 @@ html[data-theme="light"] .wm-owner-card--elevated {
 .wm-owner-btn--danger {
   background-color: transparent;
   color: var(--wm-owner-status-late);
-  border: 1px solid rgba(239, 68, 68, 0.30);
+  border: 1px solid rgba(181, 67, 60, 0.30);
 }
 .wm-owner-btn--danger:hover:not(:disabled) {
-  background-color: rgba(239, 68, 68, 0.10);
+  background-color: rgba(181, 67, 60, 0.10);
   border-color: var(--wm-owner-status-late);
 }
 .wm-owner-btn--ghost {
@@ -3845,7 +3868,7 @@ html[data-theme="light"] .wm-owner-card--elevated {
 .wm-owner-input::placeholder { color: var(--wm-owner-text-muted); opacity: 1; }
 .wm-owner-input:focus {
   border-color: var(--wm-owner-accent);
-  box-shadow: 0 0 0 3px rgba(198, 244, 50, 0.15);
+  box-shadow: 0 0 0 3px rgba(182, 95, 67, 0.15);
 }
 .wm-owner-input:focus-visible {
   outline: 2px solid var(--wm-owner-accent);
@@ -3855,7 +3878,7 @@ html[data-theme="light"] .wm-owner-card--elevated {
   border-color: var(--wm-owner-status-late);
 }
 .wm-owner-input--error:focus {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+  box-shadow: 0 0 0 3px rgba(181, 67, 60, 0.15);
 }
 .wm-owner-input--sm {
   font-size: var(--wm-text-xs);
@@ -4352,43 +4375,46 @@ html[data-theme="light"] .wm-owner-modal__footer {
 
 
 /* =========================================================================
-   WaitMate Founder — Hospitality Pulse Admin
-   Founder-specific components (wm-fnd- prefix).
-   Additive only: shared wm-* components, typography, buttons, modals and
-   themes are left untouched for Phase 8D integration.
+   WaitMate Founder — Command Center (Phase 3 Redesign)
+   Brand palette: warm ivory, charcoal, terracotta, muted olive
+   Analytical, premium, information-dense but never overloaded
    ========================================================================= */
 
 /* ---- Founder design tokens (extend Hospitality Pulse) ---- */
 :root {
-  --wm-fnd-bg-page: #0B0B0B;
-  --wm-fnd-bg-panel: #FFFFFF;
-  --wm-fnd-bg-panel-alt: #F7F8FA;
-  --wm-fnd-ink: #0F172A;
-  --wm-fnd-ink-muted: #6B7280;
-  --wm-fnd-ink-sub: #9CA3AF;
-  --wm-fnd-border: #E5E7EB;
-  --wm-fnd-border-strong: #CBD5E1;
-  --wm-fnd-ring: rgba(198, 244, 50, 0.35);
-  --wm-fnd-accent: #C6F432;
-  --wm-fnd-accent-fg: #0B0B0B;
+  --wm-fnd-bg-page: #1A1816;
+  --wm-fnd-bg-panel: #23201C;
+  --wm-fnd-bg-panel-alt: #2A2622;
+  --wm-fnd-ink: #F3EFE6;
+  --wm-fnd-ink-muted: #8E8676;
+  --wm-fnd-ink-sub: #A9A294;
+  --wm-fnd-border: #3D3832;
+  --wm-fnd-border-strong: #5A5145;
+  --wm-fnd-ring: rgba(182, 95, 67, 0.35);
+  --wm-fnd-accent: #B65F43;
+  --wm-fnd-accent-fg: #F3EFE6;
+  --wm-fnd-secondary: #788064;
+  --wm-fnd-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --wm-fnd-shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.55);
   --wm-fnd-radius: 14px;
   --wm-fnd-radius-sm: 8px;
-  --wm-fnd-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.06);
-  --wm-fnd-shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.10);
   --wm-fnd-space-3: 12px;
   --wm-fnd-space-4: 16px;
   --wm-fnd-space-6: 24px;
 }
 
 html[data-theme="light"] {
-  --wm-fnd-bg-page: #FFFFFF;
+  --wm-fnd-bg-page: #F5F1E9;
   --wm-fnd-bg-panel: #FFFFFF;
-  --wm-fnd-bg-panel-alt: #F7F8FA;
-  --wm-fnd-ink: #0F172A;
-  --wm-fnd-ink-muted: #6B7280;
-  --wm-fnd-ink-sub: #9CA3AF;
-  --wm-fnd-border: #CBD5E1;
-  --wm-fnd-border-strong: #94A3B8;
+  --wm-fnd-bg-panel-alt: #F7F3EC;
+  --wm-fnd-ink: #24251F;
+  --wm-fnd-ink-muted: #8A8476;
+  --wm-fnd-ink-sub: #5A564A;
+  --wm-fnd-border: #D8D2C4;
+  --wm-fnd-border-strong: #BFB6A4;
+  --wm-fnd-accent: #B65F43;
+  --wm-fnd-accent-fg: #FFFFFF;
+  --wm-fnd-secondary: #788064;
 }
 
 /* ---- Shell & app bar ---- */
@@ -4558,8 +4584,8 @@ html[data-theme="light"] .wm-fnd-appbar {
   color: var(--wm-fnd-ink-muted);
 }
 
-.wm-fnd-kpi .wm-fnd-kpi-delta.up { color: #047857; }
-.wm-fnd-kpi .wm-fnd-kpi-delta.down { color: #BE123C; }
+.wm-fnd-kpi .wm-fnd-kpi-delta.up { color: var(--wm-fnd-status-ready, var(--wm-owner-status-ready)); }
+.wm-fnd-kpi .wm-fnd-kpi-delta.down { color: var(--wm-fnd-status-late, var(--wm-owner-status-late)); }
 
 .wm-fnd-kpi .wm-fnd-kpi-accent {
   position: absolute;
@@ -5293,10 +5319,6 @@ html[data-theme="light"] .hp-slide-copy { color: var(--wm-fg-secondary); }
   flex-wrap: wrap;
   align-items: center;
 }
-.hp-slide-cta .hp-btn-primary {
-  padding: 0.9rem 1.75rem;
-  font-size: var(--hp-text-base);
-}
 html[data-theme="light"] .hp-slide-cta .hp-btn-primary {
   background-color: var(--wm-bg-accent) !important;
   color: var(--wm-fg-secondary-on-accent) !important;
@@ -5540,8 +5562,6 @@ html[data-theme="light"] .hp-problem-body h3 { color: var(--wm-fg-primary); }
 html[data-theme="light"] .hp-problem-body p { color: var(--wm-fg-secondary); }
 @media (min-width: 768px) {
   .hp-problem-grid { grid-template-columns: repeat(2, 1fr); }
-  .hp-problem-item:nth-child(2) { margin-top: -2rem; }
-  .hp-problem-item:nth-child(4) { margin-top: 2rem; }
 }
 
 /* --- SECTION 3: OUR SOLUTION --- */
@@ -5739,18 +5759,8 @@ html[data-theme="light"] .hp-benefit h4 { color: var(--wm-fg-primary); }
   line-height: 1.7;
   color: var(--wm-fg-secondary);
   margin: 0;
-  position: relative;
-  z-index: 2;
 }
 html[data-theme="light"] .hp-benefit p { color: var(--wm-fg-secondary); }
-.hp-benefit::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 80% -10%, rgba(182, 95, 67, 0.06), transparent 45%);
-  pointer-events: none;
-  z-index: 1;
-}
 @media (min-width: 768px) {
   .hp-benefits-grid { grid-template-columns: repeat(3, 1fr); }
 }
@@ -6010,10 +6020,6 @@ html[data-theme="light"] .hp-cta { background-color: var(--wm-bg-page); color: v
   margin: 0 0 var(--hp-space-6) 0;
 }
 html[data-theme="light"] .hp-cta-headline { color: var(--wm-fg-primary); }
-.hp-cta .hp-btn-primary {
-  padding: 1rem 2rem;
-  font-size: var(--hp-text-base);
-}
 html[data-theme="light"] .hp-cta .hp-btn-primary {
   background-color: var(--wm-bg-accent) !important;
   color: var(--wm-fg-secondary-on-accent) !important;

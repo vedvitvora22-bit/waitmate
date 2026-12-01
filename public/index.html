@@ -73,7 +73,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen block antialiased selection:bg-orange-600 selection:text-white overflow-x-hidden" style="font-family:Plus Jakarta Sans,sans-serif">
+<body class="min-h-screen block antialiased overflow-x-hidden">
 
   <!-- App Launch Splash Screen (fast 0.5s brand load — no blocking overlays after this) -->
   <div id="splashScreen" class="splash-overlay" aria-live="polite" aria-busy="true" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:#0f172a; color:#ffffff;">
@@ -83,7 +83,7 @@
         <span class="splash-title" style="color:#ffffff !important;">Wait<span class="splash-title-accent" style="color:#10b981 !important;">Mate</span></span>
         <span class="splash-badge">INDIA</span>
       </div>
-      <p class="splash-tagline" style="color:#cbd5e1 !important;">Less waiting, smarter dining.</p>
+      <p class="splash-tagline" style="color:#cbd5e1 !important;">Dine smarter. Enjoy more.</p>
       <div class="splash-loader" aria-hidden="true">
         <span class="splash-loader-dot"></span>
         <span class="splash-loader-dot"></span>
@@ -121,7 +121,7 @@
         <a href="#" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;" class="hp-nav-link">For Restaurants</a>
       </nav>
       <div class="hp-actions">
-        <button id="landingThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
+        <button id="landingThemeToggle" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
           <svg id="landingThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
           <svg id="landingThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
         </button>
@@ -264,7 +264,7 @@
             <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded object-contain" width="28" height="28">
             <span class="hp-wordmark">WaitMate</span>
           </div>
-          <p class="hp-footer-tagline">Smarter <span class="hp-accent">restaurant queues</span>, happier dining.</p>
+          <p class="hp-footer-tagline">Dine smarter. Enjoy more.</p>
         </div>
         <div class="hp-footer-links">
           <a href="#live-queue" class="hp-footer-link" onclick="event.preventDefault(); openLiveQueue(); return false;">Live Queue</a>
@@ -301,7 +301,7 @@
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-pulse"></span>
               <span id="customerPhoneText" class="text-slate-100">📱 +91 99999 99999</span>
             </div>
-            <button id="customerThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
+            <button id="customerThemeToggle" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
               <svg id="customerThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               <svg id="customerThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
             </button>

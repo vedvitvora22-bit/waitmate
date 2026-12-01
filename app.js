@@ -1269,11 +1269,26 @@ function toggleHomepageFaq(btn) {
   item.setAttribute('data-open', String(next));
   btn.setAttribute('aria-expanded', String(next));
   const panel = item.querySelector('.hp-faq-panel');
-  if (panel) {
+    if (panel) {
     if (next) panel.removeAttribute('hidden');
     else panel.setAttribute('hidden', '');
   }
 }
+
+// FAQ accordion wiring — attached from the external script because the page
+// CSP (script-src 'self' https:, no 'unsafe-inline') blocks the inline
+// onclick="toggleHomepageFaq(this)" handler attributes on the FAQ buttons,
+// which is why clicking the FAQs did nothing in a real browser.
+// toggleHomepageFaq remains the shared controller; Enter/Space work natively
+// because the FAQ controls are <button type="button"> elements.
+(function () {
+  document.querySelectorAll('.hp-faq-button').forEach(function (btn) {
+    btn.addEventListener('click', function (event) {
+      event.preventDefault();
+      toggleHomepageFaq(btn);
+    });
+  });
+})();
 
 // ---------------------------------------------------------------------------
 // Hero slideshow — interactive above-the-fold brand experience.
@@ -1667,7 +1682,7 @@ function closeShareView() {
 // modes; only the icon swaps (Sun = dark active -> switch to light, Moon =
 // light active -> switch to dark).
 // =========================================================================
-const THEME_VIEWS = ['#landingView', '#customerView', '#ownerInterface', '#founderInterface'];
+const THEME_VIEWS = ['#landingView', '#customerView', '#ownerInterface', '#founderInterface', '#queueView', '#mypassView'];
 
 // Every theme toggle button in the product, keyed by the id of its sun/moon icons.
 // Adding a new toggle (owner, founder, ...) here keeps one coherent controller
@@ -1751,6 +1766,22 @@ function syncThemeIcons(isLight) {
   syncThemeIcons(isLight);
   setThemeToggleLabel(isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode');
 } catch(e){} })();
+
+// Theme toggle click wiring — attached from the external script because the
+// page CSP (script-src 'self' https:, no 'unsafe-inline') blocks the inline
+// onclick="toggleLandingTheme()" handler attributes on every theme toggle
+// button, which is why the light/dark toggle did nothing in a real browser.
+// toggleLandingTheme remains the single coherent controller (THEME_TOGGLES).
+(function () {
+  THEME_TOGGLES.forEach(function (t) {
+    var btn = document.getElementById(t.btn);
+    if (!btn) return;
+    btn.addEventListener('click', function (event) {
+      event.preventDefault();
+      toggleLandingTheme();
+    });
+  });
+})();
 
 function syncFounderThemeDataTheme() {
   var founderEl = document.getElementById('founderInterface') || document.getElementById('founderView');

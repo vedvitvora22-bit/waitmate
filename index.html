@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="WaitMate — Dine smarter. Enjoy more. Discover restaurants, understand the wait, and join queues remotely from your phone.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' https:; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https:; font-src 'self' https: data:;">
   <title>WaitMate India 🇮🇳 • Restaurant Queues & Reliability — Demo</title>
   <link rel="icon" href="/logo.png?v=2" type="image/png">
@@ -73,7 +74,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="min-h-screen block antialiased selection:bg-orange-600 selection:text-white overflow-x-hidden">
+<body class="min-h-screen block antialiased overflow-x-hidden">
 
   <!-- App Launch Splash Screen (fast 0.5s brand load — no blocking overlays after this) -->
   <div id="splashScreen" class="splash-overlay" aria-live="polite" aria-busy="true" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:#0f172a; color:#ffffff;">
@@ -122,7 +123,7 @@
         <a href="#" class="hp-nav-link" onclick="event.preventDefault(); openMyPass(); closeMobileMenu(); return false;">My Pass</a>
       </nav>
       <div class="hp-actions">
-        <button id="landingThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
+        <button id="landingThemeToggle" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
           <svg id="landingThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
           <svg id="landingThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
         </button>
@@ -143,7 +144,7 @@
         <div class="hp-slide-overlay"></div>
         <div class="hp-slide-content hp-layout-centered">
           <p class="hp-slide-eyebrow">The brand</p>
-          <h2 class="hp-slide-headline">Dine smarter.<br>Enjoy more.</h2>
+          <h1 class="hp-slide-headline">Dine smarter.<br>Enjoy more.</h1>
           <p class="hp-slide-copy">Honest waits, a pass in your pocket, and more time at the table — before you even step out.</p>
           <div class="hp-slide-cta">
             <button class="hp-btn-primary" onclick="event.preventDefault(); hpSlideshow.pause(); openExplore(); return false;">Explore Restaurants</button>
@@ -452,7 +453,8 @@
       </div>
       <div class="hp-faq-list">
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-1" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-1">
+
             What is WaitMate?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -461,7 +463,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-2" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-2">
+
             Is WaitMate free for customers?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -470,7 +473,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-3" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-3">
+
             Can I join a restaurant queue remotely?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -479,7 +483,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-4" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-4">
+
             Do all restaurants support remote joining?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -488,7 +493,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-5" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-5">
+
             How accurate are waiting-time estimates?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -497,7 +503,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-6" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-6">
+
             What happens after I join a queue?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -506,7 +513,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-7" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-7">
+
             Can I track my queue pass?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -515,7 +523,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-8" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-8">
+
             What if I am running late?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -524,7 +533,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-9" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-9">
+
             Can I cancel my queue entry?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -533,7 +543,8 @@
           </div>
         </div>
         <div class="hp-faq-item" data-open="false">
-          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-10" onclick="toggleHomepageFaq(this)">
+          <button class="hp-faq-button" type="button" aria-expanded="false" aria-controls="faq-10">
+
             How can my restaurant join WaitMate?
             <span class="hp-faq-icon" aria-hidden="true">+</span>
           </button>
@@ -613,7 +624,7 @@
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-pulse"></span>
               <span id="customerPhoneText" class="text-slate-100">📱 +91 99999 99999</span>
             </div>
-            <button id="customerThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
+            <button id="customerThemeToggle" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
               <svg id="customerThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               <svg id="customerThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
             </button>
@@ -729,7 +740,7 @@
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-pulse"></span>
               <span id="queuePhoneText" class="text-slate-100">📱 +91 99999 99999</span>
             </div>
-            <button id="queueThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
+            <button id="queueThemeToggle" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
               <svg id="queueThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               <svg id="queueThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
             </button>
@@ -815,7 +826,7 @@
             <span class="wm-sample-label" aria-hidden="true">SAMPLE DATA</span>
           </a>
           <div class="wm-cust-actions">
-            <button id="mypassThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
+            <button id="mypassThemeToggle" aria-label="Switch theme" title="Switch theme" class="wm-cust-btn-icon">
               <svg id="mypassThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               <svg id="mypassThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
             </button>
@@ -929,7 +940,7 @@
             <p class="text-xs text-slate-400">Walk-in &amp; remote • Seat controls • Announcements</p>
           </div>
         </div>
-        <button id="ownerThemeToggle" onclick="toggleLandingTheme()" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
+        <button id="ownerThemeToggle" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
           <svg id="ownerThemeIconSun" class="w-5 h-5" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
           <svg id="ownerThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
         </button>
@@ -1199,7 +1210,7 @@
           <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" onclick="openFounderChangePasswordModal()" aria-label="Change founder password">
             Account
           </button>
-          <button id="founderThemeToggle" type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--icon" onclick="toggleLandingTheme()" aria-label="Switch to Light Mode" title="Switch to Light Mode">
+          <button id="founderThemeToggle" type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--icon" aria-label="Switch to Light Mode" title="Switch to Light Mode">
             <svg id="founderThemeIconSun" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
             <svg id="founderThemeIconMoon" class="hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
             <span class="sr-only">Switch theme</span>
