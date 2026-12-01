@@ -3278,6 +3278,388 @@ html[data-theme="light"] .wm-cust-pass-bar {
    End of Phase 8A Customer Design System
    ========================================================================= */
 
+/* =========================================================================
+   Phase 2 — Customer View Theme Consistency
+   Customer view containers (#customerView, #queueView, #mypassView) previously
+   used hardcoded bg-[#FAFAF7] text-[#0B0B0B] which broke the dark theme.
+   These rules apply the WaitMate design tokens so all customer screens switch
+   correctly between light and dark themes.
+   ========================================================================= */
+
+#customerView,
+#queueView,
+#mypassView {
+  background-color: var(--wm-bg-page) !important;
+  color: var(--wm-fg-primary) !important;
+}
+
+html[data-theme="light"] #customerView,
+html[data-theme="light"] #queueView,
+html[data-theme="light"] #mypassView {
+  background-color: var(--wm-bg-page) !important;
+  color: var(--wm-fg-primary) !important;
+}
+
+/* Customer header: token-based background and border */
+#customerView .wm-cust-header,
+#queueView .wm-cust-header,
+#mypassView .wm-cust-header {
+  background: var(--wm-bg-overlay) !important;
+  border-bottom-color: var(--wm-border) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-header,
+html[data-theme="light"] #queueView .wm-cust-header,
+html[data-theme="light"] #mypassView .wm-cust-header {
+  background: rgba(245, 241, 233, 0.7) !important;
+  border-bottom-color: var(--wm-border) !important;
+}
+
+/* Customer section headings and labels — inherit theme foreground */
+#customerView .wm-cust-card-title,
+#queueView .wm-cust-card-title,
+#mypassView .wm-cust-card-title {
+  color: var(--wm-fg-primary) !important;
+}
+#customerView .wm-cust-metric-label,
+#queueView .wm-cust-metric-label,
+#mypassView .wm-cust-metric-label {
+  color: var(--wm-fg-muted) !important;
+}
+#customerView .wm-cust-metric-value,
+#queueView .wm-cust-metric-value,
+#mypassView .wm-cust-metric-value {
+  color: var(--wm-fg-primary) !important;
+}
+
+/* Customer card media placeholder — token-based */
+#customerView .wm-cust-card-media,
+#queueView .wm-cust-card-media,
+#mypassView .wm-cust-card-media {
+  background-color: var(--wm-bg-surface-alt) !important;
+}
+
+/* Primary CTA buttons in customer views — WaitMate terracotta */
+#customerView .wm-cust-btn--primary,
+#queueView .wm-cust-btn--primary,
+#mypassView .wm-cust-btn--primary {
+  background-color: var(--wm-bg-accent) !important;
+  color: var(--wm-fg-secondary-on-accent) !important;
+  border-color: var(--wm-bg-accent) !important;
+  box-shadow: none !important;
+}
+#customerView .wm-cust-btn--primary:hover,
+#queueView .wm-cust-btn--primary:hover,
+#mypassView .wm-cust-btn--primary:hover {
+  background-color: var(--wm-bg-accent-hover) !important;
+  border-color: var(--wm-bg-accent-hover) !important;
+}
+
+/* Secondary/ghost buttons in customer views — token-based */
+#customerView .wm-cust-btn--secondary,
+#queueView .wm-cust-btn--secondary,
+#mypassView .wm-cust-btn--secondary {
+  background-color: transparent !important;
+  color: var(--wm-fg-primary) !important;
+  border-color: var(--wm-border) !important;
+}
+#customerView .wm-cust-btn--secondary:hover,
+#queueView .wm-cust-btn--secondary:hover,
+#mypassView .wm-cust-btn--secondary:hover {
+  background-color: var(--wm-bg-surface-alt) !important;
+}
+
+/* Customer status badges — WaitMate semantic palette */
+#customerView .wm-cust-status--ready,
+#queueView .wm-cust-status--ready,
+#mypassView .wm-cust-status--ready {
+  background: var(--wm-status-success-subtle) !important;
+  color: var(--wm-status-success) !important;
+  border-color: var(--wm-status-success) !important;
+}
+#customerView .wm-cust-status--waiting,
+#queueView .wm-cust-status--waiting,
+#mypassView .wm-cust-status--waiting {
+  background: var(--wm-status-info-subtle) !important;
+  color: var(--wm-fg-muted) !important;
+  border-color: var(--wm-border) !important;
+}
+#customerView .wm-cust-status--near,
+#queueView .wm-cust-status--near,
+#mypassView .wm-cust-status--near {
+  background: var(--wm-status-warning-subtle) !important;
+  color: var(--wm-status-warning) !important;
+  border-color: var(--wm-status-warning) !important;
+}
+#customerView .wm-cust-status--expired,
+#queueView .wm-cust-status--expired,
+#mypassView .wm-cust-status--expired {
+  background: var(--wm-status-error-subtle) !important;
+  color: var(--wm-status-error) !important;
+  border-color: var(--wm-border-strong) !important;
+}
+#customerView .wm-cust-status--seated,
+#queueView .wm-cust-status--seated,
+#mypassView .wm-cust-status--seated {
+  background: var(--wm-status-success-subtle) !important;
+  color: var(--wm-status-success) !important;
+  border-color: var(--wm-status-success) !important;
+}
+#customerView .wm-cust-status--open,
+#queueView .wm-cust-status--open,
+#mypassView .wm-cust-status--open {
+  background: var(--wm-bg-accent-subtle) !important;
+  color: var(--wm-bg-accent) !important;
+  border-color: var(--wm-border-accent) !important;
+}
+#customerView .wm-cust-status--closed,
+#queueView .wm-cust-status--closed,
+#mypassView .wm-cust-status--closed {
+  background: var(--wm-status-info-subtle) !important;
+  color: var(--wm-fg-muted) !important;
+  border-color: var(--wm-border) !important;
+}
+
+/* Customer pills — token-based */
+#customerView .wm-cust-pill,
+#queueView .wm-cust-pill,
+#mypassView .wm-cust-pill {
+  background: var(--wm-bg-surface-alt) !important;
+  color: var(--wm-fg-secondary) !important;
+  border-color: var(--wm-border) !important;
+}
+#customerView .wm-cust-pill--active,
+#queueView .wm-cust-pill--active,
+#mypassView .wm-cust-pill--active {
+  background: var(--wm-bg-page) !important;
+  color: var(--wm-fg-inverse) !important;
+  border-color: var(--wm-border-strong) !important;
+}
+
+/* Customer chips — token-based */
+#customerView .wm-cust-chip,
+#queueView .wm-cust-chip,
+#mypassView .wm-cust-chip {
+  background: var(--wm-bg-surface-alt) !important;
+  color: var(--wm-fg-secondary) !important;
+  border-color: var(--wm-border) !important;
+}
+#customerView .wm-cust-chip--active,
+#queueView .wm-cust-chip--active,
+#mypassView .wm-cust-chip--active {
+  background: var(--wm-bg-accent) !important;
+  color: var(--wm-fg-secondary-on-accent) !important;
+  border-color: var(--wm-bg-accent) !important;
+}
+
+/* Customer modal — token-based surfaces */
+#customerView .wm-cust-modal,
+#queueView .wm-cust-modal,
+#mypassView .wm-cust-modal {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-primary) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-modal,
+html[data-theme="light"] #queueView .wm-cust-modal,
+html[data-theme="light"] #mypassView .wm-cust-modal {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-primary) !important;
+}
+
+#customerView .wm-cust-modal-header,
+#queueView .wm-cust-modal-header,
+#mypassView .wm-cust-modal-header {
+  background: var(--wm-bg-surface-alt) !important;
+  border-bottom-color: var(--wm-border) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-modal-header,
+html[data-theme="light"] #queueView .wm-cust-modal-header,
+html[data-theme="light"] #mypassView .wm-cust-modal-header {
+  background: var(--wm-bg-surface-alt) !important;
+  border-bottom-color: var(--wm-border) !important;
+}
+
+#customerView .wm-cust-modal-footer,
+#queueView .wm-cust-modal-footer,
+#mypassView .wm-cust-modal-footer {
+  background: var(--wm-bg-surface-alt) !important;
+  border-top-color: var(--wm-border) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-modal-footer,
+html[data-theme="light"] #queueView .wm-cust-modal-footer,
+html[data-theme="light"] #mypassView .wm-cust-modal-footer {
+  background: var(--wm-bg-surface-alt) !important;
+  border-top-color: var(--wm-border) !important;
+}
+
+/* Customer inputs — token-based */
+#customerView .wm-cust-input,
+#queueView .wm-cust-input,
+#mypassView .wm-cust-input {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-primary) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-input,
+html[data-theme="light"] #queueView .wm-cust-input,
+html[data-theme="light"] #mypassView .wm-cust-input {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-primary) !important;
+}
+#customerView .wm-cust-input::placeholder,
+#queueView .wm-cust-input::placeholder,
+#mypassView .wm-cust-input::placeholder {
+  color: var(--wm-fg-placeholder) !important;
+}
+
+/* Customer empty / loading / error states — token-based */
+#customerView .wm-cust-empty-icon,
+#queueView .wm-cust-empty-icon,
+#mypassView .wm-cust-empty-icon {
+  background: var(--wm-bg-surface-alt) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-muted) !important;
+}
+#customerView .wm-cust-empty-title,
+#queueView .wm-cust-empty-title,
+#mypassView .wm-cust-empty-title {
+  color: var(--wm-fg-primary) !important;
+}
+#customerView .wm-cust-empty-desc,
+#queueView .wm-cust-empty-desc,
+#mypassView .wm-cust-empty-desc {
+  color: var(--wm-fg-secondary) !important;
+}
+#customerView .wm-cust-loading,
+#queueView .wm-cust-loading,
+#mypassView .wm-cust-loading {
+  color: var(--wm-fg-muted) !important;
+}
+#customerView .wm-cust-loading-spinner,
+#queueView .wm-cust-loading-spinner,
+#mypassView .wm-cust-loading-spinner {
+  border-color: var(--wm-border) !important;
+  border-top-color: var(--wm-bg-accent) !important;
+}
+#customerView .wm-cust-error,
+#queueView .wm-cust-error,
+#mypassView .wm-cust-error {
+  background: var(--wm-status-error-subtle) !important;
+  border-color: var(--wm-status-error) !important;
+  color: var(--wm-status-error) !important;
+}
+
+/* Customer pass bar — token-based */
+#customerView .wm-cust-pass-bar,
+#queueView .wm-cust-pass-bar,
+#mypassView .wm-cust-pass-bar {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-primary) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-pass-bar,
+html[data-theme="light"] #queueView .wm-cust-pass-bar,
+html[data-theme="light"] #mypassView .wm-cust-pass-bar {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-primary) !important;
+}
+
+/* Customer toast — token-based */
+#customerView .wm-cust-toast--success,
+#queueView .wm-cust-toast--success,
+#mypassView .wm-cust-toast--success {
+  background: var(--wm-status-success) !important;
+  color: #FFFFFF !important;
+}
+#customerView .wm-cust-toast--error,
+#queueView .wm-cust-toast--error,
+#mypassView .wm-cust-toast--error {
+  background: var(--wm-status-error) !important;
+  color: #FFFFFF !important;
+}
+#customerView .wm-cust-toast--info,
+#queueView .wm-cust-toast--info,
+#mypassView .wm-cust-toast--info {
+  background: var(--wm-bg-overlay) !important;
+  color: var(--wm-fg-primary) !important;
+}
+
+/* Customer mobile nav — token-based */
+#customerView .wm-cust-nav-mobile,
+#queueView .wm-cust-nav-mobile,
+#mypassView .wm-cust-nav-mobile {
+  background: var(--wm-bg-page) !important;
+  border-bottom-color: var(--wm-border) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-nav-mobile,
+html[data-theme="light"] #queueView .wm-cust-nav-mobile,
+html[data-theme="light"] #mypassView .wm-cust-nav-mobile {
+  background: var(--wm-bg-page) !important;
+  border-bottom-color: var(--wm-border) !important;
+}
+#customerView .wm-cust-nav-mobile a,
+#queueView .wm-cust-nav-mobile a,
+#mypassView .wm-cust-nav-mobile a {
+  color: var(--wm-fg-secondary) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-nav-mobile a,
+html[data-theme="light"] #queueView .wm-cust-nav-mobile a,
+html[data-theme="light"] #mypassView .wm-cust-nav-mobile a {
+  color: var(--wm-fg-secondary) !important;
+}
+#customerView .wm-cust-nav-mobile a:hover,
+#queueView .wm-cust-nav-mobile a:hover,
+#mypassView .wm-cust-nav-mobile a:hover {
+  color: var(--wm-fg-primary) !important;
+  background-color: var(--wm-bg-accent-subtle) !important;
+}
+
+/* Customer icon buttons — token-based */
+#customerView .wm-cust-btn-icon,
+#queueView .wm-cust-btn-icon,
+#mypassView .wm-cust-btn-icon {
+  border-color: rgba(255,255,255,0.18) !important;
+  background: rgba(0,0,0,0.4) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] #customerView .wm-cust-btn-icon,
+html[data-theme="light"] #queueView .wm-cust-btn-icon,
+html[data-theme="light"] #mypassView .wm-cust-btn-icon {
+  border-color: rgba(0,0,0,0.12) !important;
+  background: rgba(0,0,0,0.05) !important;
+  color: var(--wm-fg-primary) !important;
+}
+
+/* Customer modal close — token-based */
+#customerView .wm-cust-modal-close,
+#queueView .wm-cust-modal-close,
+#mypassView .wm-cust-modal-close {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-secondary) !important;
+}
+html[data-theme="light"] #customerView .wm-cust-modal-close,
+html[data-theme="light"] #queueView .wm-cust-modal-close,
+html[data-theme="light"] #mypassView .wm-cust-modal-close {
+  background: var(--wm-bg-surface) !important;
+  border-color: var(--wm-border) !important;
+  color: var(--wm-fg-secondary) !important;
+}
+
+/* Primary-on-light button fix: in light theme the dark background/text
+   would collide (both ivory). Use terracotta fill with inverse text instead. */
+html[data-theme="light"] .wm-btn--primary-on-light {
+  background-color: var(--wm-bg-accent) !important;
+  color: var(--wm-fg-secondary-on-accent) !important;
+  border-color: var(--wm-bg-accent) !important;
+}
+html[data-theme="light"] .wm-btn--primary-on-light:hover {
+  background-color: var(--wm-bg-accent-hover) !important;
+  border-color: var(--wm-bg-accent-hover) !important;
+}
 
 /* =========================================================================
    WaitMate Hospitality Pulse — Restaurant Owner Design System (Phase 8B)
@@ -4782,12 +5164,327 @@ html[data-theme="light"] .hp-hero-cta .hp-btn-primary:hover {
   outline: 2px solid var(--hp-accent);
   outline-offset: 2px;
 }
+
+/* =========================================================================
+   Hero slideshow — interactive above-the-fold brand experience
+   ========================================================================= */
+.hp-hero-slideshow {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--wm-bg-page);
+  color: var(--wm-fg-primary);
+}
+html[data-theme="light"] .hp-hero-slideshow { background-color: var(--wm-bg-page); color: var(--wm-fg-primary); }
+
+.hp-hero-slides {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  width: 100%;
+}
+
+.hp-slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--wm-transition-base), visibility var(--wm-transition-base);
+}
+.hp-slide--active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.hp-slide-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: scale(1);
+  transition: transform var(--hp-slide-duration, 1400ms) ease-out;
+}
+.hp-slide--active .hp-slide-bg { transform: scale(1.03); }
+
+.hp-slide-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(26,24,22,0.50) 0%, rgba(26,24,22,0.30) 45%, rgba(26,24,22,0.60) 100%);
+}
+html[data-theme="light"] .hp-slide-overlay {
+  background: linear-gradient(180deg, rgba(26,24,22,0.35) 0%, rgba(26,24,22,0.18) 45%, rgba(26,24,22,0.45) 100%);
+}
+
+.hp-slide-content {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: var(--hp-container);
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  opacity: 0;
+  transform: translatey(1.2rem);
+  transition: opacity var(--wm-transition-base), transform var(--wm-transition-base);
+}
+.hp-slide--active .hp-slide-content {
+  opacity: 1;
+  transform: translatey(0);
+}
+
+/* Layout variants */
+.hp-layout-left { justify-content: flex-start; padding-left: 2rem; text-align: left; }
+.hp-layout-left .hp-slide-cta { justify-content: flex-start; }
+.hp-layout-right { justify-content: flex-end; padding-right: 2rem; text-align: right; }
+.hp-layout-right .hp-slide-cta { justify-content: flex-end; }
+.hp-layout-centered { justify-content: center; text-align: center; }
+.hp-layout-centered .hp-slide-cta { justify-content: center; }
+
+.hp-slide-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--hp-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--wm-bg-accent);
+  margin: 0 0 var(--hp-space-3) 0;
+}
+html[data-theme="light"] .hp-slide-eyebrow { color: var(--wm-bg-accent); }
+.hp-slide-headline {
+  font-family: var(--hp-font-heading);
+  font-weight: 800;
+  font-size: clamp(2rem, 5vw + 0.5rem, 4rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--wm-fg-primary);
+  margin: 0 0 var(--hp-space-5) 0;
+  text-wrap: balance;
+}
+html[data-theme="light"] .hp-slide-headline { color: var(--wm-fg-primary); }
+.hp-slide-copy {
+  font-size: var(--hp-text-lg);
+  line-height: 1.7;
+  color: var(--wm-fg-secondary);
+  max-width: 42rem;
+  margin: 0 0 var(--hp-space-8) 0;
+  font-weight: 400;
+}
+html[data-theme="light"] .hp-slide-copy { color: var(--wm-fg-secondary); }
+
+.hp-slide-cta {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.hp-slide-cta .hp-btn-primary {
+  padding: 0.9rem 1.75rem;
+  font-size: var(--hp-text-base);
+}
+html[data-theme="light"] .hp-slide-cta .hp-btn-primary {
+  background-color: var(--wm-bg-accent) !important;
+  color: var(--wm-fg-secondary-on-accent) !important;
+  border-color: var(--wm-bg-accent) !important;
+}
+html[data-theme="light"] .hp-slide-cta .hp-btn-primary:hover {
+  background-color: var(--wm-bg-accent-hover) !important;
+  border-color: var(--wm-bg-accent-hover) !important;
+}
+.hp-slide-cta .hp-link {
+  font-size: var(--hp-text-sm);
+  color: var(--wm-fg-secondary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  transition: color var(--wm-transition-base);
+  white-space: nowrap;
+}
+.hp-slide-cta .hp-link:hover { color: var(--wm-fg-primary); }
+
+/* Steps layout (slide 4) */
+.hp-slide-steps {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: var(--hp-space-6);
+}
+.hp-slide-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--hp-radius-full);
+  border: 1px solid var(--wm-bg-accent);
+  background-color: var(--wm-bg-accent);
+  color: var(--wm-fg-secondary-on-accent);
+  font-family: var(--hp-font-heading);
+  font-weight: 800;
+  font-size: 0.875rem;
+  margin-right: 0.5rem;
+}
+.hp-slide-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--hp-text-sm);
+  font-weight: 600;
+  color: var(--wm-fg-secondary);
+}
+html[data-theme="light"] .hp-slide-steps li { color: var(--wm-fg-secondary); }
+.hp-slide-steps li span:last-child { color: var(--wm-fg-primary); }
+html[data-theme="light"] .hp-slide-steps li span:last-child { color: var(--wm-fg-primary); }
+
+/* Controls */
+.hp-slide-control {
+  position: absolute;
+  top: 50%;
+  transform: translatey(-50%);
+  z-index: 20;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--hp-radius-full);
+  border: 1px solid rgba(255,255,255,0.35);
+  background-color: rgba(26,24,22,0.55);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--wm-transition-fast), background-color var(--wm-transition-fast), border-color var(--wm-transition-fast);
+  backdrop-filter: blur(6px);
+}
+html[data-theme="light"] .hp-slide-control {
+  background-color: rgba(26,24,22,0.35);
+  border-color: rgba(0,0,0,0.15);
+  color: var(--wm-fg-primary);
+}
+.hp-hero-slideshow:hover .hp-slide-control {
+  opacity: 1;
+  visibility: visible;
+}
+.hp-slide-control:hover {
+  background-color: var(--wm-bg-accent);
+  border-color: var(--wm-bg-accent);
+  color: var(--wm-fg-secondary-on-accent);
+}
+html[data-theme="light"] .hp-slide-control:hover {
+  background-color: var(--wm-bg-accent);
+  border-color: var(--wm-bg-accent);
+  color: var(--wm-fg-secondary-on-accent);
+}
+.hp-slide-control:focus-visible {
+  outline: 2px solid var(--wm-bg-accent);
+  outline-offset: 2px;
+}
+.hp-slide-control--prev { left: 1rem; }
+.hp-slide-control--next { right: 1rem; }
+
+/* Pagination */
+.hp-slide-pagination {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translatex(-50%);
+  z-index: 20;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+.hp-slide-pagination-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.5);
+  background: rgba(255,255,255,0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color var(--wm-transition-base), transform var(--wm-transition-fast), border-color var(--wm-transition-base);
+}
+.hp-slide-pagination-dot:hover { background: rgba(255,255,255,0.5); transform: scale(1.15); }
+.hp-slide-pagination-dot--active {
+  background: var(--wm-bg-accent);
+  border-color: var(--wm-bg-accent);
+  box-shadow: 0 0 10px rgba(182, 95, 67, 0.5);
+}
+.hp-slide-pagination-dot:focus-visible {
+  outline: 2px solid var(--wm-bg-accent);
+  outline-offset: 2px;
+}
+
+/* Scroll indicator */
+.hp-scroll-indicator {
+  position: absolute;
+  bottom: 1.1rem;
+  left: 50%;
+  transform: translatex(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--wm-fg-secondary);
+  font-size: var(--hp-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  animation: hp-scroll-bounce 2.6s infinite ease-in-out;
+}
+html[data-theme="light"] .hp-scroll-indicator { color: var(--wm-fg-secondary); }
+.hp-scroll-indicator-line {
+  width: 0.09rem;
+  height: 1.5rem;
+  background: linear-gradient(to bottom, var(--wm-bg-accent), transparent);
+  border-radius: 0.05rem;
+}
+.hp-scroll-indicator i { color: var(--wm-fg-secondary); }
+html[data-theme="light"] .hp-scroll-indicator i { color: var(--wm-fg-secondary); }
+@keyframes hp-scroll-bounce {
+  0%, 100% { transform: translatex(-50%) translatey(0); opacity: 0.7; }
+  50% { transform: translatex(-50%) translatey(0.45rem); opacity: 0.4; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .hp-slide-bg { transition: none; transform: scale(1) !important; }
+  .hp-slide-content { transition: none; transform: none !important; opacity: 1 !important; }
+  .hp-slide { transition: opacity 0.3s ease; }
+  .hp-scroll-indicator { animation: none; }
+  .hp-chip { transition: none; }
+  .hp-slide-control { transition: none; }
+  .hp-slide-pagination-dot { transition: none; }
+}
+
 @media (max-width: 767px) {
-  .hp-hero { min-height: 56dvh; justify-content: flex-start; padding-top: 6rem; }
-  .hp-hero-title { font-size: 2rem; }
+  .hp-layout-left, .hp-layout-right { justify-content: center; text-align: center; padding: 1rem; }
+  .hp-layout-left .hp-slide-cta, .hp-layout-right .hp-slide-cta { justify-content: center; }
+  .hp-slide-pagination { bottom: 1.4rem; }
+  .hp-slide-headline { font-size: 2rem; }
+  .hp-slide-copy { font-size: var(--hp-text-base); }
+  .hp-slide-steps { gap: 0.75rem; }
+  .hp-slide-step-num { width: 1.3rem; height: 1.3rem; font-size: 0.75rem; }
 }
 @media (min-width: 1024px) {
-  .hp-hero-title { font-size: 3.75rem; }
+  .hp-slide-headline { font-size: clamp(2.5rem, 6vw, 4.5rem); }
 }
 
 /* --- SECTION 2: THE PROBLEM --- */

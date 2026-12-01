@@ -1276,6 +1276,141 @@ function toggleHomepageFaq(btn) {
 }
 
 // ---------------------------------------------------------------------------
+// Hero slideshow — interactive above-the-fold brand experience.
+// Manual navigation always works; autoplay pauses on interaction, hover,
+// and page visibility changes. Supports keyboard, touch, and reduced motion.
+// ---------------------------------------------------------------------------
+var hpSlideshow = (function () {
+  var slides = [];
+  var dots = [];
+  var container = null;
+  var slideCount = 0;
+  var current = 0;
+  var timer = null;
+  var interval = 6000;
+  var paused = false;
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var touchStartX = 0;
+  var touchStartTime = 0;
+
+  function refreshElements() {
+    container = document.querySelector('.hp-hero-slideshow');
+    slides = container ? container.querySelectorAll('.hp-slide') : [];
+    dots = document.querySelectorAll('.hp-slide-pagination-dot');
+    slideCount = slides.length;
+  }
+
+  function show(index) {
+    if (slideCount === 0) return;
+    index = ((index % slideCount) + slideCount) % slideCount;
+    if (index === current && slides[current].classList.contains('hp-slide--active')) return;
+
+    slides[current].classList.remove('hp-slide--active');
+    dots[current].classList.remove('hp-slide-pagination-dot--active');
+    dots[current].removeAttribute('aria-current');
+
+    current = index;
+
+    slides[current].classList.add('hp-slide--active');
+    dots[current].classList.add('hp-slide-pagination-dot--active');
+    dots[current].setAttribute('aria-current', 'true');
+
+    container.setAttribute('aria-label', 'WaitMate brand story — slide ' + (current + 1));
+  }
+
+  function next() { show(current + 1); resetAutoplay(); }
+  function prev() { show(current - 1); resetAutoplay(); }
+  function goTo(index) { show(Number(index) - 1); resetAutoplay(); }
+
+  function startAutoplay() {
+    if (paused || reduced || slideCount < 2) return;
+    stopAutoplay();
+    timer = setTimeout(next, interval);
+  }
+  function stopAutoplay() { if (timer) { clearTimeout(timer); timer = null; } }
+  function resetAutoplay() { stopAutoplay(); if (!paused && !reduced) startAutoplay(); }
+
+  function bind() {
+    // Manual controls.
+    var prevBtn = document.querySelector('.hp-slide-control--prev');
+    var nextBtn = document.querySelector('.hp-slide-control--next');
+    if (prevBtn) prevBtn.addEventListener('click', function (e) { e.preventDefault(); prev(); });
+    if (nextBtn) nextBtn.addEventListener('click', function (e) { e.preventDefault(); next(); });
+
+    // Pagination dots.
+    dots.forEach(function (dot) {
+      dot.addEventListener('click', function () { goTo(dot.getAttribute('data-slide')); });
+      dot.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(dot.getAttribute('data-slide')); }
+      });
+    });
+
+    // Keyboard navigation.
+    document.addEventListener('keydown', function (e) {
+      if (!container) return;
+      if (e.key === 'ArrowRight') next();
+      else if (e.key === 'ArrowLeft') prev();
+    });
+
+    // Pause on hover over the hero; resume when leaving.
+    container.addEventListener('mouseenter', function () { paused = true; stopAutoplay(); });
+    container.addEventListener('mouseleave', function () { paused = false; resetAutoplay(); });
+
+    // Touch gestures.
+    container.addEventListener('touchstart', function (e) {
+      var t = e.changedTouches[0];
+      touchStartX = t.clientX;
+      touchStartTime = Date.now();
+    }, { passive: true });
+    container.addEventListener('touchend', function (e) {
+      if (touchStartX === 0) return;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - touchStartX;
+      var dt = Date.now() - touchStartTime;
+      if (Math.abs(dx) > 40 && dt < 500) {
+        if (dx < 0) next(); else prev();
+      }
+      touchStartX = 0;
+    }, { passive: true });
+
+    // Pause autoplay when page hidden; resume when visible.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { paused = true; stopAutoplay(); }
+        else { paused = false; resetAutoplay(); }
+      });
+    }
+
+    // Interacting with any manual control pauses autoplay.
+    [].slice.call(document.querySelectorAll('.hp-slide-control, .hp-slide-pagination-dot')).forEach(function (el) {
+      el.addEventListener('focus', function () { paused = true; stopAutoplay(); });
+      el.addEventListener('blur', function () { paused = false; resetAutoplay(); });
+    });
+  }
+
+  // Initialise once DOM is ready (called from switchView / tests).
+  function init() {
+    refreshElements();
+    if (slides.length === 0) return;
+    show(0);
+    bind();
+    if (!reduced) startAutoplay();
+  }
+
+  return { init: init, next: next, prev: prev, goTo: goTo, pause: stopAutoplay, resume: startAutoplay };
+})();
+
+// Initialise slideshow when the landing view is shown.
+var _hpSlideshowStarted = false;
+function startHeroSlideshow() {
+  if (!_hpSlideshowStarted && hpSlideshow && typeof hpSlideshow.init === 'function') {
+    hpSlideshow.init();
+    _hpSlideshowStarted = true;
+  }
+}
+
+
+// ---------------------------------------------------------------------------
 // Customer destination views: Home (brand), Explore (discovery), Live Queue,
 // My Pass (ticket). Active ticket state lives in module-level
 // activeTicketData / currentTicketId (restored from
@@ -1412,6 +1547,7 @@ function switchView(view) {
   if (view === 'landing' && typeof renderHomepageView === 'function') {
     renderHomepageView();
     renderPassState();
+    startHeroSlideshow();
   }
   if ((view === 'queue' || view === 'mypass') && typeof renderPassState === 'function') {
     renderCustomerPhonePill();
@@ -2740,7 +2876,7 @@ function renderRestaurantsGrid() {
     const initial = (r.name || 'Venue').charAt(0).toUpperCase();
 
     return `
-      <article class="wm-cust-card wm-cust-card--elevated group" onclick="event.stopPropagation(); openJoinModal('${r.id}', 'remote')">
+      <article class="wm-cust-card wm-cust-card--elevated group" onclick="event.stopPropagation(); openRestaurantDetail('${r.id}'); return false;">
         
         <!-- Image Header -->
         <div class="wm-cust-card-media">
@@ -3038,6 +3174,148 @@ function closeJoinModal() {
     wmPreModalFocus = null;
   } catch {}
 }
+
+// =========================================================================
+// Restaurant Detail Modal (Phase 2)
+// Full venue info with queue join CTA. Cards open this detail view first;
+// the join modal is reachable from within it.
+// =========================================================================
+
+let detailVenueId = null;
+
+function openRestaurantDetail(venueId) {
+  const r = allRestaurants.find(x => x.id === venueId);
+  if (!r) return;
+  detailVenueId = venueId;
+  wmPreModalFocus = document.activeElement || null;
+
+  const stats = r.live_stats || { queue_count: 0, total_waiting_people: 0, is_queue_open: true };
+  const rel = r.reliability || { score: null, grade: null, avg_variance_mins: null };
+  const wait = stats.estimated_wait_mins;
+  const isOpen = stats.is_queue_open !== false;
+
+  // Cover image
+  const imgEl = document.getElementById('restaurantDetailImage');
+  const imgUrl = imageFor(r);
+  if (imgEl) {
+    imgEl.src = imgUrl || '/images/restaurant-placeholder.svg';
+    imgEl.alt = 'Cover photo of ' + escapeHtml(r.name);
+  }
+
+  // Eyebrow / city
+  const cityEl = document.getElementById('restaurantDetailCity');
+  if (cityEl) cityEl.textContent = r.city || 'Mumbai';
+
+  // Name
+  const nameEl = document.getElementById('restaurantDetailName');
+  if (nameEl) nameEl.textContent = r.name;
+
+  // Category + location
+  const catEl = document.getElementById('restaurantDetailCategory');
+  if (catEl) catEl.textContent = (r.category || '') + ' · ' + (r.city || 'Mumbai');
+
+  // Description
+  const descEl = document.getElementById('restaurantDetailDescription');
+  if (descEl) descEl.textContent = r.description || '';
+
+  // Status badge
+  const statusEl = document.getElementById('restaurantDetailStatusBadge');
+  if (statusEl) {
+    if (isOpen) {
+      statusEl.className = 'wm-cust-status wm-cust-status--open text-xs font-bold px-3 py-1.5';
+      statusEl.textContent = 'Queue Open';
+    } else {
+      statusEl.className = 'wm-cust-status wm-cust-status--closed text-xs font-bold px-3 py-1.5';
+      statusEl.textContent = 'Queue Closed';
+    }
+  }
+
+  // Wait time
+  const waitEl = document.getElementById('restaurantDetailWait');
+  const waitLabelEl = document.getElementById('restaurantDetailWaitLabel');
+  const partiesEl = document.getElementById('restaurantDetailPartiesAhead');
+  if (waitEl) waitEl.textContent = wait != null && wait > 0 ? String(wait) : '—';
+  if (waitLabelEl) waitLabelEl.textContent = wait != null && wait > 0 ? 'min' : '—';
+  if (partiesEl) {
+    const parties = stats.active_parties != null ? stats.active_parties : stats.queue_count;
+    partiesEl.textContent = parties === 0 ? 'No one ahead' : (parties === 1 ? '1 party ahead' : parties + ' parties ahead');
+  }
+
+  // Reliability
+  const scoreEl = document.getElementById('restaurantDetailScore');
+  const gradeEl = document.getElementById('restaurantDetailGrade');
+  const varianceEl = document.getElementById('restaurantDetailVariance');
+  if (scoreEl) scoreEl.textContent = rel.score != null ? String(rel.score) + '%' : '—';
+  if (gradeEl) gradeEl.textContent = rel.grade ? 'Grade ' + rel.grade : '—';
+  if (varianceEl) varianceEl.textContent = rel.avg_variance_mins != null ? '± ' + rel.avg_variance_mins + 'm' : '—';
+
+  // Party size / seating
+  const partyEl = document.getElementById('restaurantDetailPartySize');
+  const seatingEl = document.getElementById('restaurantDetailSeating');
+  if (partyEl) partyEl.textContent = r.party_size ? r.party_size + ' guests' : '—';
+  if (seatingEl) seatingEl.textContent = r.seating_pref || 'First Available';
+
+  // Hours
+  const hoursEl = document.getElementById('restaurantDetailHours');
+  const hoursTextEl = document.getElementById('restaurantDetailHoursText');
+  if (hoursEl && hoursTextEl) {
+    if (r.hours) {
+      hoursEl.classList.remove('hidden');
+      hoursTextEl.textContent = r.hours;
+    } else {
+      hoursEl.classList.add('hidden');
+    }
+  }
+
+  // Action buttons
+  const joinBtn = document.getElementById('restaurantDetailJoinBtn');
+  const walkinBtn = document.getElementById('restaurantDetailWalkinBtn');
+  if (joinBtn) {
+    if (isOpen) {
+      joinBtn.classList.remove('wm-btn--secondary');
+      joinBtn.classList.add('wm-btn--primary');
+      joinBtn.disabled = false;
+      joinBtn.onclick = function (e) { e.stopPropagation(); openJoinModalFromDetail('remote'); return false; };
+    } else {
+      joinBtn.classList.remove('wm-btn--primary');
+      joinBtn.classList.add('wm-btn--secondary');
+      joinBtn.disabled = true;
+    }
+  }
+  if (walkinBtn) {
+    walkinBtn.disabled = !isOpen;
+    walkinBtn.onclick = function (e) { e.stopPropagation(); openJoinModalFromDetail('walk_in'); return false; };
+  }
+
+  document.getElementById('restaurantDetailModal').classList.remove('hidden');
+  document.getElementById('restaurantDetailModal').classList.add('flex');
+  lucide.createIcons();
+  setTimeout(() => {
+    const closeBtn = document.querySelector('#restaurantDetailModal button[aria-label="Close restaurant detail"]');
+    if (closeBtn) closeBtn.focus();
+  }, 50);
+}
+
+function closeRestaurantDetail() {
+  const modal = document.getElementById('restaurantDetailModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+  detailVenueId = null;
+  try {
+    if (wmPreModalFocus && wmPreModalFocus.focus) wmPreModalFocus.focus();
+    wmPreModalFocus = null;
+  } catch {}
+}
+
+function openJoinModalFromDetail(channelOverride) {
+  closeRestaurantDetail();
+  if (detailVenueId) {
+    openJoinModal(detailVenueId, channelOverride);
+  }
+}
+
 
 function setJoinChannel(channel) {
   joinChannel = channel;

@@ -73,7 +73,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen block antialiased selection:bg-orange-600 selection:text-white overflow-x-hidden" style="font-family:Plus Jakarta Sans,sans-serif">
+<body class="min-h-screen block antialiased selection:bg-orange-600 selection:text-white overflow-x-hidden">
 
   <!-- App Launch Splash Screen (fast 0.5s brand load — no blocking overlays after this) -->
   <div id="splashScreen" class="splash-overlay" aria-live="polite" aria-busy="true" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:#0f172a; color:#ffffff;">
@@ -134,33 +134,84 @@
     </div>
   </header>
 
-  <!-- SECTION 1: HERO -->
-  <section class="hp-hero" aria-label="Hero">
-    <div class="hp-hero-bg"
-         style="background-image:url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1920&auto=format&fit=crop&q=80');">
+  <!-- SECTION 1: HERO (interactive brand slideshow) -->
+  <section class="hp-hero hp-hero-slideshow" aria-label="WaitMate brand story" aria-roledescription="slideshow">
+    <div class="hp-hero-slides" aria-live="polite">
+      <!-- Slide 1: The Brand -->
+      <div class="hp-slide hp-slide--active" id="hp-slide-1">
+        <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=2048&q=85');"></div>
+        <div class="hp-slide-overlay"></div>
+        <div class="hp-slide-content hp-layout-centered">
+          <p class="hp-slide-eyebrow">The brand</p>
+          <h2 class="hp-slide-headline">Dine smarter.<br>Enjoy more.</h2>
+          <p class="hp-slide-copy">Honest waits, a pass in your pocket, and more time at the table — before you even step out.</p>
+          <div class="hp-slide-cta">
+            <button class="hp-btn-primary" onclick="event.preventDefault(); hpSlideshow.pause(); openExplore(); return false;">Explore Restaurants</button>
+            <a class="hp-link" href="#" onclick="event.preventDefault(); hpSlideshow.pause(); document.getElementById('how-it-works').scrollIntoView({behavior:'smooth'}); return false;">How WaitMate Works &rarr;</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide 2: The Problem (left-aligned) -->
+      <div class="hp-slide" id="hp-slide-2">
+        <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=2048&q=85');"></div>
+        <div class="hp-slide-overlay"></div>
+        <div class="hp-slide-content hp-layout-left">
+          <p class="hp-slide-eyebrow">The problem</p>
+          <h2 class="hp-slide-headline">Don&rsquo;t let uncertainty around waiting interrupt your dining plans.</h2>
+          <p class="hp-slide-copy">Arriving to a long queue with no idea how long it will be takes the pleasure out of going out.</p>
+          <div class="hp-slide-cta">
+            <button class="hp-btn-primary" onclick="event.preventDefault(); hpSlideshow.pause(); openExplore(); return false;">Explore Restaurants</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide 3: The Solution (right-aligned) -->
+      <div class="hp-slide" id="hp-slide-3">
+        <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1559339352-12d024aa7a6e?w=2048&q=85');"></div>
+        <div class="hp-slide-overlay"></div>
+        <div class="hp-slide-content hp-layout-right">
+          <p class="hp-slide-eyebrow">The solution</p>
+          <h2 class="hp-slide-headline">Discover restaurants and understand supported queue information through WaitMate.</h2>
+          <p class="hp-slide-copy">Browse venues, check available waiting-time information, and join supported queues remotely from your phone.</p>
+          <div class="hp-slide-cta">
+            <button class="hp-btn-primary" onclick="event.preventDefault(); hpSlideshow.pause(); openExplore(); return false;">Explore Restaurants</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide 4: The Experience (centered, step progression) -->
+      <div class="hp-slide" id="hp-slide-4">
+        <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1529165651-295678a7c5b5?w=2048&q=85');"></div>
+        <div class="hp-slide-overlay"></div>
+        <div class="hp-slide-content hp-layout-centered hp-layout-steps">
+          <p class="hp-slide-eyebrow">The experience</p>
+          <h2 class="hp-slide-headline">Discover, check, join and enjoy.</h2>
+          <p class="hp-slide-copy">Find a restaurant, understand the wait, join the queue where supported, and arrive at the right time.</p>
+          <ol class="hp-slide-steps">
+            <li><span class="hp-slide-step-num">1</span><span>Discover</span></li>
+            <li><span class="hp-slide-step-num">2</span><span>Check</span></li>
+            <li><span class="hp-slide-step-num">3</span><span>Join</span></li>
+            <li><span class="hp-slide-step-num">4</span><span>Enjoy</span></li>
+          </ol>
+        </div>
+      </div>
     </div>
-    <div class="hp-hero-overlay" aria-hidden="true"></div>
-    <div class="hp-hero-content">
-      <div class="hp-hero-eyebrow">
-        <span class="hp-hero-dot" aria-hidden="true"></span>
-        <span>WaitMate &bull; Good food. Less waiting.</span>
-      </div>
-      <h1 class="hp-hero-title">
-        Good food.<br>
-        Less waiting.
-      </h1>
-      <p class="hp-hero-sub">
-        Discover great restaurants, understand the wait and spend less time standing in queues.
-      </p>
-      <div class="hp-hero-cta">
-        <button class="hp-btn-primary" onclick="event.preventDefault(); openExplore(); return false;">Explore Restaurants</button>
-        <a class="hp-link" href="#" onclick="event.preventDefault(); document.getElementById('how-it-works').scrollIntoView({behavior:'smooth'}); return false;">How WaitMate Works &rarr;</a>
-      </div>
-      <div class="hp-hero-chip-row">
-<button type="button" class="hp-chip" onclick="event.preventDefault(); setAreaFilter('west'); openExplore(); return false;">Bandra &amp; Juhu</button>
-<button type="button" class="hp-chip" onclick="event.preventDefault(); setAreaFilter('south'); openExplore(); return false;">South Mumbai</button>
-<button type="button" class="hp-chip" onclick="event.preventDefault(); setAreaFilter('central'); openExplore(); return false;">Lower Parel &amp; Central</button>
-      </div>
+
+    <button class="hp-slide-control hp-slide-control--prev" aria-label="Previous slide" onclick="hpSlideshow.prev(); return false;"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
+    <button class="hp-slide-control hp-slide-control--next" aria-label="Next slide" onclick="hpSlideshow.next(); return false;"><i data-lucide="chevron-right" class="w-6 h-6"></i></button>
+
+    <div class="hp-slide-pagination" aria-label="Slide navigation">
+      <button class="hp-slide-pagination-dot hp-slide-pagination-dot--active" data-slide="1" aria-label="Go to slide 1, The brand" aria-current="true"></button>
+      <button class="hp-slide-pagination-dot" data-slide="2" aria-label="Go to slide 2, The problem"></button>
+      <button class="hp-slide-pagination-dot" data-slide="3" aria-label="Go to slide 3, The solution"></button>
+      <button class="hp-slide-pagination-dot" data-slide="4" aria-label="Go to slide 4, The experience"></button>
+    </div>
+
+    <div class="hp-scroll-indicator" aria-hidden="true">
+      <div class="hp-scroll-indicator-line"></div>
+      <span class="hp-scroll-indicator-text">Scroll down</span>
+      <i data-lucide="chevron-down" class="w-4 h-4"></i>
     </div>
   </section>
 
@@ -545,7 +596,7 @@
 
 <!-- VIEW 2: DEDICATED CUSTOMER QUEUE WORKSPACE                                -->
     <!-- ========================================================================= -->
-    <div id="customerView" class="hidden bg-[#FAFAF7] text-[#0B0B0B] min-h-screen">
+    <div id="customerView" class="hidden min-h-screen">
       <!-- Single-row customer navbar: brand + phone pill + theme toggle -->
       <header class="wm-cust-header">
         <div class="wm-cust-header-wrap">
@@ -664,7 +715,7 @@
     <!-- ========================================================================= -->
     <!-- VIEW 3: DEDICATED CUSTOMER LIVE QUEUE                                       -->
     <!-- ========================================================================= -->
-    <div id="queueView" class="hidden bg-[#FAFAF7] text-[#0B0B0B] min-h-screen">
+    <div id="queueView" class="hidden min-h-screen">
       <!-- Single-row customer navbar: brand + phone pill + theme toggle -->
       <header class="wm-cust-header">
         <div class="wm-cust-header-wrap">
@@ -730,7 +781,7 @@
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="dinerArrivedAction(); return false;" id="queueArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-emerald-500/25">
+            <button onclick="dinerArrivedAction(); return false;" id="queueArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-[#B65F43] hover:bg-[#C97A5A] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-[#B65F43]/25">
               <i data-lucide="map-pin-check" class="w-4 h-4"></i><span>I've Arrived</span>
             </button>
             <button onclick="openMyPass(); return false;" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
@@ -754,7 +805,7 @@
     <!-- ========================================================================= -->
     <!-- VIEW 4: DEDICATED CUSTOMER MY PASS                                          -->
     <!-- ========================================================================= -->
-    <div id="mypassView" class="hidden bg-[#FAFAF7] text-[#0B0B0B] min-h-screen">
+    <div id="mypassView" class="hidden min-h-screen">
       <!-- Single-row customer navbar: brand + theme toggle -->
       <header class="wm-cust-header">
         <div class="wm-cust-header-wrap">
@@ -830,7 +881,7 @@
           </div>
           <p id="mypassSpecialReqs" class="text-sm text-slate-600 italic mb-5 hidden"></p>
           <div class="flex items-center gap-2">
-            <button onclick="dinerArrivedAction(); return false;" id="mypassArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-emerald-500/25">
+            <button onclick="dinerArrivedAction(); return false;" id="mypassArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-[#B65F43] hover:bg-[#C97A5A] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-[#B65F43]/25">
               <i data-lucide="map-pin-check" class="w-4 h-4"></i><span>I've Arrived</span>
             </button>
             <button onclick="sharePass(); return false;" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
@@ -838,10 +889,10 @@
             </button>
           </div>
           <div class="mt-3 flex items-center gap-2">
-            <button onclick="dinerDelayAction(5); return false;" class="flex-1 py-2 px-3 rounded-xl border border-amber-100 bg-amber-50 text-amber-800 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-amber-100">
+            <button onclick="dinerDelayAction(5); return false;" class="flex-1 py-2 px-3 rounded-xl border border-[#B88A5C]/30 bg-[#B88A5C]/10 text-[#B88A5C] text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-[#B88A5C]/20">
               <i data-lucide="clock" class="w-4 h-4"></i><span>Running late (+5 min)</span>
             </button>
-            <button onclick="dinerCancelAction(); return false;" class="flex-1 py-2 px-3 rounded-xl border border-rose-100 bg-rose-50 text-rose-800 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-rose-100">
+            <button onclick="dinerCancelAction(); return false;" class="flex-1 py-2 px-3 rounded-xl border border-[#B5433C]/30 bg-[#B5433C]/10 text-[#B5433C] text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-[#B5433C]/20">
               <i data-lucide="x" class="w-4 h-4"></i><span>Leave Queue</span>
             </button>
           </div>
@@ -1427,6 +1478,97 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL: RESTAURANT DETAIL (Phase 2 — full venue info + queue join CTA)     -->
+  <!-- ========================================================================= -->
+  <div id="restaurantDetailModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="restaurantDetailTitle" aria-describedby="restaurantDetailDesc">
+    <div class="modal-backdrop fixed inset-0" onclick="closeRestaurantDetail()"></div>
+    <div class="modal-content relative w-full max-w-md overflow-hidden rounded-3xl shadow-2xl z-10 flex flex-col">
+      
+      <!-- Header: cover image + close -->
+      <div class="relative h-48 w-full overflow-hidden">
+        <img id="restaurantDetailImage" src="" alt="" class="w-full h-full object-cover" loading="lazy" onerror="this.onerror=null; this.src='/images/restaurant-placeholder.svg'; this.alt='Cover photo placeholder'">
+        <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+        <button type="button" onclick="closeRestaurantDetail()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-white flex items-center justify-center hover:bg-white/20 transition" aria-label="Close restaurant detail">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-6 md:p-8 space-y-6 flex-1 overflow-y-auto">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex-1">
+            <span id="restaurantDetailEyebrow" class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i>
+              <span id="restaurantDetailCity">Mumbai</span>
+            </span>
+            <h3 id="restaurantDetailName" class="font-heading font-extrabold text-2xl md:text-3xl text-white leading-tight mb-1">Restaurant Name</h3>
+            <p id="restaurantDetailCategory" class="text-sm text-slate-300 font-medium">Cuisine • Location</p>
+          </div>
+          <div class="shrink-0">
+            <span id="restaurantDetailStatusBadge" class="wm-cust-status wm-cust-status--open text-xs font-bold px-3 py-1.5">Open</span>
+          </div>
+        </div>
+
+        <p id="restaurantDetailDescription" class="text-sm text-slate-200 leading-relaxed"></p>
+
+        <!-- Wait time & queue info -->
+        <div class="grid grid-cols-2 gap-4">
+          <div class="bg-white/5 border border-white/10 p-4 rounded-2xl">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Estimated Wait</span>
+            <div class="flex items-baseline gap-1">
+              <span id="restaurantDetailWait" class="text-2xl font-mono font-bold text-white tabular-nums">—</span>
+              <span id="restaurantDetailWaitLabel" class="text-xs text-slate-400 align-middle">min</span>
+            </div>
+            <p id="restaurantDetailPartiesAhead" class="text-xs text-slate-400 mt-1">— parties ahead</p>
+          </div>
+          <div class="bg-white/5 border border-white/10 p-4 rounded-2xl">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Reliability</span>
+            <div class="flex items-baseline gap-1">
+              <span id="restaurantDetailScore" class="text-2xl font-mono font-bold text-emerald-400 tabular-nums">—</span>
+              <span id="restaurantDetailGrade" class="text-xs text-emerald-400 font-bold align-middle">—</span>
+            </div>
+            <p id="restaurantDetailVariance" class="text-xs text-slate-400 mt-1">— avg variance</p>
+          </div>
+        </div>
+
+        <!-- Details row -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white/5 border border-white/10 p-3 rounded-xl">
+            <span class="text-xs text-slate-400 block uppercase mb-0.5">Party Size</span>
+            <span id="restaurantDetailPartySize" class="text-sm font-medium text-white">—</span>
+          </div>
+          <div class="bg-white/5 border border-white/10 p-3 rounded-xl">
+            <span class="text-xs text-slate-400 block uppercase mb-0.5">Seating</span>
+            <span id="restaurantDetailSeating" class="text-sm font-medium text-white">—</span>
+          </div>
+        </div>
+
+        <!-- Operating hours -->
+        <div id="restaurantDetailHours" class="hidden">
+          <div class="flex items-center gap-2 mb-1">
+            <i data-lucide="clock" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            <span class="text-xs font-bold text-slate-400 uppercase">Operating Hours</span>
+          </div>
+          <p id="restaurantDetailHoursText" class="text-sm text-slate-200"></p>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="space-y-3 pt-2 border-t border-white/10">
+          <button id="restaurantDetailJoinBtn" onclick="event.stopPropagation(); openJoinModalFromDetail(); return false;" class="wm-btn wm-btn--primary w-full py-3 text-sm font-bold flex items-center justify-center gap-2">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span>Join Queue</span>
+          </button>
+          <button id="restaurantDetailWalkinBtn" onclick="event.stopPropagation(); openJoinModalFromDetail('walk_in'); return false;" class="wm-btn wm-btn--secondary w-full py-3 text-sm font-bold flex items-center justify-center gap-2">
+            <i data-lucide="map-pin" class="w-4 h-4"></i>
+            <span>I'm Here Now</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
 <!-- MODAL: CUSTOMER WHATSAPP PHONE CAPTURE (Landing → Customer transition)    -->
   <!-- ========================================================================= -->
   <div id="customerPhoneModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="customerPhoneModalTitle">
@@ -1653,7 +1795,7 @@
                <i data-lucide="map-pin-check" class="w-4 h-4"></i>
                <span>I've Arrived at the Venue</span>
              </button>
-             <button onclick="dinerDelayAction()" id="btnLateAction" class="hidden w-full py-3 px-4 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/25">
+             <button onclick="dinerDelayAction()" id="btnLateAction" class="hidden w-full py-3 px-4 rounded-xl bg-[#B88A5C] hover:bg-[#C97A5A] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-[#B88A5C]/25">
                <i data-lucide="clock" class="w-4 h-4"></i>
                <span>I'm running late (+5 min)</span>
              </button>
@@ -1661,7 +1803,7 @@
              <p id="checkedInNote" class="hidden text-xs text-emerald-400 text-center font-semibold">You're checked in. The host knows you're here.</p>
 
             <div class="grid grid-cols-2 gap-2">
-              <button onclick="dinerCancelAction()" class="py-2 px-3 bg-slate-800/60 border border-white/10 text-slate-200 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 hover:bg-rose-500/30 hover:text-rose-400 hover:border-rose-500/50">
+              <button onclick="dinerCancelAction()" class="py-2 px-3 rounded-xl border border-[#B5433C]/30 bg-[#B5433C]/10 text-[#B5433C] text-xs font-semibold transition flex items-center justify-center gap-1 hover:bg-[#B5433C]/20 hover:text-[#B5433C] hover:border-[#B5433C]/40">
                 <i data-lucide="x" class="w-3.5 h-3.5 text-slate-400"></i>
                 <span>Leave Queue</span>
               </button>

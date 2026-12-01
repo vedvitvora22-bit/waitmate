@@ -75,6 +75,11 @@ async function loadDom(url = 'http://localhost/') {
 
   await new Promise((r) => setTimeout(r, 1000));
 
+  // Bind slideshow interaction handlers for hero tests.
+  if (typeof window.startHeroSlideshow === 'function') {
+    try { window.startHeroSlideshow(); } catch {}
+  }
+
   return { window, dom };
 }
 
@@ -108,10 +113,10 @@ async function main() {
     const { window, dom } = await loadDom();
     try {
       const d = window.document;
-      const hero = d.querySelector('.hp-hero');
-      assert(hero, 'hero section present');
-      assert(hero.textContent.includes('Good food'), 'hero headline present');
-      assert(hero.textContent.includes('Less waiting'), 'hero tagline present');
+      const hero = d.querySelector('.hp-hero-slideshow');
+      assert(hero, 'hero slideshow present');
+      assert(hero.textContent.includes('Dine smarter'), 'hero headline present');
+      assert(hero.textContent.includes('Enjoy more'), 'hero tagline present');
       const cta = Array.from(d.querySelectorAll('.hp-btn-primary, button, a')).find(
         el => el.textContent && el.textContent.trim() === 'Explore Restaurants'
       );
@@ -119,6 +124,60 @@ async function main() {
       // No restaurant listings / live queue info in hero
       assert(!hero.querySelector('#restaurantsGrid'), 'hero has no restaurant grid');
       assert(!hero.textContent.includes('WM-'), 'hero has no live ticket numbers');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  // --- HR-02b: Hero slideshow interaction ---
+  tests.push(check("Slideshow first slide is active on load", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      const d = window.document;
+      const first = d.getElementById('hp-slide-1');
+      const firstDot = d.querySelector('.hp-slide-pagination-dot[data-slide="1"]');
+      assert(first, 'first slide present');
+      assert(first.classList.contains('hp-slide--active'), 'first slide active on load');
+      assert(firstDot, 'first pagination dot present');
+      assert(firstDot.classList.contains('hp-slide-pagination-dot--active'), 'first dot active on load');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  tests.push(check("Slideshow pagination dot click activates a different slide", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      const d = window.document;
+      const slide3 = d.getElementById('hp-slide-3');
+      const dot3 = d.querySelector('.hp-slide-pagination-dot[data-slide="3"]');
+      assert(dot3 && slide3, 'slide 3 and its dot present');
+      window.hpSlideshow.goTo(3);
+      await new Promise((r) => setTimeout(r, 50));
+      assert(slide3.classList.contains('hp-slide--active'), 'slide 3 active after goTo(3)');
+      assert(dot3.getAttribute('aria-current') === 'true', 'dot 3 aria-current true');
+      const slide1 = d.getElementById('hp-slide-1');
+      assert(!slide1.classList.contains('hp-slide--active'), 'slide 1 no longer active');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  tests.push(check("Slideshow prev/next controls cycle slides", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      const d = window.document;
+      assert(window.hpSlideshow, 'hpSlideshow API exposed');
+      window.hpSlideshow.next();
+      await new Promise((r) => setTimeout(r, 50));
+      assert(d.getElementById('hp-slide-2').classList.contains('hp-slide--active'), 'next advances to slide 2');
+      window.hpSlideshow.prev();
+      await new Promise((r) => setTimeout(r, 50));
+      assert(d.getElementById('hp-slide-1').classList.contains('hp-slide--active'), 'prev returns to slide 1');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  tests.push(check("Slideshow shows scroll indicator", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      const d = window.document;
+      const si = d.querySelector('.hp-scroll-indicator');
+      assert(si, 'scroll indicator present');
+      assert(si.textContent.includes('Scroll'), 'scroll indicator text present');
     } finally { await teardown({ window, dom }); }
   }));
 

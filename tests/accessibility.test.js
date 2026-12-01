@@ -235,75 +235,63 @@ async function main() {
     } finally { await teardown({ window, dom }); }
   }));
 
-  // --- C-02: Keyboard-accessible homepage area chips ---
-  tests.push(check("Area chips are native buttons", async () => {
+  // --- C-02: Keyboard-accessible hero slideshow controls ---
+  tests.push(check("Hero slideshow prev/next controls are native buttons", async () => {
     const { window, dom } = await loadDom();
     try {
-      const chips = window.document.querySelectorAll('.hp-chip');
-      assert(chips.length === 3, 'three homepage area chips');
-      chips.forEach((chip) => {
-        assert(chip.tagName === 'BUTTON', 'chip is a button');
-        assert(chip.type === 'button', 'chip type is button');
-        assert(!chip.hasAttribute('role'), 'chip has no role override');
-        assert(!chip.hasAttribute('tabindex'), 'chip has no tabindex override');
+      const d = window.document;
+      const prev = d.querySelector('.hp-slide-control--prev');
+      const next = d.querySelector('.hp-slide-control--next');
+      assert(prev, 'prev slide control present');
+      assert(next, 'next slide control present');
+      assert(prev.tagName === 'BUTTON', 'prev control is a button');
+      assert(next.tagName === 'BUTTON', 'next control is a button');
+      assert(!prev.hasAttribute('aria-hidden'), 'prev control not hidden');
+      assert(!next.hasAttribute('aria-hidden'), 'next control not hidden');
+    } finally { await teardown({ window, dom }); }
+  }));
+
+  tests.push(check("Hero slideshow pagination dots are keyboard accessible", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      const d = window.document;
+      const dots = d.querySelectorAll('.hp-slide-pagination-dot');
+      assert(dots.length === 4, 'four pagination dots');
+      dots.forEach((dot) => {
+        assert(dot.tagName === 'BUTTON', 'dot is a button');
+        assert(dot.hasAttribute('data-slide'), 'dot has data-slide');
+        assert(!dot.hasAttribute('aria-hidden'), 'dot not hidden');
       });
+      const active = d.querySelector('.hp-slide-pagination-dot--active');
+      assert(active, 'one dot is active');
+      assert(active.getAttribute('aria-current') === 'true', 'active dot has aria-current');
     } finally { await teardown({ window, dom }); }
   }));
 
-  tests.push(check("Area chips activate using Enter", async () => {
+  tests.push(check("Hero slideshow has no restaurant listings or live queue info", async () => {
     const { window, dom } = await loadDom();
     try {
-      const chip = window.document.querySelector('.hp-chip');
-      assert(chip, 'chip exists');
-      let called = false;
-      const orig = window.setAreaFilter;
-      window.setAreaFilter = () => { called = true; };
-      window.openCustomerFlow = () => {};
-      chip.focus();
-      dispatchKey(window, chip, 'Enter');
-      // Native buttons map Enter to activation (click); verify the wiring fires.
-      chip.click();
-      await new Promise((r) => setTimeout(r, 30));
-      assert(called, 'setAreaFilter invoked on chip activation');
-      window.setAreaFilter = orig;
+      const d = window.document;
+      const hero = d.querySelector('.hp-hero-slideshow');
+      assert(hero, 'hero slideshow present');
+      assert(!hero.querySelector('#restaurantsGrid'), 'hero has no restaurant grid');
+      assert(!hero.textContent.includes('WM-'), 'hero has no live ticket numbers');
+      assert(!hero.textContent.includes('estimated_wait'), 'hero has no wait-time info');
+      assert(!hero.textContent.includes('queue_count'), 'hero has no live queue stats');
     } finally { await teardown({ window, dom }); }
   }));
 
-  tests.push(check("Area chips activate using Space", async () => {
+  tests.push(check("Hero slideshow first slide shows approved tagline", async () => {
     const { window, dom } = await loadDom();
     try {
-      const chip = window.document.querySelector('.hp-chip');
-      let called = false;
-      const orig = window.setAreaFilter;
-      window.setAreaFilter = () => { called = true; };
-      window.openCustomerFlow = () => {};
-      chip.focus();
-      dispatchKey(window, chip, ' ');
-      chip.click();
-      await new Promise((r) => setTimeout(r, 30));
-      assert(called, 'setAreaFilter invoked on chip activation');
-      window.setAreaFilter = orig;
-    } finally { await teardown({ window, dom }); }
-  }));
-
-  tests.push(check("Space does not scroll the page when activating a chip", async () => {
-    const { window, dom } = await loadDom();
-    try {
-      const chip = window.document.querySelector('.hp-chip');
-      const scrollYBefore = window.scrollY;
-      chip.focus();
-      dispatchKey(window, chip, ' ');
-      await new Promise((r) => setTimeout(r, 30));
-      assert(window.scrollY === scrollYBefore, 'page did not scroll on Space');
-    } finally { await teardown({ window, dom }); }
-  }));
-
-  tests.push(check("Visible keyboard focus is preserved on chips", async () => {
-    const { window, dom } = await loadDom();
-    try {
-      const chip = window.document.querySelector('.hp-chip');
-      chip.focus();
-      assert(window.document.activeElement === chip, 'chip receives focus');
+      const d = window.document;
+      const hero = d.querySelector('.hp-hero-slideshow');
+      assert(hero.textContent.includes('Dine smarter'), 'hero shows approved tagline');
+      assert(hero.textContent.includes('Enjoy more'), 'hero shows approved tagline');
+      const cta = Array.from(d.querySelectorAll('button, a')).find(
+        el => el.textContent && el.textContent.trim() === 'Explore Restaurants'
+      );
+      assert(cta, 'Explore Restaurants CTA present');
     } finally { await teardown({ window, dom }); }
   }));
 
