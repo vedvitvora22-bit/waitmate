@@ -113,13 +113,33 @@ Defined in `style.css` and built on `--wm-*` tokens:
 - Homepage: `.hp-header`, `.hp-nav`, `.hp-btn-primary`, `.hp-hero`,
   `.hp-card`, `.hp-grid`, `.hp-mechanic`, `.hp-partner`, `.hp-footer`.
 
-## 7. Motion
+## 7. Customer view architecture (Home / Explore / Live Queue / My Pass)
+
+Four genuinely separate, navigable customer views, implemented via `switchView`
+and persisted in the URL (`syncViewUrl` / `onViewPopstate`). Active ticket
+state (`waitmate_active_ticket` / `waitmate_ticket_id` localStorage,
+module-level `activeTicketData` / `currentTicketId`) persists across all of
+them — navigating never drops an in-progress ticket.
+
+| View | Element id | URL hash | Purpose |
+|------|-----------|----------|---------|
+| Home | `#landingView` | `` (none) | Brand-led landing: hero, value proposition, how-it-works, partners. **No** restaurant listings, cards, wait times or live queue. |
+| Explore | `#customerView` | `#explore` | Restaurant discovery: area pills, search, category filters, sort, open-only toggle, live restaurant grid. Real data connection preserved. |
+| Live Queue | `#queueView` | `#live-queue` | Dedicated live queue: active ticket (venue, ticket #, status, ETA, position, party, joined-at) + I've Arrived / Share / My Pass actions. Empty state when no ticket. |
+| My Pass | `#mypassView` | `#mypass` | Personal queue pass: ticket detail (party, channel, address, seating, special requests) + I've Arrived / Running late / Leave Queue / Share Pass actions. Empty state when no pass. |
+
+Navigation: `openExplore()`, `openLiveQueue()`, `openMyPass()`, `openHomepage()`.
+Theme toggles exist on all four views and share the single `THEME_TOGGLES`
+controller; `renderPassState()` reflects the active ticket in Live Queue and
+My Pass.
+
+## 8. Motion
 
 - Subtle transitions (`--wm-transition-fast/base/slow`: 150/250/400ms).
 - `soft-pulse` live dot, hero grid/radar drift, scroll-reveal (`.reveal`).
 - `prefers-reduced-motion: reduce` disables animations.
 
-## 8. Photography
+## 9. Photography
 
 - Hero uses a hospitality photograph (Unsplash, `photo-1517248135467`) with a
   warm overlay for text legibility, `background-size: cover`,
@@ -135,14 +155,14 @@ Note: most restaurant imagery is still hotlinked Unsplash URLs. Phase 2 should
 replace these with locally managed, licensed assets for important production
 imagery.
 
-## 9. Responsive breakpoints
+## 10. Responsive breakpoints
 
 - 320–375px small mobile, 390–430px standard mobile, 768px tablet,
   1024px small desktop, 1366–1440px desktop, 1920px large desktop.
 - Mobile is designed intentionally (vertical nav, stacked grids), not as
   compressed desktop.
 
-## 10. Accessibility
+## 11. Accessibility
 
 - Semantic HTML, visible focus outlines (`focus-visible`), `aria-label` on all
   theme toggles and icon buttons, `sr-only` for visually-hidden labels.
@@ -150,7 +170,7 @@ imagery.
 - Touch targets ≥ 44px.
 - `prefers-reduced-motion` respected.
 
-## 11. Extending to Phase 2 & Phase 3
+## 12. Extending to Phase 2 & Phase 3
 
 - Add new screens using existing `.wm-*` components and `--wm-*` tokens.
 - Do not add one-off colour overrides; extend the token set if a new value is
@@ -165,7 +185,7 @@ imagery.
   - Complete customer discovery and restaurant details
   - Customer responsive navigation and interactions
 
-## 12. Testing
+## 13. Testing
 
 - Build: `npm run build` (syntax checks `app.js`, `sw.js`, `qrcode.js`,
   `js/boot.js`, API files).

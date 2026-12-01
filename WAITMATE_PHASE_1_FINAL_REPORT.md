@@ -12,12 +12,19 @@ Executing senior product designer / design systems architect / frontend / QA / r
 All automatable release gates pass:
 - Build succeeds (`npm run build`: syntax checks on app.js, sw.js, qrcode.js, js/boot.js, API files → "WaitMate build OK").
 - Existing regression tests pass: 99 checks (auth 20, token_auth 25, owner_security 36, accessibility 18), 0 failed.
-- New tests pass: tests/theme.test.js 8 checks (switching, persistence, restore, cross-role, icon/label sync, modal theme behaviour), 0 failed.
-- Total: 107 passing, 0 failed.
+- New tests pass: tests/theme.test.js 14 checks (theme switching, persistence,
+  restore, cross-role, icon/label sync, modal theme behaviour; plus new-view
+  separation: Home→Explore→Live Queue→My Pass cycling, homepage has no
+  restaurant grid, Explore grid renders, Live Queue/My Pass no-ticket states),
+  0 failed.
+- Total: 113 passing, 0 failed (auth 20, token_auth 25, owner_security 36,
+  accessibility 18, theme 14).
 - Theme defect resolved and verified against the real DOM (jsdom).
-- Deployed to Vercel Production: deployment `dpl_5ANtQhzgB21YkEhqp3B7uR1t3Lit`, READY, production URL `https://waitmate-weld.vercel.app`.
-- HTTP smoke tests against production: homepage/style.css/app.js/js/theme-init.js/sw.js/api/health all return 200.
-
+- Deployed to Vercel Production: deployment `dpl_FvbMpKyg7CzRaRX66siCK1WztcCo`,
+  READY, production URL `https://waitmate-weld.vercel.app`.
+- HTTP smoke tests against production: homepage/style.css/app.js/js/boot.js/
+  js/theme-init.js/sw.js/api/health all return 200; homepage contains no
+  restaurant-grid markers and exposes the Explore / Live Queue / My Pass CTAs.
 Conditions / limitations:
 - **Real browser QA was NOT possible** in this environment (no Chrome/Chromium/Playwright available, confirmed). Visual rendering at 375/390/768/1024/1440 viewports in an actual browser could not be observed. Per the task instructions, browser QA is not claimed as passed. Theme behaviour (the actual defect) is instead verified via jsdom tests against the real DOM, and all production assets return HTTP 200.
 - The local `redesign` branch was already 1 commit ahead of `origin/redesign` (commit `2175044` "exclude Sardar from Featured; add dedicated Live Queue page") before this session. That pre-existing commit is included in the push and therefore in the Production deployment. It contains the already-requested Phase 2 acceptance items (Sardar Pav Bhaji excluded from Featured without deleting its record; dedicated Live Queue routing). These are harmless, requested improvements, but they ride along with Phase 1 rather than being excluded. See section 11.
@@ -31,7 +38,13 @@ No customer/owner/founder authentication, API contracts, queue behaviour, or sec
 - Working directory: `/Users/vedvitvora/Downloads/waitmate final/waitmate`
 - Branch: `redesign`
 - Initial HEAD (before this session): `2175044` "feat: exclude Sardar from Featured; add dedicated Live Queue page" (1 commit ahead of `origin/redesign` at `c0337ac`).
-- Git working-tree status at start: modified `app.js`, `index.html`, `js/boot.js`, `public/app.js`, `public/index.html`; untracked `PRODUCTION_*.md`, `_cdp_*`, `public/js/`, `server.py`. (The `js/boot.js`/`public/*` modifications were pre-existing and are unrelated to this session; they were left untouched and are not part of my commit.)
+- Git working-tree status at start: modified `app.js`, `index.html`, `js/boot.js`,
+  `public/app.js`, `public/index.html`; untracked `PRODUCTION_*.md`, `_cdp_*`,
+  `public/js/`, `server.py`. (The `public/app.js`, `public/index.html`,
+  `public/js/`, `server.py` modifications were pre-existing and unrelated to
+  this session; they were left untouched. `js/boot.js` was intentionally
+  edited in this session to route `#live-queue`/`#explore`/`#mypass` deep
+  links to the Live Queue / Explore / My Pass views.)
 - No destructive Git operations performed. No branches reset, no changes discarded.
 - Existing production deployment (before this push): `origin/redesign` at `c0337ac`, served at `https://waitmate-weld.vercel.app`.
 
@@ -118,11 +131,12 @@ Gaps relative to the Phase 1 requirements that were resolved:
 | File | Change | Why |
 |------|--------|-----|
 | `style.css` | Reworked design tokens (light/dark), homepage `hp-*` section, shared `.wm-*` components, theme toggle CSS | Design system foundation + homepage visual treatment |
-| `index.html` | Fonts → DM Sans + DM Serif Display; added ownerThemeToggle + founderThemeToggle | Typography system + cross-role theme controls |
+| `index.html` | Fonts → DM Sans + DM Serif Display; homepage stripped to brand-only (no restaurant grid); added owner/founder/queue/mypass theme toggles; new `queueView` + `mypassView` blocks | Typography system + customer view separation + cross-role theme controls |
 | `js/theme-init.js` | System-preference honouring, explicit dark restore, zero-flash head init | Theme defect fix |
-| `app.js` | `THEME_TOGGLES` controller, `syncThemeIcons`, `setThemeToggleLabel`, `syncFounderThemeDataTheme`, founder mirror | Theme defect fix + cross-role consistency |
-| `tests/theme.test.js` | New: 8 theme checks | Mandatory new tests |
-| `DESIGN_SYSTEM.md` | New: design system documentation | Mandatory documentation |
+| `app.js` | `THEME_TOGGLES` controller (incl. queue/mypass), `syncThemeIcons`, `setThemeToggleLabel`, `syncFounderThemeDataTheme`, `renderPassState`, `openExplore/openLiveQueue/openMyPass`, `switchView` views map + `viewHashFor`/`onViewPopstate` for 4 customer views | Theme defect fix + customer view routing |
+| `js/boot.js` | Route `#live-queue`→queue, `#explore`→customer, `#mypass`→mypass deep links | Customer view deep-link routing |
+| `tests/theme.test.js` | New: 14 checks (theme + new-view separation) | Mandatory new tests |
+| `DESIGN_SYSTEM.md` | New: design system documentation incl. customer view architecture | Mandatory documentation |
 
 Untracked pre-existing files (`PRODUCTION_*.md`, `_cdp_*`, `public/js/`, `server.py`) were NOT committed. No secrets/credentials committed (`.vercel/.env.development.local` contains a Firebase service account + Vercel OIDC token but is local Vercel config, not staged).
 
@@ -153,9 +167,9 @@ Regression (existing suites):
 - Subtotal: 99 passed (matches historical baseline), 0 failed.
 
 New:
-- `tests/theme.test.js`: 8 passed, 0 failed.
+- `tests/theme.test.js`: 14 passed, 0 failed (theme + new-view separation).
 
-Total: **107 passed, 0 failed.**
+Total: **113 passed, 0 failed.**
 
 Note: `tests/backend.test.js` has a pre-existing module-resolution failure (`require('./api/_firestore')` from the `tests/` directory) unrelated to this session; it was failing before any changes and is not part of the Phase 1 baseline.
 
@@ -198,9 +212,9 @@ Unresolved: full WCAG 2.2 AA audit (contrast sampling across every component in 
 
 ## 12. Git release
 
-- Commit: `d628a7c` "design(foundation): Phase 1 design system, theme fix, homepage foundation"
-- Branch: `redesign` (pushed to `origin/redesign`; push output `c0337ac..d628a7c redesign -> redesign`)
-- Files committed: `app.js`, `index.html`, `js/theme-init.js`, `style.css`, `tests/theme.test.js`, `DESIGN_SYSTEM.md` (6 files; 1133 insertions, 440 deletions).
+- Commit: `3a94c08` "feat(customer): separate brand-led Home from Explore / Live Queue / My Pass views" (on top of `d628a7c` Phase 1 design-system commit)
+- Branch: `redesign` (pushed to `origin/redesign`; push output `d628a7c..3a94c08 redesign -> redesign`)
+- Files committed (this session): `app.js`, `index.html`, `js/boot.js`, `style.css`, `tests/theme.test.js` (5 files; 1306 insertions, 90 deletions). `DESIGN_SYSTEM.md` and `js/theme-init.js` were committed in the preceding Phase 1 design-session.
 - No secrets/credentials/local env/test data committed.
 
 ---
@@ -208,21 +222,21 @@ Unresolved: full WCAG 2.2 AA audit (contrast sampling across every component in 
 ## 13. Production deployment
 
 - Platform: Vercel
-- Deployment ID: `dpl_5ANtQhzgB21YkEhqp3B7uR1t3Lit`
+- Deployment ID: `dpl_FvbMpKyg7CzRaRX66siCK1WztcCo`
 - Status: READY
 - Target: production
 - Production URL: `https://waitmate-weld.vercel.app` (aliased)
-- Preview URL: `https://waitmate-wnx308mnl-kinetix17.vercel.app`
-- Inspector: `https://vercel.com/kinetix17/waitmate/5ANtQhzgB21YkEhqp3B7uR1t3Lit`
-- Verification: homepage/style.css/app.js/js/theme-init.js/sw.js/api/health all HTTP 200; deployed `js/theme-init.js` contains the system-preference fix; homepage loads DM Sans + DM Serif Display.
+- Preview URL: `https://waitmate-1o0d1dlt6-kinetix17.vercel.app`
+- Inspector: `https://vercel.com/kinetix17/waitmate/FvbMpKyg7CzRaRX66siCK1WztcCo`
+- Verification: homepage/style.css/app.js/js/boot.js/js/theme-init.js/sw.js/api/health all HTTP 200; homepage contains no restaurant-grid markers and exposes the Explore / Live Queue / My Pass CTAs.
 
 ---
 
 ## 14. Rollback
 
-- Previous known-good Production deployment: the deployment previously aliased to `https://waitmate-weld.vercel.app` before this push (based on `origin/redesign` at `c0337ac`, which included the boot-script CSP fix `1902689`).
-- Rollback procedure: `vercel rollback <previous-production-deployment-id>` via Vercel CLI, or redeploy commit `c0337ac`. If a critical defect is detected, revert the alias to the previous deployment ID immediately and redeploy the prior commit.
-- The commit before this Phase 1 work on the branch is `2175044`; the production baseline before this push was `c0337ac`.
+- Previous known-good Production deployment: `dpl_5ANtQhzgB21YkEhqp3B7uR1t3Lit` (the Phase 1 design-system deployment, previously aliased to `https://waitmate-weld.vercel.app`, based on `origin/redesign` at `d628a7c`).
+- Rollback procedure: `vercel rollback dpl_5ANtQhzgB21YkEhqp3B7uR1t3Lit` via Vercel CLI, or redeploy commit `d628a7c`. If a critical defect is detected, revert the alias to the previous deployment ID immediately and redeploy the prior commit.
+- The commit before this customer-view session on the branch is `d628a7c`; the production baseline before this push was `d628a7c` (alias), previously `c0337ac`.
 
 ---
 
