@@ -445,6 +445,9 @@ let openOnly = true;
 
 let currentInterface = 'customer'; // 'customer', 'owner', 'founder'
 let currentView = 'landing'; // 'landing' | 'customer' | 'host' | 'founder'
+// Hash used to address the dedicated customer Live Queue page so direct URL
+// navigation, browser refresh and back/forward all land on the right view.
+const LIVE_QUEUE_HASH = '#live-queue';
 let founderInterfaceTemplate = null;
 let founderDeepLinkActive = false; // set when ?founder=1 is in the URL; blocks background callbacks from switching away
 
@@ -1063,6 +1066,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (document.getElementById('landingDemo')) initLandingDemo();
   initFounderSecretTriggers();
   initFbStarRating();
+  initViewRouting();
   lucide.createIcons();
 });
 
@@ -1293,7 +1297,64 @@ function switchView(view) {
   if (view === 'landing' && typeof renderHomepageView === 'function') {
     renderHomepageView();
   }
+  // Reflect the public view in the URL so direct navigation, refresh and
+  // back/forward land on the right page. Owner/Founder/Share views manage
+  // their own deep-links (?founder, #founder, /share/:token) and are not
+  // touched here.
+  syncViewUrl(view);
 }
+
+// Navigate to the dedicated customer Live Queue page and record it in the URL.
+function openLiveQueue() {
+  switchView('customer');
+}
+
+// Return to the restaurant discovery homepage and clear the Live Queue URL.
+function openHomepage() {
+  switchView('landing');
+}
+
+// Map a public view to its URL hash.
+function viewHashFor(view) {
+  if (view === 'customer') return LIVE_QUEUE_HASH;
+  if (view === 'landing') return '';
+  return null;
+}
+
+// Sync the current public view into the browser URL (pushState so back/forward
+// steps through each view, replaceState for the hash-less homepage).
+function syncViewUrl(view) {
+  const hash = viewHashFor(view);
+  if (hash === null) return;
+  try {
+    const base = window.location.pathname + window.location.search;
+    if (hash === '') {
+      if (window.location.hash !== '') history.replaceState(null, document.title, base);
+    } else if (window.location.hash !== hash) {
+      history.pushState(null, document.title, base + hash);
+    }
+  } catch (e) { /* history API unavailable in some environments */ }
+}
+
+// Restore the view from the URL on back/forward (popstate) and on direct load.
+// Never disrupts the Owner Host Stand or Founder Command Center.
+function onViewPopstate() {
+  try {
+    if (founderDeepLinkActive && currentView === 'founder') return;
+    if (currentView === 'host' || currentView === 'founder' || currentView === 'share') return;
+    const hash = (window.location.hash || '').toLowerCase();
+    if (hash === LIVE_QUEUE_HASH || hash === '#livequeue') {
+      if (currentView !== 'customer') switchView('customer');
+    } else {
+      if (currentView !== 'landing') switchView('landing');
+    }
+  } catch (e) { /* ignore routing errors */ }
+}
+
+function initViewRouting() {
+  window.addEventListener('popstate', onViewPopstate, { passive: true });
+}
+
 
 // Open the read-only share view for a given share token (no stored token needed).
 // Fetches rank/wait/status only — never access_token — and renders no action buttons.
@@ -4436,23 +4497,34 @@ function openWaitInfoModal() {
 // array as the customer directory. No duplicated filter/sort logic.
 // =========================================================================
 
+// Stable restaurant ids excluded from the homepage Featured selection.
+// Exclusion is by id (not display name) so renames never break it, and the
+// restaurant record itself is untouched: it stays in normal discovery, its
+// queue stays functional, and its data/reliability score are unchanged.
+const FEATURED_EXCLUDED_IDS = new Set(['rest-10']); // Sardar Pav Bhaji Express Truck
+
 // Deterministic featured restaurant selection: prefers an open queue,
 // available reliability info, and a usable image. Falls back to the first
 // eligible restaurant, then the first restaurant in the filtered list.
+// Excluded restaurants are never featured; if none remain eligible the
+// featured section renders empty (a reduced/empty state, never the excluded
+// restaurant).
 function getFeaturedRestaurant(filtered) {
   if (!filtered || filtered.length === 0) return null;
-  const withAll = filtered.find(r => {
+  const eligible = filtered.filter(r => r && r.id && !FEATURED_EXCLUDED_IDS.has(r.id));
+  if (eligible.length === 0) return null;
+  const withAll = eligible.find(r => {
     const stats = r.live_stats || {};
     const rel = r.reliability || {};
     return stats.is_queue_open !== false && rel.score != null && imageFor(r);
   });
   if (withAll) return withAll;
-  const withQueueOpen = filtered.find(r => {
+  const withQueueOpen = eligible.find(r => {
     const stats = r.live_stats || {};
     return stats.is_queue_open !== false;
   });
   if (withQueueOpen) return withQueueOpen;
-  return filtered[0];
+  return eligible[0];
 }
 
 function renderHomepageCard(r) {

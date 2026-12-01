@@ -116,7 +116,7 @@
         <span class="hp-wordmark">WaitMate</span>
       </a>
       <nav class="hp-nav" id="hpNav">
-        <a href="#discovery" class="hp-nav-link" onclick="closeMobileMenu()">Live Queues</a>
+        <a href="#live-queue" class="hp-nav-link" onclick="event.preventDefault(); closeMobileMenu(); openLiveQueue(); return false;" aria-label="Open the dedicated Live Queue page">Live Queue</a>
         <a href="#trust" class="hp-nav-link" onclick="closeMobileMenu()">How It Works</a>
         <a href="#" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;" class="hp-nav-link">For Restaurants</a>
       </nav>
@@ -267,7 +267,7 @@
           <p class="hp-footer-tagline">Smarter <span class="hp-accent">restaurant queues</span>, happier dining.</p>
         </div>
         <div class="hp-footer-links">
-          <a href="#discovery" class="hp-footer-link">Live Queues</a>
+          <a href="#live-queue" class="hp-footer-link" onclick="event.preventDefault(); openLiveQueue(); return false;">Live Queue</a>
           <a href="#trust" class="hp-footer-link">How It Works</a>
           <a href="#" onclick="event.preventDefault(); openHostStand(); return false;" class="hp-footer-link">For Restaurants</a>
           <a href="#" class="hp-footer-link">Reliability Scores</a>
@@ -318,10 +318,11 @@
         <div class="wm-cust-container">
           <div class="flex items-center justify-between gap-3 mb-6">
             <div>
-              <h2 class="wm-cust-card-title">Live Restaurant Directory</h2>
+              <h2 class="wm-cust-card-title">Live Queue</h2>
+              <p class="wm-cust-metric-label">Real-time queue overview across Mumbai venues. Join a queue, track your position, and see honest, reliability-backed ETAs before you step out.</p>
               <p id="sectionCDinerBadge" class="wm-cust-metric-label">0 active diners in line</p>
             </div>
-            <button onclick="switchView('landing'); return false;" aria-label="Back to Overview" title="Back to Overview" class="wm-cust-btn-icon">
+            <button onclick="openHomepage(); return false;" aria-label="Back to restaurant discovery" title="Back to restaurant discovery" class="wm-cust-btn-icon">
               <i data-lucide="arrow-left" class="w-5 h-5"></i>
             </button>
           </div>

@@ -46,12 +46,19 @@
 
   // Logo splash holds for 500ms (fast brand load), then visitors land directly
   // on the Rich SaaS Landing Page (View 1) — no blocking onboarding modal.
+  // A #live-queue hash opens the dedicated Live Queue page instead, so direct
+  // URL navigation and refresh land on the right view.
   setTimeout(function () {
     hideSplash();
     if (hasDeepLink) {
       handleDeepLink();
     } else if (typeof window.switchView === 'function') {
-      window.switchView('landing');
+      const hash = (window.location.hash || '').toLowerCase();
+      if (hash === '#live-queue' || hash === '#livequeue') {
+        window.switchView('customer');
+      } else {
+        window.switchView('landing');
+      }
     } else {
       enterCustomerView();
     }
