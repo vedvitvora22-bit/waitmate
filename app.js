@@ -1417,16 +1417,28 @@ function closeShareView() {
 // =========================================================================
 const THEME_VIEWS = ['#landingView', '#customerView', '#ownerInterface', '#founderInterface'];
 
+// Every theme toggle button in the product, keyed by the id of its sun/moon icons.
+// Adding a new toggle (owner, founder, ...) here keeps one coherent controller
+// instead of scattered, conflicting theme logic.
+const THEME_TOGGLES = [
+  { btn: 'landingThemeToggle', sun: 'landingThemeIconSun', moon: 'landingThemeIconMoon' },
+  { btn: 'customerThemeToggle', sun: 'customerThemeIconSun', moon: 'customerThemeIconMoon' },
+  { btn: 'ownerThemeToggle', sun: 'ownerThemeIconSun', moon: 'ownerThemeIconMoon' },
+  { btn: 'founderThemeToggle', sun: 'founderThemeIconSun', moon: 'founderThemeIconMoon' },
+];
+
+function themeToggleButtons() {
+  return THEME_TOGGLES.map(function (t) { return document.getElementById(t.btn); }).filter(Boolean);
+}
+
 function toggleLandingTheme() {
   const html = document.documentElement;
   const body = document.body;
 
-  // Tactile rotate/scale transition on the toggle button(s)
-  [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((btn) => {
-    if (btn) {
-      btn.classList.add('rotate-180', 'scale-95');
-      setTimeout(() => btn.classList.remove('rotate-180', 'scale-95'), 150);
-    }
+  // Tactile rotate/scale transition on every theme toggle button.
+  themeToggleButtons().forEach(function (btn) {
+    btn.classList.add('rotate-180', 'scale-95');
+    setTimeout(function () { btn.classList.remove('rotate-180', 'scale-95'); }, 150);
   });
 
   const isLight = html.getAttribute('data-theme') === 'light';
@@ -1435,64 +1447,66 @@ function toggleLandingTheme() {
   if (nextLight) {
     html.setAttribute('data-theme', 'light');
     body.setAttribute('data-theme', 'light');
-    // Apply white canvas to all view wrappers (CSS !important handles colors)
-    THEME_VIEWS.forEach(sel => {
-      const el = document.querySelector(sel);
+    THEME_VIEWS.forEach(function (sel) {
+      var el = document.querySelector(sel);
       if (el) el.setAttribute('data-theme', 'light');
     });
-    [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((b) => {
-      if (b) { b.title = 'Switch to Dark Mode'; b.setAttribute('aria-label', 'Switch to Dark Mode'); }
-    });
+    setThemeToggleLabel('Switch to Dark Mode');
   } else {
     html.removeAttribute('data-theme');
     body.removeAttribute('data-theme');
-    THEME_VIEWS.forEach(sel => {
-      const el = document.querySelector(sel);
+    THEME_VIEWS.forEach(function (sel) {
+      var el = document.querySelector(sel);
       if (el) el.removeAttribute('data-theme');
     });
-    [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((b) => {
-      if (b) { b.title = 'Switch to Light Mode'; b.setAttribute('aria-label', 'Switch to Light Mode'); }
-    });
+    setThemeToggleLabel('Switch to Light Mode');
   }
 
   try { localStorage.setItem('wm_landing_theme', nextLight ? 'light' : 'dark'); } catch (e) {}
-  syncLandingThemeIcon(nextLight);
+  syncThemeIcons(nextLight);
+  // Persist the resolved theme on any owner/founder element that was mounted
+  // with a stale data-theme attribute so the whole shell stays consistent.
+  syncFounderThemeDataTheme();
 }
 
-function syncLandingThemeIcon(isLight) {
-  const sun = document.getElementById('landingThemeIconSun');
-  const moon = document.getElementById('landingThemeIconMoon');
-  if (!sun || !moon) return;
+function setThemeToggleLabel(label) {
+  themeToggleButtons().forEach(function (btn) {
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  });
+}
 
-  // Button stays solid black with white icons in BOTH modes — only swap
-  // which SVG icon is visible.
-  if (isLight) {
-    sun.classList.add('hidden');
-    moon.classList.remove('hidden');
-  } else {
-    moon.classList.add('hidden');
-    sun.classList.remove('hidden');
-  }
-
-  // Keep the Customer App navbar theme toggle in sync as well.
-  const cSun = document.getElementById('customerThemeIconSun');
-  const cMoon = document.getElementById('customerThemeIconMoon');
-  if (cSun && cMoon) {
+function syncThemeIcons(isLight) {
+  THEME_TOGGLES.forEach(function (t) {
+    var sun = document.getElementById(t.sun);
+    var moon = document.getElementById(t.moon);
+    if (!sun || !moon) return;
     if (isLight) {
-      cSun.classList.add('hidden');
-      cMoon.classList.remove('hidden');
+      sun.classList.add('hidden');
+      moon.classList.remove('hidden');
     } else {
-      cMoon.classList.add('hidden');
-      cSun.classList.remove('hidden');
+      moon.classList.add('hidden');
+      sun.classList.remove('hidden');
     }
-  }
+  });
 }
 
-// Reflect the persisted theme in the toggle icon once the DOM is ready.
+// Reflect the persisted theme in the toggle icons once the DOM is ready.
 (function(){ try {
-  const isLight = document.documentElement.hasAttribute('data-theme') && document.documentElement.getAttribute('data-theme') === 'light';
-  syncLandingThemeIcon(isLight);
+  var isLight = document.documentElement.hasAttribute('data-theme') && document.documentElement.getAttribute('data-theme') === 'light';
+  syncThemeIcons(isLight);
+  setThemeToggleLabel(isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode');
 } catch(e){} })();
+
+function syncFounderThemeDataTheme() {
+  var founderEl = document.getElementById('founderInterface') || document.getElementById('founderView');
+  if (!founderEl) return;
+  if (document.documentElement.getAttribute('data-theme') === 'light') {
+    founderEl.setAttribute('data-theme', 'light');
+  } else {
+    founderEl.removeAttribute('data-theme');
+  }
+}
 
 function switchInterface(role) {
   // Route guard: when ?founder=1 is active, never let a background callback
@@ -1566,7 +1580,7 @@ function enterFounderView() {
   if (founderEl) {
     founderEl.classList.remove('hidden');
     founderEl.style.display = 'block';
-    if (document.documentElement.getAttribute('data-theme') === 'light') founderEl.setAttribute('data-theme', 'light');
+    syncFounderThemeDataTheme();
   }
   var tabFounder = document.getElementById('tabFounder');
   if (tabFounder) {
