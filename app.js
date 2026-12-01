@@ -2532,11 +2532,14 @@ function renderRestaurantsGrid() {
     }
 
     // Reliability Badge styling
+    let scoreIcon = "award";
     let scoreBadgeClass = "wm-cust-status--ready";
     if (rel.score < 80) {
       scoreBadgeClass = "wm-cust-status--expired";
+      scoreIcon = "alert-circle";
     } else if (rel.score < 90) {
       scoreBadgeClass = "wm-cust-status--near";
+      scoreIcon = "shield-check";
     }
 
     const isCurrentInQueue = activeTicketData && activeTicketData.restaurant_id === r.id && ['waiting', 'notified', 'delayed'].includes(activeTicketData.status);
