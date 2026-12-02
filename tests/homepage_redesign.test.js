@@ -338,6 +338,29 @@ async function main() {
     } finally { await teardown({ window, dom }); }
   }));
 
+  // --- HR-10: Restaurant Owner CTA navigates to existing owner entry point ---
+  tests.push(check("For Restaurant Owners CTA opens the owner interface", async () => {
+    const { window, dom } = await loadDom();
+    try {
+      const d = window.document;
+      const ownerCta = Array.from(d.querySelectorAll('a, button')).find(
+        el => el.textContent && el.textContent.trim() === 'For Restaurant Owners'
+      );
+      assert(ownerCta, 'For Restaurant Owners CTA present');
+      // Customer Explore CTA is preserved and not replaced.
+      const exploreCta = Array.from(d.querySelectorAll('button, a')).find(
+        el => el.textContent && el.textContent.trim() === 'Explore Restaurants'
+      );
+      assert(exploreCta, 'Explore Restaurants CTA still present');
+      ownerCta.click();
+      await new Promise((r) => setTimeout(r, 50));
+      const owner = d.getElementById('ownerInterface');
+      assert(owner, 'owner interface element present');
+      assert(!owner.classList.contains('hidden'), 'owner interface shown after clicking owner CTA');
+      assert(d.getElementById('landingView').classList.contains('hidden'), 'landing hidden');
+    } finally { await teardown({ window, dom }); }
+  }));
+
   async function run() {
     for (const t of tests) { if (t) await t(); }
     console.log(`\n${passes} passed, ${failures} failed out of ${tests.length} checks`);
