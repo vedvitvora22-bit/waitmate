@@ -1328,12 +1328,14 @@ var hpSlideshow = (function () {
     if (index === current && slides[current].classList.contains('hp-slide--active')) return;
 
     slides[current].classList.remove('hp-slide--active');
+    slides[current].setAttribute('aria-hidden', 'true');
     dots[current].classList.remove('hp-slide-pagination-dot--active');
     dots[current].removeAttribute('aria-current');
 
     current = index;
 
     slides[current].classList.add('hp-slide--active');
+    slides[current].removeAttribute('aria-hidden');
     dots[current].classList.add('hp-slide-pagination-dot--active');
     dots[current].setAttribute('aria-current', 'true');
 
@@ -1789,6 +1791,50 @@ function syncThemeIcons(isLight) {
     });
   });
 })();
+
+// Customer and restaurant-owner entry navigation (plus the primary nav links)
+// are wired from this external script because the page CSP
+// (script-src 'self' https:, no 'unsafe-inline') blocks the inline
+// onclick="..." handler attributes on those links and buttons — in a real
+// browser those handlers never fire, so the entry buttons did nothing and the
+// visitor was left on the homepage. Inline handlers are kept in the HTML so
+// the page keeps working in test/CSP-free contexts; this listener is the
+// source of truth for real-browser navigation. It opens the existing views
+// directly (customer Explore view, existing owner directory/entry point) with
+// no intermediate landing section, no duplicate screens, and no founder
+// routing changes.
+(function () {
+  var NAV_ACTIONS = {
+    explore: function () { closeMobileMenu(); openExplore(); },
+    livequeue: function () { closeMobileMenu(); openLiveQueue(); },
+    mypass: function () { closeMobileMenu(); openMyPass(); },
+    landing: function () { closeMobileMenu(); openHomepage(); },
+    owner: function () { closeMobileMenu(); openHostStand(); },
+    menu: function () { toggleMobileMenu(); },
+  };
+  document.addEventListener('click', function (event) {
+    var trigger = event.target.closest('[data-nav-action]');
+    if (!trigger) return;
+    var action = NAV_ACTIONS[trigger.getAttribute('data-nav-action')];
+    if (!action) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    action();
+  });
+})();
+
+// Close the mobile navigation menu when clicking outside it (and outside the
+// hamburger button). Runs after the NAV_ACTIONS listener so nav-link and
+// hamburger clicks (which call stopImmediatePropagation) are not double-handled.
+document.addEventListener('click', function (event) {
+  var btn = document.getElementById('hpMobileMenu');
+  var nav = document.getElementById('hpNav');
+  if (!btn || !nav) return;
+  if (btn.getAttribute('aria-expanded') !== 'true') return;
+  if (nav.contains(event.target)) return;
+  if (event.target.closest('#hpMobileMenu')) return;
+  closeMobileMenu();
+});
 
 function syncFounderThemeDataTheme() {
   var founderEl = document.getElementById('founderInterface') || document.getElementById('founderView');

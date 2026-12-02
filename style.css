@@ -1556,6 +1556,11 @@ html[data-theme="light"] {
   align-items: center;
   gap: 0.75rem;
 }
+.hp-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .hp-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -1621,8 +1626,8 @@ html[data-theme="light"] .hp-btn-owner:hover, html[data-theme="light"] .hp-btn-o
   cursor: pointer;
 }
 .hp-mobile-menu svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 18px;
+  height: 18px;
   fill: var(--hp-fg);
   stroke: var(--hp-fg);
 }
@@ -5640,7 +5645,7 @@ html[data-theme="light"] .hp-slide-overlay {
 
 .hp-slide-content {
   position: relative;
-  z-index: 10;
+  z-index: 2;
   width: 100%;
   max-width: var(--hp-container);
   padding: 1rem;
@@ -5648,143 +5653,38 @@ html[data-theme="light"] .hp-slide-overlay {
   align-items: center;
   justify-content: center;
   text-align: center;
+  /* Fade-in only, applied once the slide is active. Inactive slides are
+     already hidden by the wrapper above, so there is no cross-fade and no
+     overlapping text between slides. */
   opacity: 0;
-  transform: translatey(1.2rem);
-  transition: opacity var(--wm-transition-base), transform var(--wm-transition-base);
+  transform: translatey(1rem);
+  transition: opacity 0.5s ease, transform 0.5s ease;
 }
 .hp-slide--active .hp-slide-content {
   opacity: 1;
   transform: translatey(0);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  transition-delay: 0.1s;
 }
 
-/* Layout variants: panel position + text alignment */
-.hp-layout-left { justify-content: flex-start; text-align: left; }
-.hp-layout-left .hp-slide-panel { margin-right: auto; }
-.hp-layout-left .hp-slide-cta { justify-content: flex-start; }
-.hp-layout-right { justify-content: flex-end; text-align: right; }
-.hp-layout-right .hp-slide-panel { margin-left: auto; }
-.hp-layout-right .hp-slide-cta { justify-content: flex-end; }
-.hp-layout-centered { justify-content: center; text-align: center; }
-.hp-layout-centered .hp-slide-panel { margin: 0 auto; }
-.hp-layout-centered .hp-slide-cta { justify-content: center; }
-
-/* Text panel — readable over photography in both themes */
-.hp-slide-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--hp-space-5);
-  padding: var(--hp-space-10) var(--hp-space-10);
-  max-width: 44rem;
-  width: 100%;
-  border: 1px solid var(--wm-border);
-  border-radius: var(--hp-radius-xl);
-  background-color: var(--hp-slide-panel);
-  box-shadow: var(--wm-shadow-lg);
-  text-align: left;
-  backdrop-filter: blur(10px);
-}
-.hp-layout-centered .hp-slide-panel { align-items: center; text-align: center; }
-.hp-layout-right .hp-slide-panel { align-items: flex-end; text-align: right; }
-.hp-layout-left .hp-slide-panel { align-items: flex-start; text-align: left; }
-html[data-theme="light"] .hp-slide-panel {
-  border-color: var(--wm-border);
-  box-shadow: var(--wm-shadow-lg);
-}
-
-.hp-slide-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--hp-text-xs);
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--wm-bg-accent);
-  margin: 0 0 var(--hp-space-3) 0;
-}
-html[data-theme="light"] .hp-slide-eyebrow { color: var(--wm-bg-accent); }
+/* One consistent heading system for every photographic slide.
+   DM Serif Display editorial heading, centred, with a single capped
+   measure and responsive clamp sizing. Identical alignment, position,
+   weight, size, line height, letter spacing and spacing on every slide. */
 .hp-slide-headline {
-  font-family: var(--hp-font-heading);
+  font-family: var(--hp-font-heading); /* DM Serif Display */
   font-weight: 800;
-  font-size: clamp(2rem, 5vw + 0.5rem, 4rem);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  font-size: clamp(1.5rem, 6vw + 0.25rem, 3.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
   color: var(--wm-fg-primary);
-  margin: 0 0 var(--hp-space-5) 0;
+  margin: 0;
+  max-width: 64ch;
+  width: 100%;
+  text-align: center;
   text-wrap: balance;
 }
 html[data-theme="light"] .hp-slide-headline { color: var(--wm-fg-primary); }
-.hp-slide-copy {
-  font-size: var(--hp-text-lg);
-  line-height: 1.7;
-  color: var(--wm-fg-secondary);
-  max-width: 42rem;
-  margin: 0 0 var(--hp-space-8) 0;
-  font-weight: 0;
-}
-html[data-theme="light"] .hp-slide-copy { color: var(--wm-fg-secondary); }
-
-.hp-slide-cta {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-html[data-theme="light"] .hp-slide-cta .hp-btn-primary {
-  background-color: var(--wm-bg-accent) !important;
-  color: var(--wm-fg-secondary-on-accent) !important;
-  border-color: var(--wm-bg-accent) !important;
-}
-html[data-theme="light"] .hp-slide-cta .hp-btn-primary:hover {
-  background-color: var(--wm-bg-accent-hover) !important;
-  border-color: var(--wm-bg-accent-hover) !important;
-}
-.hp-slide-cta .hp-link {
-  font-size: var(--hp-text-sm);
-  color: var(--wm-fg-secondary);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  transition: color var(--wm-transition-base);
-  white-space: nowrap;
-}
-.hp-slide-cta .hp-link:hover { color: var(--wm-fg-primary); }
-
-/* Steps layout (slide 4) */
-.hp-slide-steps {
-  display: flex;
-  gap: 1rem;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: var(--hp-space-6);
-}
-.hp-slide-step-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--hp-radius-full);
-  border: 1px solid var(--wm-bg-accent);
-  background-color: var(--wm-bg-accent);
-  color: var(--wm-fg-secondary-on-accent);
-  font-family: var(--hp-font-heading);
-  font-weight: 800;
-  font-size: 0.875rem;
-  margin-right: 0.5rem;
-}
-.hp-slide-steps li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: var(--hp-text-sm);
-  font-weight: 600;
-  color: var(--wm-fg-secondary);
-}
-html[data-theme="light"] .hp-slide-steps li { color: var(--wm-fg-secondary); }
-.hp-slide-steps li span:last-child { color: var(--wm-fg-primary); }
-html[data-theme="light"] .hp-slide-steps li span:last-child { color: var(--wm-fg-primary); }
 
 /* Controls */
 .hp-slide-control {
@@ -5906,8 +5806,8 @@ html[data-theme="light"] .hp-scroll-indicator i { color: var(--wm-fg-secondary);
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .hp-slide-bg { transition: none; transform: scale(1) !important; }
-  .hp-slide-content { transition: none; transform: none !important; opacity: 1 !important; }
-  .hp-slide { transition: opacity 0.3s ease; }
+  .hp-slide-content { transition: none !important; transform: none !important; opacity: 1 !important; }
+  .hp-slide--active .hp-slide-content { transition-delay: 0s; }
   .hp-scroll-indicator { animation: none; }
   .hp-chip { transition: none; }
   .hp-slide-control { transition: none; }
@@ -5915,18 +5815,14 @@ html[data-theme="light"] .hp-scroll-indicator i { color: var(--wm-fg-secondary);
 }
 
 @media (max-width: 767px) {
-  .hp-layout-left, .hp-layout-right { justify-content: center; text-align: center; padding: 1rem; }
-  .hp-layout-left .hp-slide-panel, .hp-layout-right .hp-slide-panel { margin: 0 auto; }
-  .hp-layout-left .hp-slide-cta, .hp-layout-right .hp-slide-cta { justify-content: center; }
-  .hp-slide-panel { max-width: none; width: 92%; padding: var(--hp-space-8) var(--hp-space-6); }
-  .hp-slide-pagination { bottom: 1.4rem; }
-  .hp-slide-headline { font-size: 2rem; }
-  .hp-slide-copy { font-size: var(--hp-text-base); }
-  .hp-slide-steps { gap: 0.75rem; }
-  .hp-slide-step-num { width: 1.3rem; height: 1.3rem; font-size: 0.75rem; }
+  .hp-hero-slideshow { min-height: 84dvh; }
+  .hp-slide-content { padding: 0.75rem; }
+  .hp-slide-pagination { bottom: 1.2rem; }
+  .hp-slide-headline { font-size: clamp(1.25rem, 8vw, 2rem); line-height: 1.2; }
+  .hp-slide-control { width: 3rem; height: 3rem; }
 }
 @media (min-width: 1024px) {
-  .hp-slide-headline { font-size: clamp(2.5rem, 6vw, 4.5rem); }
+  .hp-slide-headline { font-size: clamp(2rem, 5vw, 4rem); }
 }
 
 /* --- SECTION 2: THE PROBLEM --- */

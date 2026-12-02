@@ -118,93 +118,64 @@
         <span class="hp-sample-label" aria-hidden="true">SAMPLE DATA</span>
       </a>
       <nav class="hp-nav" id="hpNav">
-        <a href="#" class="hp-nav-link" onclick="event.preventDefault(); openExplore(); closeMobileMenu(); return false;">Explore</a>
-        <a href="#" class="hp-nav-link" onclick="event.preventDefault(); openLiveQueue(); closeMobileMenu(); return false;">Live Queue</a>
-        <a href="#" class="hp-nav-link" onclick="event.preventDefault(); openMyPass(); closeMobileMenu(); return false;">My Pass</a>
-        <a href="#" class="hp-nav-link hp-nav-link--owner" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;">For Restaurant Owners</a>
+        <a href="#" class="hp-nav-link" data-nav-action="landing" onclick="event.preventDefault(); openHomepage(); closeMobileMenu(); return false;">Home</a>
+        <a href="#" class="hp-nav-link" data-nav-action="explore" onclick="event.preventDefault(); openExplore(); closeMobileMenu(); return false;">Explore</a>
+        <a href="#" class="hp-nav-link" data-nav-action="livequeue" onclick="event.preventDefault(); openLiveQueue(); closeMobileMenu(); return false;">Live Queue</a>
+        <a href="#" class="hp-nav-link" data-nav-action="mypass" onclick="event.preventDefault(); openMyPass(); closeMobileMenu(); return false;">My Pass</a>
+        <a href="#" class="hp-nav-link hp-nav-link--owner" data-nav-action="owner" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;">For Restaurant Owners</a>
       </nav>
       <div class="hp-actions">
+        <a href="#" onclick="event.preventDefault(); openExplore(); return false;" class="hp-btn-primary hidden sm:inline-flex" data-nav-action="explore">Explore restaurants</a>
+        <a href="#" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;" class="hp-btn-owner sm:inline-flex" data-nav-action="owner">For Restaurant Owners</a>
+      </div>
+      <div class="hp-header-right">
         <button id="landingThemeToggle" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
           <svg id="landingThemeIconSun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
           <svg id="landingThemeIconMoon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>
         </button>
-        <a href="#" onclick="event.preventDefault(); openExplore(); return false;" class="hp-btn-primary hidden sm:inline-flex">Explore restaurants</a>
-        <a href="#" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;" class="hp-btn-owner sm:inline-flex">For Restaurant Owners</a>
+        <button id="hpMobileMenu" class="hp-mobile-menu" data-nav-action="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="hpNav">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
       </div>
-      <button id="hpMobileMenu" class="hp-mobile-menu" onclick="toggleMobileMenu()" aria-label="Toggle navigation" aria-expanded="false" aria-controls="hpNav">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
     </div>
   </header>
 
   <!-- SECTION 1: HERO (interactive brand slideshow) -->
   <section class="hp-hero hp-hero-slideshow" aria-label="WaitMate brand story" aria-roledescription="slideshow">
     <div class="hp-hero-slides" aria-live="polite">
-      <!-- Slide 1: The brand — centred editorial panel over hospitality photography -->
-      <div class="hp-slide hp-slide--active hp-slide--brand" id="hp-slide-1" aria-labelledby="hp-slide-1-heading">
+      <!-- Slide 1: The brand — the approved tagline over hospitality photography -->
+      <div class="hp-slide hp-slide--active hp-slide--brand" id="hp-slide-1" aria-labelledby="hp-slide-1-heading" aria-hidden="false">
         <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=2048&q=85'); background-position:50% 45%;"></div>
         <div class="hp-slide-overlay"></div>
-        <div class="hp-slide-content hp-layout-centered">
-          <div class="hp-slide-panel">
-            <p class="hp-slide-eyebrow">The brand</p>
-            <h1 class="hp-slide-headline" id="hp-slide-1-heading">Dine smarter.<br>Enjoy more.</h1>
-            <p class="hp-slide-copy">Honest waits, a pass in your pocket, and more time at the table — before you even step out.</p>
-            <div class="hp-slide-cta">
-              <button class="hp-btn-primary" onclick="event.preventDefault(); hpSlideshow.pause(); openExplore(); return false;">Explore Restaurants</button>
-              <a class="hp-link" href="#" onclick="event.preventDefault(); hpSlideshow.pause(); document.getElementById('how-it-works').scrollIntoView({behavior:'smooth'}); return false;">How WaitMate Works &rarr;</a>
-            </div>
-          </div>
+        <div class="hp-slide-content">
+          <h1 class="hp-slide-headline" id="hp-slide-1-heading">Dine smarter.<br>Enjoy more.</h1>
         </div>
       </div>
 
-      <!-- Slide 2: The problem — text panel left, photography right -->
-      <div class="hp-slide hp-slide--problem" id="hp-slide-2" aria-labelledby="hp-slide-2-heading">
+      <!-- Slide 2: The problem — one heading over hospitality photography -->
+      <div class="hp-slide hp-slide--problem" id="hp-slide-2" aria-labelledby="hp-slide-2-heading" aria-hidden="true">
         <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=2048&q=85'); background-position:75% 50%;"></div>
         <div class="hp-slide-overlay"></div>
-        <div class="hp-slide-content hp-layout-left">
-          <div class="hp-slide-panel">
-            <p class="hp-slide-eyebrow">The problem</p>
-            <h2 class="hp-slide-headline" id="hp-slide-2-heading">Don&rsquo;t let uncertainty around waiting interrupt your dining plans.</h2>
-            <p class="hp-slide-copy">Arriving to a long queue with no idea how long it will be takes the pleasure out of going out.</p>
-            <div class="hp-slide-cta">
-              <button class="hp-btn-primary" onclick="event.preventDefault(); hpSlideshow.pause(); openExplore(); return false;">Explore Restaurants</button>
-            </div>
-          </div>
+        <div class="hp-slide-content">
+          <h2 class="hp-slide-headline" id="hp-slide-2-heading">Honest waits. No surprises.</h2>
         </div>
       </div>
 
-      <!-- Slide 3: The solution — text panel right, photography left -->
-      <div class="hp-slide hp-slide--solution" id="hp-slide-3" aria-labelledby="hp-slide-3-heading">
+      <!-- Slide 3: The solution — one heading over hospitality photography -->
+      <div class="hp-slide hp-slide--solution" id="hp-slide-3" aria-labelledby="hp-slide-3-heading" aria-hidden="true">
         <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1559339352-12d024aa7a6e?w=2048&q=85'); background-position:25% 50%;"></div>
         <div class="hp-slide-overlay"></div>
-        <div class="hp-slide-content hp-layout-right">
-          <div class="hp-slide-panel">
-            <p class="hp-slide-eyebrow">The solution</p>
-            <h2 class="hp-slide-headline" id="hp-slide-3-heading">Discover restaurants and understand supported queue information through WaitMate.</h2>
-            <p class="hp-slide-copy">Browse venues, check available waiting-time information, and join supported queues remotely from your phone.</p>
-            <div class="hp-slide-cta">
-              <button class="hp-btn-primary" onclick="event.preventDefault(); hpSlideshow.pause(); openExplore(); return false;">Explore Restaurants</button>
-            </div>
-          </div>
+        <div class="hp-slide-content">
+          <h2 class="hp-slide-headline" id="hp-slide-3-heading">Discover. Check. Join. Enjoy.</h2>
         </div>
       </div>
 
-      <!-- Slide 4: The experience — centred panel with step progression -->
-      <div class="hp-slide hp-slide--experience" id="hp-slide-4" aria-labelledby="hp-slide-4-heading">
+      <!-- Slide 4: The experience — one heading over hospitality photography -->
+      <div class="hp-slide hp-slide--experience" id="hp-slide-4" aria-labelledby="hp-slide-4-heading" aria-hidden="true">
         <div class="hp-slide-bg" style="background-image:url('https://images.unsplash.com/photo-1529165651-295678a7c5b5?w=2048&q=85'); background-position:50% 40%;"></div>
         <div class="hp-slide-overlay"></div>
-        <div class="hp-slide-content hp-layout-centered hp-layout-steps">
-          <div class="hp-slide-panel">
-            <p class="hp-slide-eyebrow">The experience</p>
-            <h2 class="hp-slide-headline" id="hp-slide-4-heading">Discover, check, join and enjoy.</h2>
-            <p class="hp-slide-copy">Find a restaurant, understand the wait, join the queue where supported, and arrive at the right time.</p>
-            <ol class="hp-slide-steps">
-              <li><span class="hp-slide-step-num">1</span><span>Discover</span></li>
-              <li><span class="hp-slide-step-num">2</span><span>Check</span></li>
-              <li><span class="hp-slide-step-num">3</span><span>Join</span></li>
-              <li><span class="hp-slide-step-num">4</span><span>Enjoy</span></li>
-            </ol>
-          </div>
+        <div class="hp-slide-content">
+          <h2 class="hp-slide-headline" id="hp-slide-4-heading">Your table, on time.</h2>
         </div>
       </div>
     </div>
@@ -428,14 +399,14 @@
           <h4>For diners</h4>
           <p>Discover restaurants, understand the wait and manage your queue pass from your phone.</p>
           <div class="hp-built-for-ctas">
-            <button class="hp-built-for-cta hp-built-for-cta--primary" type="button" onclick="event.preventDefault(); openExplore(); return false;">Explore Restaurants</button>
+            <button class="hp-built-for-cta hp-built-for-cta--primary" type="button" onclick="event.preventDefault(); openExplore(); return false;" data-nav-action="explore">Explore Restaurants</button>
           </div>
         </div>
         <div class="hp-built-for-card">
           <h4>For restaurants</h4>
           <p>Organise queues, manage guest waiting and run the host stand from a dedicated restaurant platform.</p>
           <div class="hp-built-for-ctas">
-            <a class="hp-built-for-cta hp-built-for-cta--primary" href="#" onclick="event.preventDefault(); openHostStand(); return false;">Explore the Restaurant Platform</a>
+            <a class="hp-built-for-cta hp-built-for-cta--primary" href="#" onclick="event.preventDefault(); openHostStand(); return false;" data-nav-action="owner">Explore the Restaurant Platform</a>
           </div>
         </div>
       </div>
@@ -598,13 +569,13 @@
         </div>
         <div class="hp-footer-links">
           <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openHome(); return false;">Home</a>
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openExplore(); return false;">Explore</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openExplore(); return false;" data-nav-action="explore">Explore</a>
           <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openLiveQueue(); return false;">Live Queue</a>
           <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openMyPass(); return false;">My Pass</a>
         </div>
         <div class="hp-footer-links">
           <a href="#" class="hp-footer-link" onclick="event.preventDefault(); return false;">About WaitMate</a>
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openHostStand(); return false;">Restaurant partnerships</a>
+          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openHostStand(); return false;" data-nav-action="owner">Restaurant partnerships</a>
           <a href="#" class="hp-footer-link" onclick="event.preventDefault(); return false;">Contact</a>
         </div>
         <div class="hp-footer-legal">
