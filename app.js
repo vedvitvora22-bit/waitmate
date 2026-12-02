@@ -271,10 +271,14 @@ async function renderUnlockedHostStand(venueId) {
     }
   }
   detectNewHostJoins(venueId);
-  const dirEl = document.getElementById('ownerVenueDirectory');
-  const dashEl = document.getElementById('ownerDashboardContent');
-  if (dirEl) dirEl.classList.add('hidden');
-  if (dashEl) dashEl.classList.remove('hidden');
+  const dirSection = document.getElementById('ownerDirectorySection');
+  const venueBar = document.getElementById('ownerVenueBarSection');
+  const venueStrip = document.getElementById('ownerVenueIdentityStrip');
+  if (dirSection) dirSection.classList.add('hidden');
+  if (venueBar) venueBar.classList.remove('hidden');
+  if (venueStrip) venueStrip.classList.remove('hidden');
+  const liveStrip = document.getElementById('ownerLiveQueueVenueStrip');
+  if (liveStrip) liveStrip.classList.remove('hidden');
   if (typeof populateHostDropdown === 'function') populateHostDropdown();
   if (typeof renderHostDashboard === 'function') renderHostDashboard();
 }
@@ -284,10 +288,13 @@ function showOwnerDirectory() {
   // Leaving the unlocked dashboard (back to directory / switching tabs) must
   // re-lock every venue so the password is required again next time.
   clearAllHostPasswords();
-  const dirEl = document.getElementById('ownerVenueDirectory');
-  const dashEl = document.getElementById('ownerDashboardContent');
-  if (dirEl) dirEl.classList.remove('hidden');
-  if (dashEl) dashEl.classList.add('hidden');
+  switchOwnerTab('overview');
+  const dirSection = document.getElementById('ownerDirectorySection');
+  const venueBar = document.getElementById('ownerVenueBarSection');
+  const venueStrip = document.getElementById('ownerVenueIdentityStrip');
+  if (dirSection) dirSection.classList.remove('hidden');
+  if (venueBar) venueBar.classList.add('hidden');
+  if (venueStrip) venueStrip.classList.add('hidden');
   renderOwnerDirectory();
 }
 
@@ -298,9 +305,9 @@ function renderOwnerDirectory() {
   // Loading: restaurants still being fetched (initial load) → spinner, never empty.
   if (!restaurantsLoaded && !restaurantsError) {
     grid.innerHTML = `
-      <div class="col-span-full py-16 text-center bg-[#060913]">
-        <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-400"></i>
-        <p class="text-xs text-slate-400">Loading restaurant list…</p>
+      <div class="col-span-full py-16 text-center bg-[#23201C]">
+        <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-[#5C7A5A]"></i>
+        <p class="text-xs text-[#8E8676]">Loading restaurant list…</p>
       </div>
     `;
     if (window.lucide) lucide.createIcons();
@@ -314,10 +321,10 @@ function renderOwnerDirectory() {
   const list = allRestaurants;
   if (list.length === 0) {
     grid.innerHTML = `
-      <div class="col-span-full py-16 text-center bg-[#060913]">
-        <i data-lucide="inbox" class="w-12 h-12 text-slate-700 mx-auto mb-3"></i>
-        <h3 class="text-base font-bold text-white">No restaurants yet</h3>
-        <p class="text-xs text-slate-400 mt-1">Register a venue from the Founder center to appear here.</p>
+      <div class="col-span-full py-16 text-center bg-[#23201C]">
+        <i data-lucide="inbox" class="w-12 h-12 text-[#8E8676] mx-auto mb-3"></i>
+        <h3 class="text-base font-bold text-[#F3EFE6]">No restaurants yet</h3>
+        <p class="text-xs text-[#8E8676] mt-1">Register a venue from the Founder center to appear here.</p>
       </div>
     `;
     if (window.lucide) lucide.createIcons();
@@ -328,16 +335,16 @@ function renderOwnerDirectory() {
     return `
       <div class="wm-owner-card overflow-hidden flex flex-col justify-between">
         <div>
-          <div class="h-32 w-full bg-[#0B0B0B] relative overflow-hidden">
-            ${imageFor(r) ? `<img src="${imageFor(r)}" alt="${r.name}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'${escapeHtml(r.name)} placeholder\'>` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#94A3AF]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-10 h-10 mb-2"><span class="text-xl font-bold tracking-tight">${(r.name || 'Venue').charAt(0).toUpperCase()}</span></div>`}
-            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold ${isUnlocked ? 'bg-[#10B981] text-[#0B0B0B]' : 'bg-white/10 text-slate-300 border border-white/20'}">
+          <div class="h-32 w-full bg-[#23201C] relative overflow-hidden">
+            ${imageFor(r) ? `<img src="${imageFor(r)}" alt="${r.name}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'${escapeHtml(r.name)} placeholder\'>` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#8E8676]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-10 h-10 mb-2"><span class="text-xl font-bold tracking-tight">${(r.name || 'Venue').charAt(0).toUpperCase()}</span></div>`}
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold ${isUnlocked ? 'bg-[#5C7A5A] text-[#F3EFE6]' : 'bg-white/10 text-[#C9C2B6] border border-[#F3EFE6]/20'}">
               ${isUnlocked ? 'Unlocked' : 'Password Protected'}
             </span>
           </div>
           <div class="p-4">
-            <h4 class="font-heading font-extrabold text-base text-white">${escapeHtml(r.name)}</h4>
-            <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(r.category)}</p>
-            <p class="text-xs text-slate-400 mt-2">${escapeHtml(r.address)}</p>
+            <h4 class="font-heading font-extrabold text-base text-[#F3EFE6]">${escapeHtml(r.name)}</h4>
+            <p class="text-xs text-[#8E8676] mt-0.5">${escapeHtml(r.category)}</p>
+            <p class="text-xs text-[#8E8676] mt-2">${escapeHtml(r.address)}</p>
           </div>
         </div>
         <div class="px-4 pb-4">
@@ -1855,6 +1862,70 @@ function switchInterface(role) {
   lucide.createIcons();
 }
 
+function switchFounderTab(tab) {
+  const sectionMap = {
+    'overview': 'fndSectionOverview',
+    'restaurants': 'fndSectionRestaurants',
+    'queues': 'fndSectionQueues',
+    'reviews': 'fndSectionReviews',
+    'announcements': 'fndSectionAnnouncements',
+    'export': 'fndSectionExport',
+    'account': 'fndSectionAccount',
+  };
+  const sectionId = sectionMap[tab];
+  // Hide all sections
+  document.querySelectorAll('#fndContent > section').forEach(s => {
+    s.classList.remove('wm-fnd-section--active');
+    s.classList.add('hidden');
+  });
+  // Show active section
+  if (sectionId) {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.classList.remove('hidden');
+      el.classList.add('wm-fnd-section--active');
+    }
+  }
+  // Update nav active states
+  document.querySelectorAll('#fndSidebarNav .wm-fnd-nav-item').forEach(item => {
+    item.classList.remove('wm-fnd-nav-item--active');
+    item.removeAttribute('aria-current');
+  });
+  const activeNav = document.getElementById('fndNav' + tab.charAt(0).toUpperCase() + tab.slice(1));
+  if (activeNav) {
+    activeNav.classList.add('wm-fnd-nav-item--active');
+    activeNav.setAttribute('aria-current', 'page');
+  }
+  // Update page title
+  const titleMap = {
+    'overview': 'Platform Overview',
+    'restaurants': 'Restaurant Network',
+    'queues': 'Queue Oversight',
+    'reviews': 'Reviews & Reliability',
+    'announcements': 'Announcements',
+    'export': 'Network Export',
+    'account': 'Account & Security',
+  };
+  const titleEl = document.getElementById('fndPageTitle');
+  const subEl = document.getElementById('fndPageSubtitle');
+  if (titleEl && titleMap[tab]) titleEl.textContent = titleMap[tab];
+  if (subEl) subEl.textContent = tab === 'overview' ? 'WaitMate network command centre' : 'Manage ' + (titleMap[tab] || tab).toLowerCase();
+
+  // Load data when switching to queues
+  if (tab === 'queues') {
+    founderSetQueueView(founderQueueView || 'active');
+  }
+  lucide.createIcons();
+}
+
+// Toggle founder sidebar on mobile/tablet
+function toggleFounderSidebar() {
+  const sidebar = document.getElementById('fndSidebar');
+  if (sidebar) {
+    sidebar.classList.toggle('wm-fnd-sidebar--open');
+  }
+}
+
 function enterFounderView() {
   ['roleGateway','gatewayOverlay','landingGateway'].forEach(function (id) { var el = document.getElementById(id); if (el) el.classList.add('hidden'); });
   if (!document.getElementById('founderInterface') && founderInterfaceTemplate) {
@@ -1877,19 +1948,94 @@ function enterFounderView() {
 }
 
 // Switch Owner sub-tabs between Host Stand and New Restaurant Registration
- function switchOwnerTab(tab) {
+function switchOwnerTab(tab) {
   // Restaurant creation is restricted to the Founder. Public calls to 'register' are blocked.
   if (tab === 'register') {
     showToast('Only the Founder can add new restaurants.', 'error');
-    tab = 'host';
+    tab = 'overview';
   }
-  const hostSub = document.getElementById('ownerSubTabHost');
-  const tabHost = document.getElementById('ownerTabHost');
+  // Map tab IDs to section IDs
+  const sectionMap = {
+    'overview': 'ownerSectionOverview',
+    'livequeue': 'ownerSectionLiveQueue',
+    'walkin': 'ownerSectionWalkin',
+    'announcements': 'ownerSectionAnnouncements',
+    'waittime': 'ownerSectionWaitTime',
+    'qr': 'ownerSectionQR',
+    'settings': 'ownerSectionSettings',
+    'account': 'ownerSectionAccount',
+    'host': 'ownerSectionLiveQueue',
+  };
+  const sectionId = sectionMap[tab];
+  // Hide all sections
+  document.querySelectorAll('#ownerContent > section').forEach(s => {
+    s.classList.remove('wm-owner-section--active');
+    s.classList.add('hidden');
+  });
+  // Show active section
+  if (sectionId) {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.classList.remove('hidden');
+      el.classList.add('wm-owner-section--active');
+    }
+  }
+  // Update nav active states
+  document.querySelectorAll('#ownerSidebarNav .wm-owner-nav-item').forEach(item => {
+    item.classList.remove('wm-owner-nav-item--active');
+    item.removeAttribute('aria-current');
+  });
+  // Tab-to-nav-ID mapping (HTML uses camelCase IDs)
+  const navIdMap = {
+    'overview': 'ownerNavOverview',
+    'livequeue': 'ownerNavLiveQueue',
+    'walkin': 'ownerNavWalkin',
+    'announcements': 'ownerNavAnnouncements',
+    'waittime': 'ownerNavWaitTime',
+    'qr': 'ownerNavQr',
+    'settings': 'ownerNavSettings',
+    'account': 'ownerNavAccount',
+    'host': 'ownerNavLiveQueue',
+  };
+  const activeNav = document.getElementById(navIdMap[tab]);
+  if (activeNav) {
+    activeNav.classList.add('wm-owner-nav-item--active');
+    activeNav.setAttribute('aria-current', 'page');
+  }
+  // Update page title
+  const titleMap = {
+    'overview': 'Overview',
+    'livequeue': 'Live Queue',
+    'walkin': 'Walk-in Management',
+    'announcements': 'Announcements',
+    'waittime': 'Wait Time Controls',
+    'qr': 'QR Materials',
+    'settings': 'Restaurant Settings',
+    'account': 'Account & Security',
+    'host': 'Live Queue',
+  };
+  const titleEl = document.getElementById('ownerPageTitle');
+  const subEl = document.getElementById('ownerPageSubtitle');
+  if (titleEl && titleMap[tab]) titleEl.textContent = titleMap[tab];
+  if (subEl) subEl.textContent = tab === 'overview' ? 'Restaurant operations dashboard' : 'Manage ' + (titleMap[tab] || tab).toLowerCase();
 
-  if (hostSub) hostSub.classList.remove('hidden');
-  if (tabHost) tabHost.className = "wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm flex items-center gap-2 whitespace-nowrap";
-  showOwnerDirectory();
+  // If switching to livequeue and we have a venue, render the host stand
+  if ((tab === 'livequeue' || tab === 'host') && currentHostVenueId) {
+    renderUnlockedHostStand(currentHostVenueId);
+  }
+  // If switching to overview and we have a venue, render dashboard
+  if (tab === 'overview' && currentHostVenueId) {
+    renderUnlockedHostStand(currentHostVenueId);
+  }
   lucide.createIcons();
+}
+
+// Toggle owner sidebar on mobile/tablet
+function toggleOwnerSidebar() {
+  const sidebar = document.getElementById('ownerSidebar');
+  if (sidebar) {
+    sidebar.classList.toggle('wm-owner-sidebar--open');
+  }
 }
 
 // Quick Photo Presets for Onboarding Form
@@ -6892,10 +7038,15 @@ async function founderOpenHostStand(venueId) {
     const data = await res.json();
     hostData = data;
     currentHostVenueId = venueId;
-    const dirEl = document.getElementById('ownerVenueDirectory');
-    const dashEl = document.getElementById('ownerDashboardContent');
-    if (dirEl) dirEl.classList.add('hidden');
-    if (dashEl) dashEl.classList.remove('hidden');
+    const dirSection = document.getElementById('ownerDirectorySection');
+    const venueBar = document.getElementById('ownerVenueBarSection');
+    const venueStrip = document.getElementById('ownerVenueIdentityStrip');
+    const liveStrip = document.getElementById('ownerLiveQueueVenueStrip');
+    if (dirSection) dirSection.classList.add('hidden');
+    if (venueBar) venueBar.classList.remove('hidden');
+    if (venueStrip) venueStrip.classList.remove('hidden');
+    if (liveStrip) liveStrip.classList.remove('hidden');
+    switchOwnerTab('livequeue');
     const nameEl = document.getElementById('hostVenueName');
     const subEl = document.getElementById('hostVenueLocationSub');
     if (nameEl) nameEl.textContent = data.restaurant.name;

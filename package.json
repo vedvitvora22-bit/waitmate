@@ -1,7 +1,7 @@
 {
   "scripts": {
     "build": "node --check app.js && node --check sw.js && node --check qrcode.js && node --check js/boot.js && node --check api/_firestore.js && node --check \"api/[...path].js\" && echo \"WaitMate build OK\"",
-    "test": "node tests/theme.test.js && node tests/auth.test.js && node tests/accessibility.test.js && node tests/token_auth.test.js && node tests/owner_security.test.js && node tests/homepage_redesign.test.js && node tests/faq.test.js && (node tests/backend.test.js || echo \"NOTE: backend.test.js requires a live Firestore emulator; its results here are environmental, not frontend regressions.\")"
+    "test": "node tests/theme.test.js && node tests/auth.test.js && node tests/accessibility.test.js && node tests/token_auth.test.js && node tests/owner_security.test.js && node tests/homepage_redesign.test.js && node tests/faq.test.js && node tests/phase3_workflows.test.js && (node tests/backend.test.js || echo \"NOTE: backend.test.js requires a live Firestore emulator; its results here are environmental, not frontend regressions.\")"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
