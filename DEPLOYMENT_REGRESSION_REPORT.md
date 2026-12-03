@@ -101,3 +101,39 @@ Comparison to previous production deployment (per VERIFICATION_REPORT.md):
 | Queue logic / ETA formula / auth | untouched |
 
 All checks pass. No additional performance changes made yet (per instruction).
+
+---
+
+## 6. Functional Regression Audit Addendum — Additional Defects (Defect A & Defect B)
+
+Two additional user-reported regressions were investigated (audit-only; no code modified, no deployment, no commits). Full details are documented in `FUNCTIONAL_REGRESSION_AUDIT_ADDENDUM.md`. Both are **confirmed defects** and are **not** reflected in the "Features broken: none" line above, which predates this investigation.
+
+### Defect A — Restaurant Owner Directory Is Being Bypassed (CONFIRMED, High severity)
+
+**Observed:** Clicking "For Restaurant Owners" immediately prompts for the Rameshwaram Cafe (`rest-1`) password; the restaurant directory is skipped and cannot be browsed first.
+
+**Verified root cause:**
+- `app.js:479` hardcodes `let currentHostVenueId = 'rest-1';` (`rest-1` = "The Rameshwaram Cafe" per `app.js:2691`).
+- `switchOwnerTab('overview')` at `app.js:2073-2075` auto-invokes `renderUnlockedHostStand(currentHostVenueId)` whenever `currentHostVenueId` is truthy, so entering the owner interface immediately attempts to unlock `rest-1`.
+- `showOwnerDirectory()` (`app.js:287`) clears the session but does NOT reset `currentHostVenueId`, so the hardcoded default persists.
+- `renderUnlockedHostStand('rest-1')` fetches `/api/host/queue/rest-1` without an auth header → HTTP 401 → `openOwnerPasswordModal('rest-1')` (`app.js:238`) → immediate Rameshwaram password prompt; the directory is hidden (`app.js:277`).
+
+**Ruled out:** no localStorage/sessionStorage stale restaurant selection (owner session is cookie-based); no weakened authentication or shared password; directory IS rendered but immediately replaced; auth not touched.
+
+**Existing test gap:** HR-10 (`tests/homepage_redesign.test.js:343`) only asserts `#ownerInterface` is shown — it does not assert the directory is browsable without a password prompt, so it does not catch Defect A.
+
+**Proposed correction (documented, not implemented):** reset `currentHostVenueId = null` when showing the directory; only auto-unlock when a valid session exists for that venue; require explicit restaurant selection before `openOwnerPasswordModal` / `renderUnlockedHostStand`. Do not hardcode a default restaurant; do not weaken auth.
+
+### Defect B — Buttons and Controls Do Nothing (CONFIRMED, 2 broken handlers)
+
+A complete interactive-element inventory across all 13 required areas (customer homepage, Explore, restaurant detail modal, Live Queue, My Pass, owner directory/login/dashboard/queue/settings, founder login/dashboard/administration) was performed by statically analysing all `onclick`/`onsubmit` handlers in `index.html` and cross-referencing against `app.js` + `qrcode.js`.
+
+**Confirmed broken handlers (ReferenceError on click — functions undefined anywhere in served bundle):**
+1. `closeFounderLoginModal` — referenced at `index.html:2725, 2740` (Founder Login Close/Cancel) and called at `app.js:1147` inside `submitFounderLogin`; **not defined**. Breaks founder login success path and the Close/Cancel buttons.
+2. `fndResetNetworkSearch` — referenced at `index.html:1597` (Founder network "Clear search" ✕); **not defined**.
+
+**All other handlers:** defined and wired (~75 WORKING by code inspection; ~50 UNVERIFIED pending live-browser confirmation; 2 PLACEHOLDER/no-op footer links; 1 slideshow pagination dot set without a click handler).
+
+**Proposed corrections (documented, not implemented):** define `closeFounderLoginModal()` and `fndResetNetworkSearch()` in `app.js`; resolve Defect A; wire slideshow pagination dots; implement real targets for the two no-op footer links.
+
+**Authentication impact:** none — authentication was not weakened, no shared password introduced, no restaurant-specific access controls removed.
