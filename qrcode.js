@@ -11,11 +11,57 @@ function venueJoinUrl(venueId) {
 
 let qrVenueId = null;
 
+// Resolve a restaurant through the authoritative source: the in-memory
+// directory first, then the backend API. Never fabricate fallback data.
+// Returns the restaurant object, or null if it cannot be resolved.
+async function resolveRestaurant(venueId) {
+  if (!venueId) return null;
+  if (Array.isArray(allRestaurants)) {
+    const found = allRestaurants.find((x) => x && x.id === venueId);
+    if (found) return found;
+  }
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`/api/restaurants/${encodeURIComponent(venueId)}`, {
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+    if (res.ok) {
+      const r = await res.json().catch(() => null);
+      if (r && r.id) {
+        if (!Array.isArray(allRestaurants)) allRestaurants = [];
+        if (!allRestaurants.some((x) => x && x.id === r.id)) allRestaurants.push(r);
+        return r;
+      }
+    }
+  } catch (err) {
+    console.warn('Restaurant resolution failed:', err);
+  }
+  return null;
+}
+
+// Display a clear unavailable-restaurant state without fabricating data,
+// silently rerouting, or bypassing queue validation.
+function showUnavailableRestaurant(venueId) {
+  const el = document.getElementById('unavailableRestaurantState');
+  if (el) {
+    document.getElementById('unavailableRestaurantVenueId').textContent = venueId;
+    el.classList.remove('hidden');
+  }
+  showToast('This restaurant is not available. Please choose another venue.', 'error');
+}
+
 // Open the printable QR poster modal for a venue
 function openVenueQrModal(venueId) {
+  if (!venueId) venueId = currentHostVenueId;
   qrVenueId = venueId;
-  const r = allRestaurants.find((x) => x.id === venueId) || fallbackRestaurants.find((x) => x.id === venueId);
-  if (!r) return;
+  const r = allRestaurants.find((x) => x.id === venueId);
+  if (!r) {
+    showToast('Restaurant not found. Please select a valid venue.', 'error');
+    return;
+  }
 
   document.getElementById('qrModalVenueName').textContent = r.name;
   document.getElementById('qrModalVenueAddress').textContent = r.address || 'Mumbai, India';
@@ -60,8 +106,11 @@ function copyVenueQrLink() {
 function downloadVenueQrPng() {
   const venueId = qrVenueId;
   if (!venueId) return;
-  const r = allRestaurants.find((x) => x.id === venueId) || fallbackRestaurants.find((x) => x.id === venueId);
-  if (!r) return;
+  const r = allRestaurants.find((x) => x.id === venueId);
+  if (!r) {
+    showToast('Restaurant not found. Please select a valid venue.', 'error');
+    return;
+  }
 
   const joinUrl = venueJoinUrl(venueId);
   const name = r.name || 'Restaurant';
@@ -138,15 +187,22 @@ function downloadVenueQrPng() {
 
 // Auto-open the Walk-In / Join Queue modal when a customer scans a venue QR:
 // https://<origin>/?restaurant=<id>&join=1
-function handleScanToJoinDeepLink() {
+async function handleScanToJoinDeepLink() {
   try {
     const params = new URLSearchParams(window.location.search);
     const restaurantId = params.get('restaurant');
     const join = params.get('join');
     if (!restaurantId || join !== '1') return;
 
-    const r = allRestaurants.find((x) => x.id === restaurantId) || fallbackRestaurants.find((x) => x.id === restaurantId);
-    if (!r) return;
+    const r = await resolveRestaurant(restaurantId);
+    if (!r) {
+      // Clear the URL and show a clear unavailable-restaurant state. Do not
+      // fabricate a restaurant, do not silently route elsewhere, and do not
+      // bypass restaurant-specific queue validation.
+      window.history.replaceState({}, document.title, window.location.pathname);
+      showUnavailableRestaurant(restaurantId);
+      return;
+    }
 
     // Keep the URL clean after handling the deep link
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -165,7 +221,9 @@ function handleScanToJoinDeepLink() {
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', handleScanToJoinDeepLink);
+  document.addEventListener('DOMContentLoaded', () => {
+    handleScanToJoinDeepLink().catch((err) => console.warn('Scan-to-join deep link failed:', err));
+  });
 } else {
-  handleScanToJoinDeepLink();
+  handleScanToJoinDeepLink().catch((err) => console.warn('Scan-to-join deep link failed:', err));
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="WaitMate — Dine smarter. Enjoy more. Discover restaurants, understand the wait, and join queues remotely from your phone.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' https:; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https:; font-src 'self' https: data:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' https://cdn.tailwindcss.com https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https:; font-src 'self' https: data:; report-uri /api/csp-report;">
   <title>WaitMate India 🇮🇳 • Restaurant Queues & Reliability — Demo</title>
   <link rel="icon" href="/logo.png?v=2" type="image/png">
   <link rel="apple-touch-icon" href="/logo.png?v=2">
@@ -76,6 +76,20 @@
 </head>
 <body class="min-h-screen block antialiased overflow-x-hidden">
 
+  <!-- Unavailable-restaurant state: shown when a QR/deep-link venue cannot be resolved through the authoritative source. -->
+  <div id="unavailableRestaurantState" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-[#0B0B0B] text-white">
+    <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-2xl p-8 max-w-md w-full shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="alert-circle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-bold mb-2">Restaurant Not Available</h3>
+      <p class="text-slate-300 mb-6">
+        The venue <span id="unavailableRestaurantVenueId" class="font-mono text-sm"></span> could not be resolved through the official directory and is not available for queue joining.
+      </p>
+      <button type="button" data-action="hideUnavailableRestaurantState" class="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-bold transition">Explore Other Restaurants</button>
+    </div>
+  </div>
+
   <!-- App Launch Splash Screen (fast 0.5s brand load — no blocking overlays after this) -->
   <div id="splashScreen" class="splash-overlay" aria-live="polite" aria-busy="true" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; background:#0f172a; color:#ffffff;">
     <div class="splash-inner">
@@ -112,21 +126,20 @@
   <!-- Header & Navigation -->
   <header class="hp-header">
     <div class="hp-header-wrap">
-      <a href="#" onclick="event.preventDefault(); openHome(); return false;" class="hp-brand">
+      <a href="#" data-action="openHome" class="hp-brand">
         <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded object-contain" width="28" height="28">
         <span class="hp-wordmark">WaitMate</span>
         <span class="hp-sample-label" aria-hidden="true">SAMPLE DATA</span>
       </a>
       <nav class="hp-nav" id="hpNav">
-        <a href="#" class="hp-nav-link" data-nav-action="landing" onclick="event.preventDefault(); openHomepage(); closeMobileMenu(); return false;">Home</a>
-        <a href="#" class="hp-nav-link" data-nav-action="explore" onclick="event.preventDefault(); openExplore(); closeMobileMenu(); return false;">Explore</a>
-        <a href="#" class="hp-nav-link" data-nav-action="livequeue" onclick="event.preventDefault(); openLiveQueue(); closeMobileMenu(); return false;">Live Queue</a>
-        <a href="#" class="hp-nav-link" data-nav-action="mypass" onclick="event.preventDefault(); openMyPass(); closeMobileMenu(); return false;">My Pass</a>
-        <a href="#" class="hp-nav-link hp-nav-link--owner" data-nav-action="owner" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;">For Restaurant Owners</a>
+        <a href="#" class="hp-nav-link" data-nav-action="landing" data-action="openHomepageCloseMenu" data-action-stop="1">Home</a>
+        <a href="#" class="hp-nav-link" data-nav-action="explore" data-action="openExplore" data-action-stop="1">Explore</a>
+        <a href="#" class="hp-nav-link" data-nav-action="livequeue" data-action="openLiveQueueCloseMenu" data-action-stop="1">Live Queue</a>
+        <a href="#" class="hp-nav-link hp-nav-link--owner" data-nav-action="owner" data-action="openHostStandCloseMenu" data-action-stop="1">For Restaurant Owners</a>
       </nav>
       <div class="hp-actions">
-        <a href="#" onclick="event.preventDefault(); openExplore(); return false;" class="hp-btn-primary hidden sm:inline-flex" data-nav-action="explore">Explore restaurants</a>
-        <a href="#" onclick="event.preventDefault(); openHostStand(); closeMobileMenu(); return false;" class="hp-btn-owner sm:inline-flex" data-nav-action="owner">For Restaurant Owners</a>
+        <a href="#" data-action="openExplore" class="hp-btn-primary hidden sm:inline-flex" data-nav-action="explore">Explore restaurants</a>
+        <a href="#" data-action="openHostStandCloseMenu" data-action-stop="1" class="hp-btn-owner sm:inline-flex" data-nav-action="owner">For Restaurant Owners</a>
       </div>
       <div class="hp-header-right">
         <button id="landingThemeToggle" aria-label="Switch to Light Mode" title="Switch to Light Mode" class="w-8 h-8 shrink-0 rounded-full bg-[#000000] border border-white/20 hover:border-white/50 flex items-center justify-center transition-all duration-300">
@@ -180,8 +193,8 @@
       </div>
     </div>
 
-    <button class="hp-slide-control hp-slide-control--prev" aria-label="Previous slide" onclick="hpSlideshow.prev(); return false;"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
-    <button class="hp-slide-control hp-slide-control--next" aria-label="Next slide" onclick="hpSlideshow.next(); return false;"><i data-lucide="chevron-right" class="w-6 h-6"></i></button>
+    <button class="hp-slide-control hp-slide-control--prev" aria-label="Previous slide" data-action="hpSlideshowPrev"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
+    <button class="hp-slide-control hp-slide-control--next" aria-label="Next slide" data-action="hpSlideshowNext"><i data-lucide="chevron-right" class="w-6 h-6"></i></button>
 
     <div class="hp-slide-pagination" aria-label="Slide navigation">
       <button class="hp-slide-pagination-dot hp-slide-pagination-dot--active" data-slide="1" aria-label="Go to slide 1, The brand" aria-current="true"></button>
@@ -399,14 +412,14 @@
           <h4>For diners</h4>
           <p>Discover restaurants, understand the wait and manage your queue pass from your phone.</p>
           <div class="hp-built-for-ctas">
-            <button class="hp-built-for-cta hp-built-for-cta--primary" type="button" onclick="event.preventDefault(); openExplore(); return false;" data-nav-action="explore">Explore Restaurants</button>
+            <button class="hp-built-for-cta hp-built-for-cta--primary" type="button" data-action="openExplore" data-nav-action="explore">Explore Restaurants</button>
           </div>
         </div>
         <div class="hp-built-for-card">
           <h4>For restaurants</h4>
           <p>Organise queues, manage guest waiting and run the host stand from a dedicated restaurant platform.</p>
           <div class="hp-built-for-ctas">
-            <a class="hp-built-for-cta hp-built-for-cta--primary" href="#" onclick="event.preventDefault(); openHostStand(); return false;" data-nav-action="owner">Explore the Restaurant Platform</a>
+            <a class="hp-built-for-cta hp-built-for-cta--primary" href="#" data-action="openHostStandCloseMenu" data-action-stop="1" data-nav-action="owner">Explore the Restaurant Platform</a>
           </div>
         </div>
       </div>
@@ -568,15 +581,15 @@
           <p class="hp-footer-tagline">Dine smarter. Enjoy more.</p>
         </div>
         <div class="hp-footer-links">
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openHome(); return false;">Home</a>
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openExplore(); return false;" data-nav-action="explore">Explore</a>
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openLiveQueue(); return false;">Live Queue</a>
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openMyPass(); return false;">My Pass</a>
+          <a href="#" class="hp-footer-link" data-action="openHome">Home</a>
+          <a href="#" class="hp-footer-link" data-action="openExplore" data-nav-action="explore">Explore</a>
+          <a href="#" class="hp-footer-link" data-action="openLiveQueue">Live Queue</a>
+          <a href="#" class="hp-footer-link" data-action="openMyPass">My Pass</a>
         </div>
         <div class="hp-footer-links">
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); return false;">About WaitMate</a>
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); openHostStand(); return false;" data-nav-action="owner">Restaurant partnerships</a>
-          <a href="#" class="hp-footer-link" onclick="event.preventDefault(); return false;">Contact</a>
+          <a href="#" class="hp-footer-link" data-action="preventDefaultLink">About WaitMate</a>
+          <a href="#" class="hp-footer-link" data-action="openHostStand" data-nav-action="owner">Restaurant partnerships</a>
+          <a href="#" class="hp-footer-link" data-action="preventDefaultLink">Contact</a>
         </div>
         <div class="hp-footer-legal">
           <a href="/privacy-policy.md" class="hp-footer-link">Privacy Policy</a>
@@ -597,7 +610,7 @@
       <header class="wm-cust-header">
         <div class="wm-cust-header-wrap">
           <!-- Left: WaitMate logo + wordmark -->
-          <a href="#" onclick="event.preventDefault(); switchView('landing'); return false;" class="wm-cust-brand">
+          <a href="#" data-action="switchView" data-action-arg="landing" class="wm-cust-brand">
             <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
             <span class="wm-cust-brand-mark">WaitMate</span>
             <span class="wm-sample-label" aria-hidden="true">SAMPLE DATA</span>
@@ -631,13 +644,13 @@
               <p id="sectionCDinerBadge" class="wm-cust-metric-label">0 active diners in line</p>
             </div>
             <div class="flex items-center gap-2">
-              <button onclick="openLiveQueue(); return false;" class="wm-cust-btn-icon" aria-label="Open Live Queue" title="Live Queue">
+              <button type="button" data-action="openLiveQueue" class="wm-cust-btn-icon" aria-label="Open Live Queue" title="Live Queue">
                 <i data-lucide="clock" class="w-5 h-5"></i>
               </button>
-              <button onclick="openMyPass(); return false;" class="wm-cust-btn-icon" aria-label="Open My Pass" title="My Pass">
+              <button type="button" data-action="openMyPass" class="wm-cust-btn-icon" aria-label="Open My Pass" title="My Pass">
                 <i data-lucide="ticket" class="w-5 h-5"></i>
               </button>
-              <button onclick="switchView('landing'); return false;" aria-label="Back to Home" title="Back to Home" class="wm-cust-btn-icon">
+              <button type="button" data-action="switchView" data-action-arg="landing" aria-label="Back to Home" title="Back to Home" class="wm-cust-btn-icon">
                 <i data-lucide="arrow-left" class="w-5 h-5"></i>
               </button>
             </div>
@@ -645,10 +658,10 @@
 
           <!-- Mumbai Neighborhood Filter Pills (single-line scrollable) -->
           <div class="area-pill-row mb-6 overflow-x-auto no-scrollbar pb-1 text-xs whitespace-nowrap flex gap-2 px-4 -mx-4" role="group" aria-label="Mumbai Area">
-            <button onclick="setAreaFilter('all')" class="wm-cust-pill wm-cust-pill--active px-3 py-1.5 rounded-lg font-bold whitespace-nowrap flex-shrink-0" data-area="all">All Mumbai</button>
-            <button onclick="setAreaFilter('south')" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="south">South Mumbai</button>
-            <button onclick="setAreaFilter('west')" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="west">Bandra &amp; Juhu</button>
-            <button onclick="setAreaFilter('central')" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="central">Lower Parel &amp; Central</button>
+            <button type="button" data-action="setAreaFilter" data-action-arg="all" class="wm-cust-pill wm-cust-pill--active px-3 py-1.5 rounded-lg font-bold whitespace-nowrap flex-shrink-0" data-area="all">All Mumbai</button>
+            <button type="button" data-action="setAreaFilter" data-action-arg="south" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="south">South Mumbai</button>
+            <button type="button" data-action="setAreaFilter" data-action-arg="west" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="west">Bandra &amp; Juhu</button>
+            <button type="button" data-action="setAreaFilter" data-action-arg="central" class="wm-cust-pill px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap flex-shrink-0" data-area="central">Lower Parel &amp; Central</button>
           </div>
 
           <!-- Filters & Search Toolbar -->
@@ -658,21 +671,21 @@
               <!-- Search bar -->
               <div class="relative flex-1">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Search dosa, biryani, kebabs, Rameshwaram, Meghana, Toit…" class="wm-input w-full pl-10 pr-4 py-2 text-sm placeholder-slate-400">
+                <input type="text" id="searchInput" data-action="applyFilters" placeholder="Search dosa, biryani, kebabs, Rameshwaram, Meghana, Toit…" class="wm-input w-full pl-10 pr-4 py-2 text-sm placeholder-slate-400">
               </div>
 
               <!-- Category Filters -->
               <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 pl-4 pr-4 sm:pl-6 sm:pr-6 border-l border-white/20">
-                <button onclick="setCategoryFilter('all')" class="wm-cust-pill wm-cust-pill--active px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="all">
+                <button type="button" data-action="setCategoryFilter" data-action-arg="all" class="wm-cust-pill wm-cust-pill--active px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="all">
                   All Spots
                 </button>
-                <button onclick="setCategoryFilter('saved')" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="saved">
+                <button type="button" data-action="setCategoryFilter" data-action-arg="saved" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="saved">
                   Saved ♥
                 </button>
-                <button onclick="setCategoryFilter('restaurant')" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="restaurant">
+                <button type="button" data-action="setCategoryFilter" data-action-arg="restaurant" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="restaurant">
                   🍽️ Restaurants
                 </button>
-                <button onclick="setCategoryFilter('food_truck')" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="food_truck">
+                <button type="button" data-action="setCategoryFilter" data-action-arg="food_truck" class="wm-cust-pill px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition" data-cat="food_truck">
                   🚚 Food Trucks &amp; Kiosks
                 </button>
               </div>
@@ -681,13 +694,13 @@
               <div class="flex items-center gap-3">
                 <div class="flex items-center gap-1.5 text-xs text-slate-400">
                   <span>Sort:</span>
-                  <select id="sortSelect" onchange="applyFilters()" class="wm-input w-auto text-xs py-1.5 px-2.5 font-medium appearance-none bg-white cursor-pointer">
+                  <select id="sortSelect" data-action="applyFilters" data-action-stop="1" class="wm-input w-auto text-xs py-1.5 px-2.5 font-medium appearance-none bg-white cursor-pointer">
                     <option value="reliability">Highest Reliability Score</option>
                      <option value="wait_asc">Shortest Wait Time</option>
                   </select>
                 </div>
                 <label class="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
-                  <input type="checkbox" id="openOnlyCheckbox" onchange="applyFilters()" checked class="rounded text-emerald-400 focus:ring-emerald-400">
+                  <input type="checkbox" id="openOnlyCheckbox" data-action="applyFilters" data-action-stop="1" checked class="rounded text-emerald-400 focus:ring-emerald-400">
                   <span>Open Queues</span>
                 </label>
               </div>
@@ -715,7 +728,7 @@
       <!-- Single-row customer navbar: brand + phone pill + theme toggle -->
       <header class="wm-cust-header">
         <div class="wm-cust-header-wrap">
-          <a href="#" onclick="event.preventDefault(); switchView('landing'); return false;" class="wm-cust-brand">
+          <a href="#" data-action="switchView" data-action-arg="landing" class="wm-cust-brand">
             <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
             <span class="wm-cust-brand-mark">WaitMate</span>
             <span class="wm-sample-label" aria-hidden="true">SAMPLE DATA</span>
@@ -740,10 +753,10 @@
             <p class="wm-cust-metric-label">Track your live table position, ETA and act when your table is ready.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="openMyPass(); return false;" class="wm-cust-btn-icon" aria-label="Open My Pass" title="My Pass">
+            <button type="button" data-action="openMyPass" class="wm-cust-btn-icon" aria-label="Open My Pass" title="My Pass">
               <i data-lucide="ticket" class="w-5 h-5"></i>
             </button>
-            <button onclick="switchView('landing'); return false;" class="wm-cust-btn-icon" aria-label="Back to Home" title="Back to Home">
+            <button type="button" data-action="switchView" data-action-arg="landing" class="wm-cust-btn-icon" aria-label="Back to Home" title="Back to Home">
               <i data-lucide="arrow-left" class="w-5 h-5"></i>
             </button>
           </div>
@@ -777,10 +790,10 @@
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="dinerArrivedAction(); return false;" id="queueArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-[#B65F43] hover:bg-[#C97A5A] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-[#B65F43]/25">
+            <button type="button" data-action="dinerArrivedAction" id="queueArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-[#B65F43] hover:bg-[#C97A5A] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-[#B65F43]/25">
               <i data-lucide="map-pin-check" class="w-4 h-4"></i><span>I've Arrived</span>
             </button>
-            <button onclick="openMyPass(); return false;" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
+            <button type="button" data-action="openMyPass" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
               <i data-lucide="ticket" class="w-4 h-4"></i><span>My Pass</span>
             </button>
           </div>
@@ -793,10 +806,10 @@
           </div>
           <h3 class="font-heading font-bold text-lg text-[#0B0B0B] mb-2">No active queue</h3>
           <p class="text-slate-600 text-sm mb-6">You don't have a live queue ticket. Explore restaurants and join a queue to start tracking your wait live.</p>
-          <button onclick="openExplore(); return false;" class="wm-cust-btn wm-cust-btn--primary wm-cust-btn--full sm:w-auto">Explore restaurants</button>
+          <button type="button" data-action="openExplore" class="wm-cust-btn wm-cust-btn--primary wm-cust-btn--full sm:w-auto">Explore restaurants</button>
         </div>
+
       </div>
-    </div>
 
     <!-- ========================================================================= -->
     <!-- VIEW 4: DEDICATED CUSTOMER MY PASS                                          -->
@@ -805,7 +818,7 @@
       <!-- Single-row customer navbar: brand + theme toggle -->
       <header class="wm-cust-header">
         <div class="wm-cust-header-wrap">
-          <a href="#" onclick="event.preventDefault(); openLiveQueue(); return false;" class="wm-cust-brand">
+          <a href="#" data-action="openLiveQueue" class="wm-cust-brand">
             <img src="/logo.png?v=2" alt="WaitMate" width="32" height="32">
             <span class="wm-cust-brand-mark">WaitMate</span>
             <span class="wm-sample-label" aria-hidden="true">SAMPLE DATA</span>
@@ -825,7 +838,7 @@
             <h2 class="wm-cust-card-title">My Pass</h2>
             <p class="wm-cust-metric-label">Your personal queue pass — ticket details, actions and live status.</p>
           </div>
-          <button onclick="openLiveQueue(); return false;" class="wm-cust-btn-icon" aria-label="Back to Live Queue" title="Back to Live Queue">
+          <button type="button" data-action="openLiveQueue" class="wm-cust-btn-icon" aria-label="Back to Live Queue" title="Back to Live Queue">
             <i data-lucide="arrow-left" class="w-5 h-5"></i>
           </button>
         </div>
@@ -877,18 +890,18 @@
           </div>
           <p id="mypassSpecialReqs" class="text-sm text-slate-600 italic mb-5 hidden"></p>
           <div class="flex items-center gap-2">
-            <button onclick="dinerArrivedAction(); return false;" id="mypassArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-[#B65F43] hover:bg-[#C97A5A] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-[#B65F43]/25">
+            <button type="button" data-action="dinerArrivedAction" id="mypassArriveBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-[#B65F43] hover:bg-[#C97A5A] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm shadow-[#B65F43]/25">
               <i data-lucide="map-pin-check" class="w-4 h-4"></i><span>I've Arrived</span>
             </button>
-            <button onclick="sharePass(); return false;" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
+            <button type="button" data-action="sharePass" class="px-3 py-2.5 rounded-xl border border-emerald-200/40 bg-white text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-emerald-50">
               <i data-lucide="share-2" class="w-4 h-4"></i><span>Share Pass</span>
             </button>
           </div>
           <div class="mt-3 flex items-center gap-2">
-            <button onclick="dinerDelayAction(5); return false;" class="flex-1 py-2 px-3 rounded-xl border border-[#B88A5C]/30 bg-[#B88A5C]/10 text-[#B88A5C] text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-[#B88A5C]/20">
+            <button type="button" data-action="dinerDelayAction" data-action-arg="5" data-action-arg-type="number" class="flex-1 py-2 px-3 rounded-xl border border-[#B88A5C]/30 bg-[#B88A5C]/10 text-[#B88A5C] text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-[#B88A5C]/20">
               <i data-lucide="clock" class="w-4 h-4"></i><span>Running late (+5 min)</span>
             </button>
-            <button onclick="dinerCancelAction(); return false;" class="flex-1 py-2 px-3 rounded-xl border border-[#B5433C]/30 bg-[#B5433C]/10 text-[#B5433C] text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-[#B5433C]/20">
+            <button type="button" data-action="dinerCancelAction" class="flex-1 py-2 px-3 rounded-xl border border-[#B5433C]/30 bg-[#B5433C]/10 text-[#B5433C] text-xs font-bold flex items-center justify-center gap-1.5 transition hover:bg-[#B5433C]/20">
               <i data-lucide="x" class="w-4 h-4"></i><span>Leave Queue</span>
             </button>
           </div>
@@ -901,7 +914,7 @@
           </div>
           <h3 class="font-heading font-bold text-lg text-[#0B0B0B] mb-2">No active pass</h3>
           <p class="text-slate-600 text-sm mb-6">You don't have an active queue pass. Explore restaurants and join a queue to get your personal pass.</p>
-          <button onclick="openExplore(); return false;" class="wm-cust-btn wm-cust-btn--primary wm-cust-btn--full sm:w-auto">Explore restaurants</button>
+          <button type="button" data-action="openExplore" class="wm-cust-btn wm-cust-btn--primary wm-cust-btn--full sm:w-auto">Explore restaurants</button>
         </div>
       </div>
     </div>
@@ -923,41 +936,41 @@
           </div>
         </div>
         <nav class="wm-owner-sidebar-nav" id="ownerSidebarNav">
-          <button onclick="switchOwnerTab('overview')" id="ownerNavOverview" class="wm-owner-nav-item wm-owner-nav-item--active" aria-current="page" role="button">
+          <button type="button" data-action="switchOwnerTab" data-action-arg="overview" id="ownerNavOverview" class="wm-owner-nav-item wm-owner-nav-item--active" aria-current="page" role="button">
             <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Overview</span>
           </button>
-          <button onclick="switchOwnerTab('livequeue')" id="ownerNavLiveQueue" class="wm-owner-nav-item" role="button">
+          <button type="button" data-action="switchOwnerTab" data-action-arg="livequeue" id="ownerNavLiveQueue" class="wm-owner-nav-item" role="button">
             <i data-lucide="clipboard-list" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Live Queue</span>
           </button>
-          <button onclick="openWalkinModal()" class="wm-owner-nav-item" role="button">
+          <button type="button" data-action="openWalkinModal" class="wm-owner-nav-item" role="button">
             <i data-lucide="user-plus" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Walk-in</span>
           </button>
-          <button onclick="switchOwnerTab('announcements')" id="ownerNavAnnouncements" class="wm-owner-nav-item" role="button">
+          <button type="button" data-action="switchOwnerTab" data-action-arg="announcements" id="ownerNavAnnouncements" class="wm-owner-nav-item" role="button">
             <i data-lucide="megaphone" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Announcements</span>
           </button>
-          <button onclick="switchOwnerTab('waittime')" id="ownerNavWaitTime" class="wm-owner-nav-item" role="button">
+          <button type="button" data-action="switchOwnerTab" data-action-arg="waittime" id="ownerNavWaitTime" class="wm-owner-nav-item" role="button">
             <i data-lucide="clock" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Wait Time</span>
           </button>
-          <button onclick="openVenueQrModal(currentHostVenueId)" class="wm-owner-nav-item" role="button">
+          <button type="button" data-action="openVenueQrModal" id="ownerNavQrBtn" class="wm-owner-nav-item" role="button">
             <i data-lucide="qr-code" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">QR Materials</span>
           </button>
-          <button onclick="switchOwnerTab('settings')" id="ownerNavSettings" class="wm-owner-nav-item" role="button">
+          <button type="button" data-action="switchOwnerTab" data-action-arg="settings" id="ownerNavSettings" class="wm-owner-nav-item" role="button">
             <i data-lucide="settings" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Settings</span>
           </button>
-          <button onclick="switchOwnerTab('account')" id="ownerNavAccount" class="wm-owner-nav-item" role="button">
+          <button type="button" data-action="switchOwnerTab" data-action-arg="account" id="ownerNavAccount" class="wm-owner-nav-item" role="button">
             <i data-lucide="shield" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Account</span>
           </button>
         </nav>
         <div class="wm-owner-sidebar-bottom">
-          <button onclick="ownerLogout()" class="wm-owner-nav-item wm-owner-nav-item--danger" role="button">
+          <button type="button" data-action="ownerLogout" class="wm-owner-nav-item wm-owner-nav-item--danger" role="button">
             <i data-lucide="log-out" class="w-4 h-4"></i>
             <span class="wm-owner-nav-label">Logout</span>
           </button>
@@ -968,7 +981,7 @@
       <main class="wm-owner-main" id="ownerMain">
         <!-- Top Bar -->
         <header class="wm-owner-topbar">
-          <button class="wm-owner-sidebar-toggle" onclick="toggleOwnerSidebar()" aria-label="Toggle navigation" title="Toggle navigation">
+          <button class="wm-owner-sidebar-toggle" data-action="toggleOwnerSidebar" aria-label="Toggle navigation" title="Toggle navigation">
             <i data-lucide="menu" class="w-5 h-5"></i>
           </button>
           <div class="wm-owner-topbar-identity">
@@ -1009,24 +1022,24 @@
             <div id="ownerVenueBarSection" class="wm-owner-venue-bar hidden">
               <div class="wm-owner-venue-select-wrap">
                 <label class="wm-owner-venue-label">Restaurant</label>
-                <select id="hostVenueSelect" onchange="switchHostVenue(this.value)" class="wm-owner-input wm-owner-input--sm">
+                <select id="hostVenueSelect" data-action="switchHostVenue" data-action-arg-type="value" class="wm-owner-input wm-owner-input--sm">
                   <!-- Populated via JS -->
                 </select>
-                <button onclick="showOwnerDirectory()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm" title="Browse all restaurants">
+                <button type="button" data-action="showOwnerDirectory" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm" title="Browse all restaurants">
                   <i data-lucide="arrow-left" class="w-3 h-3"></i>
                   <span>Directory</span>
                 </button>
               </div>
               <div class="wm-owner-venue-actions">
-                <button onclick="openWalkinModal()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">
+                <button type="button" data-action="openWalkinModal" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">
                   <i data-lucide="user-plus" class="w-3 h-3"></i>
                   <span>Walk-in</span>
                 </button>
-                <button onclick="toggleQueueStatus()" id="hostToggleQueueBtn" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">
+                <button type="button" data-action="toggleQueueStatus" id="hostToggleQueueBtn" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">
                   <i data-lucide="pause" class="w-3 h-3"></i>
                   <span id="hostToggleQueueLabel">Pause</span>
                 </button>
-                <button onclick="openVenueQrModal(currentHostVenueId)" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">
+                <button type="button" data-action="openVenueQrModal" id="ownerVenueQrBtnBar" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">
                   <i data-lucide="qr-code" class="w-3 h-3"></i>
                   <span>QR</span>
                 </button>
@@ -1105,8 +1118,8 @@
                 </div>
                 <div class="flex gap-2">
                   <input type="text" id="hostAnnouncementInput" placeholder="Today's special…" class="wm-owner-input flex-1 text-xs">
-                  <button onclick="updateHostAnnouncement()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Publish</button>
-                  <button onclick="updateHostAnnouncement('')" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Clear</button>
+                  <button type="button" data-action="updateHostAnnouncement" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Publish</button>
+                  <button type="button" data-action="updateHostAnnouncement" data-action-arg="" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Clear</button>
                 </div>
               </div>
               <div class="wm-owner-card p-4">
@@ -1118,8 +1131,8 @@
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold bg-[#1A1816] text-[#5C7A5A] px-1">+91</span>
                     <input type="tel" id="hostWhatsAppPhoneInput" inputmode="numeric" maxlength="10" placeholder="9XXXXXXXX" class="wm-owner-input pl-8 pr-4 py-2 text-xs">
                   </div>
-                  <button onclick="updateHostWhatsAppPhone()" id="hostWhatsAppPhoneSaveBtn" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Save</button>
-                  <button onclick="clearHostWhatsAppPhone()" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Clear</button>
+                  <button type="button" data-action="updateHostWhatsAppPhone" id="hostWhatsAppPhoneSaveBtn" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Save</button>
+                  <button type="button" data-action="clearHostWhatsAppPhone" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Clear</button>
                 </div>
                 <p class="text-xs text-[#8E8676] mt-2">Leave blank to hide WhatsApp "Table Ready" button.</p>
               </div>
@@ -1134,8 +1147,8 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <input type="number" id="hostManualWaitInput" min="0" max="180" step="5" placeholder="Auto" class="wm-owner-input w-32 text-xs text-center">
-                  <button onclick="saveHostWaitEstimate()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Apply</button>
-                  <button onclick="resetHostWaitToAuto()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm" title="Revert to algorithmic">Reset</button>
+                  <button type="button" data-action="saveHostWaitEstimate" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Apply</button>
+                  <button type="button" data-action="resetHostWaitToAuto" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm" title="Revert to algorithmic">Reset</button>
                 </div>
               </div>
               <p class="text-xs text-[#8E8676] mb-3">WaitMate computes estimated wait from table turnover. Manual override affects the public Reliability Score if under-promised.</p>
@@ -1196,11 +1209,11 @@
                   <span class="wm-owner-kpi__label text-xs">Queue Actions</span>
                 </div>
                 <div class="flex gap-2 w-full">
-                  <button onclick="switchHostVenue(currentHostVenueId)" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm flex-1">
+                  <button type="button" data-action="switchHostVenue" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm flex-1">
                     <i data-lucide="refresh-cw" class="w-3 h-3"></i>
                     <span>Refresh</span>
                   </button>
-                  <button onclick="toggleQueueStatus()" id="hostToggleQueueBtnLive" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm flex-1">
+                  <button type="button" data-action="toggleQueueStatus" id="hostToggleQueueBtnLive" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm flex-1">
                     <i data-lucide="pause" class="w-3 h-3"></i>
                     <span id="hostToggleQueueLabelLive">Pause Queue</span>
                   </button>
@@ -1210,7 +1223,7 @@
                 <div class="flex items-center gap-2 mb-3">
                   <span class="wm-owner-kpi__label text-xs">Change Password</span>
                 </div>
-                <button onclick="openOwnerChangePasswordModal()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm w-full">
+                <button type="button" data-action="openOwnerChangePasswordModal" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm w-full">
                   <i data-lucide="key" class="w-3 h-3"></i>
                   <span>Owner Password</span>
                 </button>
@@ -1262,19 +1275,19 @@
             <div class="wm-owner-card p-6">
               <h2 class="font-heading font-bold text-lg text-[#F3EFE6] mb-4">Add Walk-in Guest</h2>
               <p class="text-xs text-[#8E8676] mb-6">Register a walk-in party directly into the live queue.</p>
-              <form id="walkinForm" onsubmit="submitWalkin(event)" class="space-y-4">
+              <form id="walkinFormOwnerSection" data-action="submitWalkin" class="space-y-4">
                 <div class="wm-owner-input-wrapper">
                   <label class="wm-owner-input-label">Customer / Party Name</label>
-                  <input type="text" id="walkinName" required placeholder="Rohan Verma" class="wm-owner-input">
+                  <input type="text" id="walkinNameOwnerSection" required placeholder="Rohan Verma" class="wm-owner-input">
                 </div>
                 <div class="wm-owner-grid-2">
                   <div class="wm-owner-input-wrapper">
                     <label class="wm-owner-input-label">Party Size</label>
-                    <input type="number" id="walkinPartySize" min="1" max="20" value="2" required class="wm-owner-input">
+                    <input type="number" id="walkinPartySizeOwnerSection" min="1" max="20" value="2" required class="wm-owner-input">
                   </div>
                   <div class="wm-owner-input-wrapper">
                     <label class="wm-owner-input-label">Seating Preference</label>
-                    <select id="walkinSeatingPref" class="wm-owner-input">
+                    <select id="walkinSeatingPrefOwnerSection" class="wm-owner-input">
                       <option>First Available</option>
                       <option>Table</option>
                       <option>Booth</option>
@@ -1287,10 +1300,10 @@
                   <input type="tel" id="walkinPhone" placeholder="+91 9XXXXXXXXXX" class="wm-owner-input">
                   <p class="wm-owner-input-hint">Used for WhatsApp "Table Ready" alerts if configured.</p>
                 </div>
-                <div id="walkinError" class="hidden text-xs text-[#B5433C] font-semibold bg-[#B5433C]/10 border border-[#B5433C]/20 rounded-lg px-3 py-2"></div>
+                <div id="walkinErrorOwnerSection" class="hidden text-xs text-[#B5433C] font-semibold bg-[#B5433C]/10 border border-[#B5433C]/20 rounded-lg px-3 py-2"></div>
                 <div class="flex justify-end pt-4">
-                  <button type="button" onclick="closeWalkinModal()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm">Cancel</button>
-                  <button type="submit" id="walkinSubmitBtn" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">
+                  <button type="button" data-action="closeWalkinModal" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm">Cancel</button>
+                  <button type="submit" id="walkinSubmitBtnOwnerSection" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">
                     <i data-lucide="user-plus" class="w-3 h-3"></i>
                     <span>Add to Queue</span>
                   </button>
@@ -1307,8 +1320,8 @@
               <div class="wm-owner-grid-2">
                 <div class="flex gap-2">
                   <input type="text" id="hostAnnouncementInputSection" placeholder="Today's Special: Butter Chicken 20% Off" class="wm-owner-input flex-1 text-xs">
-                  <button onclick="updateHostAnnouncement()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Publish</button>
-                  <button onclick="updateHostAnnouncement('')" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Clear</button>
+                  <button type="button" data-action="updateHostAnnouncement" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Publish</button>
+                  <button type="button" data-action="updateHostAnnouncement" data-action-arg="" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Clear</button>
                 </div>
                 <div class="wm-owner-empty" style="grid-column: 1 / -1;">
                   <div class="wm-owner-empty__icon"><i data-lucide="bell" class="w-6 h-6 text-[#8E8676]"></i></div>
@@ -1330,7 +1343,7 @@
                     <span class="wm-owner-kpi__label">Queue Status</span>
                     <span id="hostQueueStatusBadge" class="wm-owner-badge wm-owner-badge--notified">Open</span>
                   </div>
-                  <button onclick="toggleQueueStatus()" id="hostToggleQueueBtnWait" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm w-full">
+                  <button type="button" data-action="toggleQueueStatus" id="hostToggleQueueBtnWait" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm w-full">
                     <i data-lucide="pause" class="w-3 h-3"></i>
                     <span id="hostToggleQueueLabelWait">Pause Queue</span>
                   </button>
@@ -1341,8 +1354,8 @@
                   </div>
                   <div class="flex gap-2">
                     <input type="number" id="hostManualWaitInputSection" min="0" max="180" step="5" placeholder="Auto" class="wm-owner-input text-xs text-center flex-1">
-                    <button onclick="saveHostWaitEstimate()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Apply</button>
-                    <button onclick="resetHostWaitToAuto()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm">Reset</button>
+                    <button type="button" data-action="saveHostWaitEstimate" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Apply</button>
+                    <button type="button" data-action="resetHostWaitToAuto" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm">Reset</button>
                   </div>
                   <p class="text-xs text-[#8E8676] mt-3">Manual override clamps at 60 minutes. Underestimating harms your Reliability Score.</p>
                 </div>
@@ -1365,13 +1378,13 @@
               <div class="wm-owner-grid-2">
                 <div class="wm-owner-card p-4 flex flex-col items-center gap-4">
                   <div class="w-32 h-32 bg-[#F3EFE6] rounded-xl flex items-center justify-center border border-[#D8D2C4]">
-                    <div id="venueQrCodeCanvas" class="w-24 h-24"></div>
+                    <div id="venueQrCodeCanvasOwnerSection" class="w-24 h-24"></div>
                   </div>
-                  <button onclick="downloadVenueQrPng()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm w-full">
+                  <button type="button" data-action="downloadVenueQrPng" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm w-full">
                     <i data-lucide="download" class="w-3 h-3"></i>
                     <span>Download PNG</span>
                   </button>
-                  <button onclick="copyVenueQrLink()" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm w-full">
+                  <button type="button" data-action="copyVenueQrLink" class="wm-owner-btn wm-owner-btn--ghost wm-owner-btn--sm w-full">
                     <i data-lucide="copy" class="w-3 h-3"></i>
                     <span>Copy Link</span>
                   </button>
@@ -1379,8 +1392,8 @@
                 <div class="wm-owner-card p-4">
                   <h3 class="font-bold text-sm text-[#F3EFE6] mb-2">Scan-to-Join URL</h3>
                   <div class="flex gap-2">
-                    <input type="text" id="qrModalDirectUrl" readonly class="wm-owner-input text-xs font-mono flex-1" value="https://waitmate.in/?venue=rest-1&join=1">
-                    <button onclick="copyVenueQrLink()" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">Copy</button>
+                    <input type="text" id="qrModalDirectUrlOwnerSection" readonly class="wm-owner-input text-xs font-mono flex-1" value="https://waitmate.in/?venue=rest-1&join=1">
+                    <button type="button" data-action="copyVenueQrLink" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">Copy</button>
                   </div>
                   <p class="text-xs text-[#8E8676] mt-3">Customers scan this QR to open the walk-in join flow for your restaurant.</p>
                 </div>
@@ -1397,12 +1410,12 @@
                 <div class="wm-owner-card p-4">
                   <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">Queue Configuration</h3>
                   <p class="text-xs text-[#8E8676] mb-3">Queue availability and wait-time behavior are managed in the Live Queue section above.</p>
-                  <button onclick="switchOwnerTab('livequeue')" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">Go to Live Queue</button>
+                  <button type="button" data-action="switchOwnerTab" data-action-arg="livequeue" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">Go to Live Queue</button>
                 </div>
                 <div class="wm-owner-card p-4">
                   <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">WhatsApp Alerts</h3>
                   <p class="text-xs text-[#8E8676] mb-3">Configure WhatsApp notifications for table-ready alerts.</p>
-                  <button onclick="switchOwnerTab('overview')" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">Configure WhatsApp</button>
+                  <button type="button" data-action="switchOwnerTab" data-action-arg="overview" class="wm-owner-btn wm-owner-btn--secondary wm-owner-btn--sm">Configure WhatsApp</button>
                 </div>
               </div>
             </div>
@@ -1417,12 +1430,12 @@
                 <div class="wm-owner-card p-4">
                   <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">Change Password</h3>
                   <p class="text-xs text-[#8E8676] mb-3">Update your restaurant dashboard password. All sessions will be revoked.</p>
-                  <button onclick="openOwnerChangePasswordModal()" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Change Password</button>
+                  <button type="button" data-action="openOwnerChangePasswordModal" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm">Change Password</button>
                 </div>
                 <div class="wm-owner-card p-4">
                   <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">Logout</h3>
                   <p class="text-xs text-[#8E8676] mb-3">End your owner session and return to the restaurant directory.</p>
-                  <button onclick="ownerLogout()" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Logout</button>
+                  <button type="button" data-action="ownerLogout" class="wm-owner-btn wm-owner-btn--danger wm-owner-btn--sm">Logout</button>
                 </div>
               </div>
             </div>
@@ -1449,37 +1462,37 @@
           </div>
         </div>
         <nav class="wm-fnd-sidebar-nav" id="fndSidebarNav">
-          <button onclick="switchFounderTab('overview')" id="fndNavOverview" class="wm-fnd-nav-item wm-fnd-nav-item--active" aria-current="page" role="button">
+          <button type="button" data-action="switchFounderTab" data-action-arg="overview" id="fndNavOverview" class="wm-fnd-nav-item wm-fnd-nav-item--active" aria-current="page" role="button">
             <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Platform Overview</span>
           </button>
-          <button onclick="switchFounderTab('restaurants')" id="fndNavRestaurants" class="wm-fnd-nav-item" role="button">
+          <button type="button" data-action="switchFounderTab" data-action-arg="restaurants" id="fndNavRestaurants" class="wm-fnd-nav-item" role="button">
             <i data-lucide="building-2" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Restaurants</span>
           </button>
-          <button onclick="switchFounderTab('queues')" id="fndNavQueues" class="wm-fnd-nav-item" role="button">
+          <button type="button" data-action="switchFounderTab" data-action-arg="queues" id="fndNavQueues" class="wm-fnd-nav-item" role="button">
             <i data-lucide="clipboard-list" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Queue Oversight</span>
           </button>
-          <button onclick="switchFounderTab('reviews')" id="fndNavReviews" class="wm-fnd-nav-item" role="button">
+          <button type="button" data-action="switchFounderTab" data-action-arg="reviews" id="fndNavReviews" class="wm-fnd-nav-item" role="button">
             <i data-lucide="award" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Reviews</span>
           </button>
-          <button onclick="switchFounderTab('announcements')" id="fndNavAnnouncements" class="wm-fnd-nav-item" role="button">
+          <button type="button" data-action="switchFounderTab" data-action-arg="announcements" id="fndNavAnnouncements" class="wm-fnd-nav-item" role="button">
             <i data-lucide="megaphone" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Announcements</span>
           </button>
-          <button onclick="switchFounderTab('export')" id="fndNavExport" class="wm-fnd-nav-item" role="button">
+          <button type="button" data-action="switchFounderTab" data-action-arg="export" id="fndNavExport" class="wm-fnd-nav-item" role="button">
             <i data-lucide="download" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Export</span>
           </button>
-          <button onclick="switchFounderTab('account')" id="fndNavAccount" class="wm-fnd-nav-item" role="button">
+          <button type="button" data-action="switchFounderTab" data-action-arg="account" id="fndNavAccount" class="wm-fnd-nav-item" role="button">
             <i data-lucide="shield" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Account</span>
           </button>
         </nav>
         <div class="wm-fnd-sidebar-bottom">
-          <button onclick="submitFounderLogout()" class="wm-fnd-nav-item wm-fnd-nav-item--danger" role="button">
+          <button type="button" data-action="submitFounderLogout" class="wm-fnd-nav-item wm-fnd-nav-item--danger" role="button">
             <i data-lucide="log-out" class="w-4 h-4"></i>
             <span class="wm-fnd-nav-label">Logout</span>
           </button>
@@ -1490,7 +1503,7 @@
       <main class="wm-fnd-main" id="fndMain">
         <!-- Top Bar -->
         <header class="wm-fnd-topbar">
-          <button class="wm-fnd-sidebar-toggle" onclick="toggleFounderSidebar()" aria-label="Toggle navigation" title="Toggle navigation">
+          <button class="wm-fnd-sidebar-toggle" data-action="toggleFounderSidebar" aria-label="Toggle navigation" title="Toggle navigation">
             <i data-lucide="menu" class="w-5 h-5"></i>
           </button>
           <div class="wm-fnd-topbar-identity">
@@ -1503,11 +1516,11 @@
             </div>
           </div>
           <div class="wm-fnd-topbar-actions">
-            <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--icon" onclick="founderDeepLinkActive = false; switchInterface('customer')" aria-label="Return to customer view">
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--icon" data-action="returnToCustomerView" aria-label="Return to customer view">
               <i data-lucide="arrow-left" class="w-3 h-3"></i>
               <span class="sr-only">Back to Customer View</span>
             </button>
-            <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" onclick="openFounderChangePasswordModal()" aria-label="Change founder password">
+            <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" data-action="openFounderChangePasswordModal" aria-label="Change founder password">
               Account
             </button>
             <button id="founderThemeToggle" type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--icon" aria-label="Switch to Light Mode" title="Switch to Light Mode">
@@ -1560,7 +1573,7 @@
               <div class="wm-fnd-card p-4">
                 <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">Add Restaurant</h3>
                 <p class="text-xs text-[#8E8676] mb-3">Register a new venue to the WaitMate network.</p>
-                <button onclick="openFounderAddRestaurantModal()" class="wm-fnd-btn wm-fnd-btn--primary wm-fnd-btn--sm">
+                <button type="button" data-action="openFounderAddRestaurantModal" class="wm-fnd-btn wm-fnd-btn--primary wm-fnd-btn--sm">
                   <i data-lucide="plus" class="w-3 h-3"></i>
                   <span>Add Restaurant</span>
                 </button>
@@ -1568,7 +1581,7 @@
               <div class="wm-fnd-card p-4">
                 <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">Export Data</h3>
                 <p class="text-xs text-[#8E8676] mb-3">Export the full network as CSV for reporting.</p>
-                <button onclick="founderExportNetworkData()" class="wm-fnd-btn wm-fnd-btn--primary wm-fnd-btn--sm">
+                <button type="button" data-action="founderExportNetworkData" class="wm-fnd-btn wm-fnd-btn--primary wm-fnd-btn--sm">
                   <i data-lucide="download" class="w-3 h-3"></i>
                   <span>Export CSV</span>
                 </button>
@@ -1585,7 +1598,7 @@
                   <p class="wm-fnd-section-sub">Manage every venue in the WaitMate network — status, edits, and controls.</p>
                 </div>
                 <div class="wm-fnd-btn-group">
-                  <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" onclick="openFounderAddRestaurantModal()" aria-label="Add new restaurant to network">
+                  <button type="button" data-action="openFounderAddRestaurantModal" class="wm-fnd-btn wm-fnd-btn--primary" aria-label="Add new restaurant to network">
                     <i data-lucide="plus" class="w-3 h-3"></i> Add Restaurant
                   </button>
                 </div>
@@ -1594,7 +1607,7 @@
                 <div class="wm-fnd-field" style="margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-end;">
                   <label class="wm-fnd-label" style="margin-bottom: 0; min-width: 70px;">Search</label>
                   <input type="search" id="fndNetworkSearch" class="wm-fnd-input flex-1" placeholder="Search venue, cuisine, address…" aria-label="Search restaurant network">
-                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--sm" onclick="fndResetNetworkSearch()" aria-label="Clear search" title="Clear search">✕</button>
+                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost wm-fnd-btn--sm" data-action="fndResetNetworkSearch" aria-label="Clear search" title="Clear search">✕</button>
                 </div>
                 <div class="wm-fnd-table-wrap">
                   <table class="wm-fnd-table">
@@ -1623,8 +1636,8 @@
                   <p class="wm-fnd-section-sub">Every active party across all venues. Switch to history to review seated, removed, and expired tickets.</p>
                 </div>
                 <div class="wm-fnd-btn-group">
-                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" id="fndQvActive" onclick="founderSetQueueView('active')" aria-pressed="true">Live queues</button>
-                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" id="fndQvAll" onclick="founderSetQueueView('all')" aria-pressed="false">Include history</button>
+                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" id="fndQvActive" data-action="founderSetQueueView" data-action-arg="active" aria-pressed="true">Live queues</button>
+                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" id="fndQvAll" data-action="founderSetQueueView" data-action-arg="all" aria-pressed="false">Include history</button>
                 </div>
               </div>
               <div class="wm-fnd-panel-body" style="padding-top: 0;">
@@ -1657,7 +1670,7 @@
                   <p class="wm-fnd-section-sub">Diner feedback network-wide. Delete or edit a review and the venue Reliability Score recalculates automatically.</p>
                 </div>
                 <div class="wm-fnd-btn-group">
-                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" onclick="founderSeedReviews()" aria-label="Seed sample reviews (demo)">
+                  <button type="button" class="wm-fnd-btn wm-fnd-btn--ghost" data-action="founderSeedReviews" aria-label="Seed sample reviews (demo)">
                     <i data-lucide="sprout" class="w-3 h-3"></i> Seed Reviews (demo)
                   </button>
                 </div>
@@ -1681,7 +1694,7 @@
                 <div class="wm-fnd-field" style="margin-bottom: 10px;">
                   <input type="text" id="fndGlobalAnnouncementInput" class="wm-fnd-input" placeholder="Enter global announcement…" aria-label="Global announcement text">
                 </div>
-                <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" style="margin-top: 6px;" onclick="founderPublishGlobalAnnouncement()" aria-label="Publish global announcement">
+                <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" style="margin-top: 6px;" data-action="founderPublishGlobalAnnouncement" aria-label="Publish global announcement">
                   Publish Banner
                 </button>
               </div>
@@ -1697,7 +1710,7 @@
             <div class="wm-fnd-card p-6">
               <h2 class="font-heading font-bold text-lg text-[#F3EFE6] mb-4">Network Export</h2>
               <p class="text-xs text-[#8E8676] mb-6">Export the full network (restaurants, reliability, queue entries, reviews) as CSV for reporting.</p>
-              <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" onclick="founderExportNetworkData()" aria-label="Export network data as CSV">
+              <button type="button" class="wm-fnd-btn wm-fnd-btn--primary" data-action="founderExportNetworkData" aria-label="Export network data as CSV">
                 <i data-lucide="download" class="w-3 h-3"></i>
                 <span>Export CSV</span>
               </button>
@@ -1714,12 +1727,12 @@
                 <div class="wm-fnd-card p-4">
                   <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">Change Password</h3>
                   <p class="text-xs text-[#8E8676] mb-3">Update your founder password. All sessions will be invalidated.</p>
-                  <button onclick="openFounderChangePasswordModal()" class="wm-fnd-btn wm-fnd-btn--primary wm-fnd-btn--sm">Change Password</button>
+                  <button type="button" data-action="openFounderChangePasswordModal" class="wm-fnd-btn wm-fnd-btn--primary wm-fnd-btn--sm">Change Password</button>
                 </div>
                 <div class="wm-fnd-card p-4">
                   <h3 class="font-bold text-sm text-[#F3EFE6] mb-3">Logout</h3>
                   <p class="text-xs text-[#8E8676] mb-3">End your founder session and return to the customer view.</p>
-                  <button onclick="submitFounderLogout()" class="wm-fnd-btn wm-fnd-btn--danger wm-fnd-btn--sm">Logout</button>
+                  <button type="button" data-action="submitFounderLogout" class="wm-fnd-btn wm-fnd-btn--danger wm-fnd-btn--sm">Logout</button>
                 </div>
               </div>
             </div>
@@ -1735,7 +1748,7 @@
   <!-- MODAL 1: JOIN REMOTE QUEUE MODAL                                          -->
   <!-- ========================================================================= -->
     <div id="joinQueueModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="joinModalVenueName" aria-describedby="joinModalAddress">
-    <div class="modal-backdrop fixed inset-0" onclick="closeJoinModal()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeJoinModal"></div>
     <div class="modal-content relative bg-[#FAFAF7] border border-[#E5E7EB] text-[#0B0B0B] w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden z-10">
       
       <!-- Modal Header -->
@@ -1746,13 +1759,13 @@
           <p id="joinModalAddress" class="text-xs text-[#6B7280]">Linking Road, Bandra West, Mumbai</p>
           <p id="joinModalAnnouncement" class="text-xs font-medium text-[#6B7280] mt-1.5 bg-[#F3F4F6] border border-[#E5E7EB] rounded-lg px-3 py-1 hidden inline-flex items-center gap-1.5"></p>
         </div>
-        <button type="button" onclick="closeJoinModal()" class="text-[#6B7280] hover:text-[#0B0B0B] p-1 rounded-lg" aria-label="Close join queue dialog">
+        <button type="button" data-action="closeJoinModal" class="text-[#6B7280] hover:text-[#0B0B0B] p-1 rounded-lg" aria-label="Close join queue dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <!-- Queue Form -->
-      <form id="joinQueueForm" onsubmit="submitJoinQueue(event)" class="p-6 space-y-5">
+      <form id="joinQueueForm" data-action="submitJoinQueue" class="p-6 space-y-5">
         <input type="hidden" id="joinVenueId">
 
         <!-- Entry Mode badge (chosen on the restaurant card) -->
@@ -1761,7 +1774,7 @@
             <span class="text-xs font-bold text-[#6B7280] uppercase shrink-0">Entry Mode:</span>
             <span id="joinChannelBadge" class="wm-chip text-xs px-2.5 py-1 bg-[#11182A] text-white">Remote Join (On my way)</span>
           </div>
-          <button type="button" onclick="toggleJoinChannel()" class="text-xs text-[#6B7280] hover:text-[#0B0B0B] underline font-medium">Change</button>
+          <button type="button" data-action="toggleJoinChannel" class="text-xs text-[#6B7280] hover:text-[#0B0B0B] underline font-medium">Change</button>
         </div>
         <input type="hidden" id="joinChannelInput" value="remote">
 
@@ -1783,12 +1796,12 @@
         <div>
           <label class="block text-xs font-bold text-[#6B7280] mb-2">Party size</label>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2" id="joinPartySizeGrid">
-            <button type="button" onclick="setPartySize(1)" class="wm-chip cursor-pointer text-xs font-bold" data-size="1">1</button>
-            <button type="button" onclick="setPartySize(2)" class="wm-chip--active text-xs font-bold" data-size="2">2</button>
-            <button type="button" onclick="setPartySize(3)" class="wm-chip cursor-pointer text-xs font-bold" data-size="3">3</button>
-            <button type="button" onclick="setPartySize(4)" class="wm-chip cursor-pointer text-xs font-bold" data-size="4">4</button>
-            <button type="button" onclick="setPartySize(5)" class="wm-chip cursor-pointer text-xs font-bold" data-size="5">5</button>
-            <button type="button" onclick="setPartySize(6)" class="wm-chip cursor-pointer text-xs font-bold" data-size="6">6+</button>
+            <button type="button" data-action="setPartySize" data-action-arg-type="number" data-action-arg="1" class="wm-chip cursor-pointer text-xs font-bold" data-size="1">1</button>
+            <button type="button" data-action="setPartySize" data-action-arg-type="number" data-action-arg="2" class="wm-chip--active text-xs font-bold" data-size="2">2</button>
+            <button type="button" data-action="setPartySize" data-action-arg-type="number" data-action-arg="3" class="wm-chip cursor-pointer text-xs font-bold" data-size="3">3</button>
+            <button type="button" data-action="setPartySize" data-action-arg-type="number" data-action-arg="4" class="wm-chip cursor-pointer text-xs font-bold" data-size="4">4</button>
+            <button type="button" data-action="setPartySize" data-action-arg-type="number" data-action-arg="5" class="wm-chip cursor-pointer text-xs font-bold" data-size="5">5</button>
+            <button type="button" data-action="setPartySize" data-action-arg-type="number" data-action-arg="6" class="wm-chip cursor-pointer text-xs font-bold" data-size="6">6+</button>
           </div>
           <input type="hidden" id="joinPartySizeInput" value="2">
         </div>
@@ -1797,10 +1810,10 @@
         <div>
           <label class="block text-xs font-bold text-[#6B7280] mb-2">Seating</label>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="joinSeatingGrid">
-            <button type="button" onclick="setSeatingPref('First Available')" class="wm-chip--active text-xs font-semibold" data-pref="First Available">First Available</button>
-            <button type="button" onclick="setSeatingPref('Family AC Section')" class="wm-chip cursor-pointer text-xs font-semibold" data-pref="Family AC Section">Family AC</button>
-            <button type="button" onclick="setSeatingPref('Outdoor / Standing')" class="wm-chip cursor-pointer text-xs font-semibold" data-pref="Outdoor / Standing">Outdoor</button>
-            <button type="button" onclick="setSeatingPref('Bar Counter')" class="wm-chip cursor-pointer text-xs font-semibold" data-pref="Bar Counter">Bar Counter</button>
+            <button type="button" data-action="setSeatingPref" data-action-arg="First Available" class="wm-chip--active text-xs font-semibold" data-pref="First Available">First Available</button>
+            <button type="button" data-action="setSeatingPref" data-action-arg="Family AC Section" class="wm-chip cursor-pointer text-xs font-semibold" data-pref="Family AC Section">Family AC</button>
+            <button type="button" data-action="setSeatingPref" data-action-arg="Outdoor / Standing" class="wm-chip cursor-pointer text-xs font-semibold" data-pref="Outdoor / Standing">Outdoor</button>
+            <button type="button" data-action="setSeatingPref" data-action-arg="Bar Counter" class="wm-chip cursor-pointer text-xs font-semibold" data-pref="Bar Counter">Bar Counter</button>
           </div>
           <input type="hidden" id="joinSeatingPrefInput" value="First Available">
         </div>
@@ -1848,7 +1861,7 @@
           <div>
             <div class="font-medium" id="joinErrorTitle">Join failed</div>
             <div class="text-xs mt-0.5" id="joinErrorMessage">Please try again.</div>
-            <button type="button" onclick="retryJoin()" class="text-xs text-[#0B0B0B] underline font-medium mt-1">Retry</button>
+            <button type="button" data-action="retryJoin" class="text-xs text-[#0B0B0B] underline font-medium mt-1">Retry</button>
           </div>
         </div>
 
@@ -1863,14 +1876,14 @@
   <!-- MODAL: RESTAURANT DETAIL (Phase 2 — full venue info + queue join CTA)     -->
   <!-- ========================================================================= -->
   <div id="restaurantDetailModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="restaurantDetailTitle" aria-describedby="restaurantDetailDesc">
-    <div class="modal-backdrop fixed inset-0" onclick="closeRestaurantDetail()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeRestaurantDetail"></div>
     <div class="modal-content relative w-full max-w-md overflow-hidden rounded-3xl shadow-2xl z-10 flex flex-col">
       
       <!-- Header: cover image + close -->
       <div class="relative h-48 w-full overflow-hidden">
-        <img id="restaurantDetailImage" src="" alt="" class="w-full h-full object-cover" loading="lazy" onerror="this.onerror=null; this.src='/images/restaurant-placeholder.svg'; this.alt='Cover photo placeholder'">
+        <img id="restaurantDetailImage" src="" alt="" class="w-full h-full object-cover" loading="lazy">
         <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-        <button type="button" onclick="closeRestaurantDetail()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-white flex items-center justify-center hover:bg-white/20 transition" aria-label="Close restaurant detail">
+        <button type="button" data-action="closeRestaurantDetail" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-white flex items-center justify-center hover:bg-white/20 transition" aria-label="Close restaurant detail">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -1936,11 +1949,11 @@
 
         <!-- Action buttons -->
         <div class="space-y-3 pt-2 border-t border-white/10">
-          <button id="restaurantDetailJoinBtn" onclick="event.stopPropagation(); openJoinModalFromDetail(); return false;" class="wm-btn wm-btn--primary w-full py-3 text-sm font-bold flex items-center justify-center gap-2">
+          <button id="restaurantDetailJoinBtn" data-action="openJoinModalFromDetail" data-action-stop="1" class="wm-btn wm-btn--primary w-full py-3 text-sm font-bold flex items-center justify-center gap-2">
             <i data-lucide="smartphone" class="w-4 h-4"></i>
             <span>Join Queue</span>
           </button>
-          <button id="restaurantDetailWalkinBtn" onclick="event.stopPropagation(); openJoinModalFromDetail('walk_in'); return false;" class="wm-btn wm-btn--secondary w-full py-3 text-sm font-bold flex items-center justify-center gap-2">
+          <button id="restaurantDetailWalkinBtn" data-action="openJoinModalFromDetail" data-action-arg="walk_in" data-action-stop="1" class="wm-btn wm-btn--secondary w-full py-3 text-sm font-bold flex items-center justify-center gap-2">
             <i data-lucide="map-pin" class="w-4 h-4"></i>
             <span>I'm Here Now</span>
           </button>
@@ -1953,20 +1966,20 @@
 <!-- MODAL: CUSTOMER WHATSAPP PHONE CAPTURE (Landing → Customer transition)    -->
   <!-- ========================================================================= -->
   <div id="customerPhoneModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="customerPhoneModalTitle">
-    <div class="modal-backdrop fixed inset-0" onclick="closeCustomerPhoneModal()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeCustomerPhoneModal"></div>
     <div class="modal-content relative bg-slate-900 border border-white/15 text-slate-100 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden z-10">
       <div class="bg-slate-900/80 border-b border-white/10 p-6">
         <h3 id="customerPhoneModalTitle" class="text-lg font-heading font-bold text-white mb-2">Enter Your WhatsApp Number for Live Table Alerts</h3>
         <p class="text-sm text-slate-400 leading-relaxed mb-4">Enter your 10-digit Indian mobile number (+91) to unlock your live digital pass and receive instant table alerts.</p>
       </div>
-      <form id="customerPhoneForm" onsubmit="submitCustomerPhone(event)" class="p-6 space-y-4">
+      <form id="customerPhoneForm" data-action="submitCustomerPhone" class="p-6 space-y-4">
         <div class="relative">
           <span class="absolute left-3.5 top-1/2 -translate-y-1/2 z-10 text-xs font-bold bg-slate-900 text-emerald-400 px-1.5">+91</span>
           <input type="tel" id="customerPhoneInput" inputmode="numeric" maxlength="10" placeholder="9XXXXXXXX" autocomplete="tel" class="w-full pl-10 pr-4 py-3 bg-slate-800/60 border border-white/10 rounded-xl text-slate-200 placeholder-slate-400 text-lg font-bold tracking-widest focus:ring-1 focus:ring-emerald-400 focus:border-emerald-400 outline-none">
         </div>
         <p id="customerPhoneError" class="text-xs text-rose-400 hidden font-medium">Please enter a valid 10-digit Indian mobile number starting with 6–9.</p>
         <div class="flex items-center justify-between">
-          <a href="#" id="customerPhoneSkipLink" onclick="closeCustomerPhoneModal(); switchInterface('customer')" class="text-[12px] text-slate-400 hover:text-white underline whitespace-nowrap">Skip for now</a>
+          <a href="#" id="customerPhoneSkipLink" data-action="skipCustomerPhone" class="text-[12px] text-slate-400 hover:text-white underline whitespace-nowrap">Skip for now</a>
           <button type="submit" id="customerPhoneSubmit" class="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
             <i data-lucide="send" class="w-4 h-4"></i>
             <span>Save & Send Welcome on WhatsApp →</span>
@@ -1980,7 +1993,7 @@
   <!-- MODAL 2: LIVE DIGITAL QUEUE TICKET PASS & TRACKER                         -->
   <!-- ========================================================================= -->
   <div id="ticketModal" class="fixed inset-0 z-50 hidden flex pointer-events-none items-start sm:items-center justify-center overflow-y-auto overflow-x-visible py-6 px-3 sm:py-10 sm:px-4" role="dialog" aria-modal="true" aria-labelledby="ticketVenueName">
-    <div class="modal-backdrop fixed inset-0" onclick="closeTicketModal()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeTicketModal"></div>
     <div class="modal-content relative w-full max-w-[420px] mx-auto z-10">
       
         <!-- Boarding Pass Style Digital Ticket -->
@@ -1997,7 +2010,7 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-white live-pulse"></span>
                   LIVE QUEUE PASS
                 </span>
-                <button type="button" onclick="closeTicketModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close ticket dialog">
+                <button type="button" data-action="closeTicketModal" class="text-slate-400 hover:text-white p-1" aria-label="Close ticket dialog">
                   <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
               </div>
@@ -2076,7 +2089,7 @@
             <div id="ticketExpiredState" class="hidden p-6 text-center bg-rose-900/20 border border-rose-500/30 rounded-2xl">
               <div class="text-rose-400 font-bold text-xl mb-2">Ticket Expired</div>
               <p class="text-slate-400 text-sm mb-4">This pass has passed its arrival window and is no longer active. Join a fresh queue below.</p>
-              <button onclick="joinFreshQueue()" id="btnJoinFreshQueue" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm shadow-emerald-500/20">Join a Fresh Queue</button>
+              <button type="button" data-action="joinFreshQueue" id="btnJoinFreshQueue" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm shadow-emerald-500/20">Join a Fresh Queue</button>
               <span id="expiredTicketNumber" class="mt-3 block text-xs text-slate-500 font-mono">#–</span>
             </div>
 
@@ -2155,15 +2168,15 @@
               <span class="text-xs text-slate-500">Friends can track live — read-only</span>
             </div>
             <div id="passActionRow" class="flex gap-2 items-center">
-              <button onclick="sharePass()" id="btnSharePass" class="flex-1 min-w-0 py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-800/60 border border-white/10 text-slate-200 shadow-sm flex items-center justify-center gap-1.5 transition hover:bg-slate-700/80 hover:border-white/30" title="Share your live pass via native share">
+              <button type="button" data-action="sharePass" id="btnSharePass" class="flex-1 min-w-0 py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-800/60 border border-white/10 text-slate-200 shadow-sm flex items-center justify-center gap-1.5 transition hover:bg-slate-700/80 hover:border-white/30" title="Share your live pass via native share">
                 <svg id="iconShare" class="w-[18px] h-[18px] shrink-0 text-white" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>
                 <span id="sharePassLabel" class="text-xs whitespace-nowrap overflow-hidden text-ellipsis">Share Pass</span>
               </button>
-              <button onclick="sharePassWhatsApp()" id="btnShareWhatsApp" class="flex-1 min-w-0 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm flex items-center justify-center gap-1.5 transition hover:bg-emerald-500" title="Share your live pass on WhatsApp">
+              <button type="button" data-action="sharePassWhatsApp" id="btnShareWhatsApp" class="flex-1 min-w-0 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm flex items-center justify-center gap-1.5 transition hover:bg-emerald-500" title="Share your live pass on WhatsApp">
                 <svg id="iconWhatsapp" class="w-[18px] h-[18px] shrink-0 text-white" viewBox="0 0 24 24"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
                 <span class="text-xs whitespace-nowrap overflow-hidden text-ellipsis">WhatsApp</span>
               </button>
-              <button onclick="copySharePassLink()" id="btnCopyShareLink" class="flex-1 min-w-0 py-2.5 px-3 rounded-xl text-xs font-bold border border-white/10 bg-slate-800/60 text-slate-200 shadow-sm flex items-center justify-center gap-1.5 transition hover:bg-slate-700/80 hover:border-white/30 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400" title="Copy live pass link">
+              <button type="button" data-action="copySharePassLink" id="btnCopyShareLink" class="flex-1 min-w-0 py-2.5 px-3 rounded-xl text-xs font-bold border border-white/10 bg-slate-800/60 text-slate-200 shadow-sm flex items-center justify-center gap-1.5 transition hover:bg-slate-700/80 hover:border-white/30 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400" title="Copy live pass link">
                 <svg id="copyShareIcon" class="w-[18px] h-[18px] shrink-0 text-white" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                 <span id="copyShareLabel" class="text-xs whitespace-nowrap overflow-hidden text-ellipsis">Copy Link</span>
               </button>
@@ -2171,20 +2184,20 @@
           </div>
 
            <!-- Diner Action Buttons -->
-           <div class="space-y-2">
-             <button onclick="dinerArrivedAction()" id="btnArrivedAction" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25">
-               <i data-lucide="map-pin-check" class="w-4 h-4"></i>
-               <span>I've Arrived at the Venue</span>
-             </button>
-             <button onclick="dinerDelayAction()" id="btnLateAction" class="hidden w-full py-3 px-4 rounded-xl bg-[#B88A5C] hover:bg-[#C97A5A] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-[#B88A5C]/25">
-               <i data-lucide="clock" class="w-4 h-4"></i>
-               <span>I'm running late (+5 min)</span>
-             </button>
+             <div class="space-y-2">
+              <button type="button" data-action="dinerArrivedAction" id="btnArrivedAction" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25">
+                <i data-lucide="map-pin-check" class="w-4 h-4"></i>
+                <span>I've Arrived at the Venue</span>
+              </button>
+              <button type="button" data-action="dinerDelayAction" id="btnLateAction" class="hidden w-full py-3 px-4 rounded-xl bg-[#B88A5C] hover:bg-[#C97A5A] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg shadow-[#B88A5C]/25">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+                <span>I'm running late (+5 min)</span>
+              </button>
              <p id="extensionUsedNote" class="hidden text-xs text-slate-400 text-center">Extension used</p>
              <p id="checkedInNote" class="hidden text-xs text-emerald-400 text-center font-semibold">You're checked in. The host knows you're here.</p>
 
             <div class="grid grid-cols-2 gap-2">
-              <button onclick="dinerCancelAction()" class="py-2 px-3 rounded-xl border border-[#B5433C]/30 bg-[#B5433C]/10 text-[#B5433C] text-xs font-semibold transition flex items-center justify-center gap-1 hover:bg-[#B5433C]/20 hover:text-[#B5433C] hover:border-[#B5433C]/40">
+              <button type="button" data-action="dinerCancelAction" class="py-2 px-3 rounded-xl border border-[#B5433C]/30 bg-[#B5433C]/10 text-[#B5433C] text-xs font-semibold transition flex items-center justify-center gap-1 hover:bg-[#B5433C]/20 hover:text-[#B5433C] hover:border-[#B5433C]/40">
                 <i data-lucide="x" class="w-3.5 h-3.5 text-slate-400"></i>
                 <span>Leave Queue</span>
               </button>
@@ -2203,7 +2216,7 @@
   <!-- MODAL 2B: LIVE FRIEND PASS TRACKER (Read-only shared pass view)           -->
   <!-- ========================================================================= -->
   <div id="friendPassModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="friendPassVenueName">
-    <div class="modal-backdrop fixed inset-0" onclick="closeFriendPassModal()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeFriendPassModal"></div>
     <div class="modal-content relative bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-10">
       
       <!-- Modal Header -->
@@ -2216,7 +2229,7 @@
             <p id="friendPassVenueAddress" class="text-xs text-slate-300">Mumbai</p>
           </div>
         </div>
-        <button type="button" onclick="closeFriendPassModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close friend pass tracker">
+        <button type="button" data-action="closeFriendPassModal" class="text-slate-400 hover:text-white p-1" aria-label="Close friend pass tracker">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -2250,7 +2263,7 @@
         </div>
 
         <div class="mt-6 flex justify-end">
-          <button onclick="closeFriendPassModal()" class="px-5 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl transition hover:bg-slate-800">Close Tracker</button>
+          <button type="button" data-action="closeFriendPassModal" class="px-5 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl transition hover:bg-slate-800">Close Tracker</button>
         </div>
       </div>
 
@@ -2266,7 +2279,7 @@
         <img src="/logo.png?v=2" alt="WaitMate" class="w-7 h-7 shrink-0 rounded-lg object-contain" width="28" height="28">
         <span class="font-heading font-bold text-base text-white whitespace-nowrap">WaitMate</span>
       </div>
-      <button onclick="switchView('landing'); return false;" aria-label="Back to Overview" title="Back to Overview" class="w-9 h-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-slate-300 hover:bg-white/20 hover:text-white flex items-center justify-center transition-colors active:scale-95 data-[theme=light]:bg-slate-100 data-[theme=light]:border-slate-200 data-[theme=light]:text-slate-700 data-[theme=light]:hover:bg-slate-200 data-[theme=light]:hover:text-slate-900">
+      <button type="button" data-action="switchView" data-action-arg="landing" aria-label="Back to Overview" title="Back to Overview" class="w-9 h-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-slate-300 hover:bg-white/20 hover:text-white flex items-center justify-center transition-colors active:scale-95 data-[theme=light]:bg-slate-100 data-[theme=light]:border-slate-200 data-[theme=light]:text-slate-700 data-[theme=light]:hover:bg-slate-200 data-[theme=light]:hover:text-slate-900">
         <i data-lucide="arrow-left" class="w-5 h-5"></i>
       </button>
     </header>
@@ -2305,7 +2318,7 @@
             </div>
           </div>
           <div class="mt-6 flex justify-end">
-            <button onclick="closeShareView()" class="px-5 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl transition hover:bg-slate-800">Close Tracker</button>
+            <button type="button" data-action="closeShareView" class="px-5 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl transition hover:bg-slate-800">Close Tracker</button>
           </div>
         </div>
       </div>
@@ -2316,7 +2329,7 @@
   <!-- MODAL 3: RELIABILITY AUDIT DEEP-DIVE                                      -->
   <!-- ========================================================================= -->
   <div id="reliabilityModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="relModalVenueName" aria-describedby="reliabilityModalDesc">
-    <div class="modal-backdrop fixed inset-0" onclick="closeReliabilityModal()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeReliabilityModal"></div>
     <div class="modal-content relative bg-slate-900 border border-white/15 text-slate-100 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden z-10 max-h-[90dvh] flex flex-col">
       
       <!-- Header -->
@@ -2328,7 +2341,7 @@
           <h3 id="relModalVenueName" class="text-xl font-heading font-bold text-white mt-1">The Rameshwaram Cafe</h3>
           <p id="reliabilityModalDesc" class="text-xs text-slate-400">How estimated wait times compare with diner feedback (sample data)</p>
         </div>
-        <button type="button" onclick="closeReliabilityModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close reliability audit dialog">
+        <button type="button" data-action="closeReliabilityModal" class="text-slate-400 hover:text-white p-1" aria-label="Close reliability audit dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -2438,7 +2451,7 @@
               <label class="block text-xs font-bold text-slate-400 mb-1">Optional Comment</label>
               <input type="text" id="reviewCommentInput" placeholder="e.g., Got seated exactly on time, great dosa!" class="w-full px-3 py-2 bg-slate-800/60 border border-white/10 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-400 focus:outline-none">
             </div>
-            <button type="button" id="submitReviewBtn" onclick="submitReview()" class="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-xs transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+            <button type="button" id="submitReviewBtn" data-action="submitReview" class="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-xs transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled>
               Submit Review
             </button>
           </div>
@@ -2467,7 +2480,7 @@
         <p class="text-xs text-emerald-100">Help the community improve the Reliability Score with your feedback</p>
       </div>
 
-      <form id="feedbackForm" onsubmit="submitDinerFeedback(event)" class="p-6 space-y-4">
+      <form id="feedbackForm" data-action="submitDinerFeedback" class="p-6 space-y-4">
         <input type="hidden" id="fbTicketId">
         <input type="hidden" id="fbRestaurantId">
 
@@ -2489,16 +2502,16 @@
         <div>
           <label class="block text-xs font-bold text-slate-400 mb-2">How close was your wait to the estimate?</label>
           <div class="grid grid-cols-2 gap-2 text-xs">
-            <button type="button" onclick="selectFbRating('spot_on')" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-emerald-500 bg-emerald-900/20 text-emerald-300" data-rating="spot_on">
+            <button type="button" data-action="selectFbRating" data-action-arg="spot_on" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-emerald-500 bg-emerald-900/20 text-emerald-300" data-rating="spot_on">
               🎯 Spot On (Exact)
             </button>
-            <button type="button" onclick="selectFbRating('faster')" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-white/10 text-slate-400 hover:border-emerald-400 hover:bg-white/5" data-rating="faster">
+            <button type="button" data-action="selectFbRating" data-action-arg="faster" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-white/10 text-slate-400 hover:border-emerald-400 hover:bg-white/5" data-rating="faster">
               ⚡ Faster than ETA
             </button>
-            <button type="button" onclick="selectFbRating('slight_delay')" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-white/10 text-slate-400 hover:border-amber-400 hover:bg-white/5" data-rating="slight_delay">
+            <button type="button" data-action="selectFbRating" data-action-arg="slight_delay" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-white/10 text-slate-400 hover:border-amber-400 hover:bg-white/5" data-rating="slight_delay">
               ⏳ Slight Delay (+5m)
             </button>
-            <button type="button" onclick="selectFbRating('severe_delay')" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-white/10 text-slate-400 hover:border-rose-400 hover:bg-white/5" data-rating="severe_delay">
+            <button type="button" data-action="selectFbRating" data-action-arg="severe_delay" class="fb-opt-btn p-3 border rounded-xl font-semibold text-center border-white/10 text-slate-400 hover:border-rose-400 hover:bg-white/5" data-rating="severe_delay">
               ⚠️ Too Long (+15m)
             </button>
           </div>
@@ -2527,7 +2540,7 @@
         <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition shadow-md">
           Submit Check-in & Update Score
         </button>
-        <button type="button" onclick="skipDinerFeedback()" class="w-full py-2.5 bg-slate-800/60 border border-white/10 text-slate-300 font-bold rounded-xl text-xs transition hover:bg-slate-700/80">
+        <button type="button" data-action="skipDinerFeedback" class="w-full py-2.5 bg-slate-800/60 border border-white/10 text-slate-300 font-bold rounded-xl text-xs transition hover:bg-slate-700/80">
           Skip / Close
         </button>
       </form>
@@ -2538,19 +2551,19 @@
   <!-- MODAL 5: HOST STAND ADD WALK-IN GUEST                                     -->
   <!-- ========================================================================= -->
   <div id="walkinModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="walkinModalTitle">
-    <div class="modal-backdrop fixed inset-0" onclick="closeWalkinModal()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeWalkinModal"></div>
     <div class="modal-content relative bg-[#11181A] w-full max-w-md rounded-2xl shadow-2xl border border-white/10 overflow-hidden z-10 text-slate-100">
       <div class="bg-slate-900 text-white p-5 flex items-center justify-between">
         <div>
           <h3 class="text-base font-heading font-bold text-white">Add Walk-in to Queue</h3>
           <p class="text-xs text-slate-400">Guest at host stand</p>
         </div>
-        <button type="button" onclick="closeWalkinModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close walk-in dialog">
+        <button type="button" data-action="closeWalkinModal" class="text-slate-400 hover:text-white p-1" aria-label="Close walk-in dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <form id="walkinForm" onsubmit="submitWalkin(event)" class="p-6 space-y-4">
+      <form id="walkinForm" data-action="submitWalkin" class="p-6 space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-400 mb-1">Customer / Party Name *</label>
           <input type="text" id="walkinName" required placeholder="Rohan Verma" class="w-full px-3 py-2 bg-[#0B0B0B]/60 border border-white/10 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-orange-500 focus:outline-none">
@@ -2570,7 +2583,8 @@
             </select>
           </div>
         </div>
-        <button type="submit" class="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-xs transition shadow-sm">
+        <div id="walkinError" class="hidden text-xs text-orange-500 font-semibold mb-2"></div>
+        <button type="submit" id="walkinSubmitBtn" class="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-xs transition shadow-sm">
           Add Party to Live Queue
         </button>
       </form>
@@ -2589,15 +2603,15 @@
           <h3 id="qrModalVenueName" class="font-heading font-extrabold text-lg text-white mt-1">Britannia & Co. Restaurant</h3>
           <p id="qrModalVenueAddress" class="text-xs text-slate-400">Wakefield House, Ballard Estate, Fort, Mumbai</p>
         </div>
-        <button type="button" onclick="closeVenueQrModal()" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close QR poster">✕</button>
+        <button type="button" data-action="closeVenueQrModal" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close QR poster">✕</button>
       </div>
       <div class="flex flex-col items-center gap-3 py-4">
         <div id="venueQrCodeCanvas" class="w-60 h-60 border border-white/10 rounded-lg bg-[#0B0B0B]/60 flex items-center justify-center shadow-sm"></div>
         <p id="qrModalDirectUrl" class="text-xs text-slate-400 text-center break-all font-mono">https://waitmate.in/?venue=rest-1</p>
         <div class="flex gap-2 w-full flex-wrap">
-          <button onclick="copyVenueQrLink()" class="flex-1 py-2 bg-white/10 hover:bg-white/20 text-slate-300 rounded-lg text-xs font-bold transition min-w-[90px]">Copy Link</button>
-          <button onclick="downloadVenueQrPng()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition min-w-[110px]">Download Printable QR (PNG)</button>
-          <button onclick="window.print()" class="flex-1 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition min-w-[110px]">Print / Save Poster</button>
+          <button type="button" data-action="copyVenueQrLink" class="flex-1 py-2 bg-white/10 hover:bg-white/20 text-slate-300 rounded-lg text-xs font-bold transition min-w-[90px]">Copy Link</button>
+          <button type="button" data-action="downloadVenueQrPng" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition min-w-[110px]">Download Printable QR (PNG)</button>
+          <button type="button" data-action="windowPrint" class="flex-1 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition min-w-[110px]">Print / Save Poster</button>
         </div>
       </div>
     </div>
@@ -2612,15 +2626,15 @@
           <span class="text-xs font-bold uppercase tracking-wider text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">Owner Access</span>
           <h3 id="ownerChangePwdModalTitle" class="font-heading font-extrabold text-lg text-white mt-1">Change Dashboard Password</h3>
         </div>
-        <button type="button" onclick="closeOwnerChangePasswordModal()" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close change password dialog">✕</button>
+        <button type="button" data-action="closeOwnerChangePasswordModal" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close change password dialog">✕</button>
       </div>
       <p id="ownerChangePwdModalSub" class="text-xs text-slate-400">Enter your current password and a new password (min 8 characters) to update your restaurant dashboard password.</p>
-      <form id="ownerChangePwdForm" onsubmit="submitOwnerChangePassword(event)" class="space-y-3">
+      <form id="ownerChangePwdForm" data-action="submitOwnerChangePassword" class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-400 mb-1">Current Password</label>
           <div class="relative">
             <input type="password" id="ownerCurrentPwdInput" required placeholder="Enter current password" class="w-full px-3.5 py-2.5 bg-[#0B0B0B]/60 border border-white/10 rounded-xl text-sm text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
-            <button type="button" onclick="togglePasswordVisibility('ownerCurrentPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
+            <button type="button" data-action="togglePasswordVisibility" data-action-arg="ownerCurrentPwdInput" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
@@ -2629,14 +2643,14 @@
           <label class="block text-xs font-bold text-slate-400 mb-1">New Password (min 8 chars)</label>
           <div class="relative">
             <input type="password" id="ownerNewPwdInput" required minlength="8" placeholder="Enter new password" class="w-full px-3.5 py-2.5 bg-[#0B0B0B]/60 border border-white/10 rounded-xl text-sm text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
-            <button type="button" onclick="togglePasswordVisibility('ownerNewPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
+            <button type="button" data-action="togglePasswordVisibility" data-action-arg="ownerNewPwdInput" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
         <p id="ownerChangePwdError" class="hidden text-xs font-semibold text-rose-400 bg-rose-900/20 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeOwnerChangePasswordModal()" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" data-action="closeOwnerChangePasswordModal" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="ownerChangePwdSubmitBtn" class="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-sm transition">Update Password</button>
         </div>
       </form>
@@ -2652,23 +2666,23 @@
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Action</span>
           <h3 id="founderResetPwdModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Reset Restaurant Password</h3>
         </div>
-        <button type="button" onclick="closeFounderResetPasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close reset password dialog">✕</button>
+        <button type="button" data-action="closeFounderResetPasswordModal" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close reset password dialog">✕</button>
       </div>
       <p id="founderResetPwdModalSub" class="text-xs text-slate-600">Enter a new password (min 8 characters) for the restaurant dashboard. This will immediately replace the existing password.</p>
-      <form id="founderResetPwdForm" onsubmit="submitFounderResetPassword(event)" class="space-y-3">
+      <form id="founderResetPwdForm" data-action="submitFounderResetPassword" class="space-y-3">
         <input type="hidden" id="founderResetRestaurantId">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">New Password (min 8 chars)</label>
           <div class="relative">
             <input type="password" id="founderNewPwdInput" required minlength="8" placeholder="Enter new password" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
-            <button type="button" onclick="togglePasswordVisibility('founderNewPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
+            <button type="button" data-action="togglePasswordVisibility" data-action-arg="founderNewPwdInput" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
         <p id="founderResetPwdError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeFounderResetPasswordModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" data-action="closeFounderResetPasswordModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="founderResetPwdSubmitBtn" class="wm-btn wm-btn--primary px-5 py-2 text-xs font-bold shadow-sm transition">Reset Password</button>
         </div>
       </form>
@@ -2684,15 +2698,15 @@
           <span class="text-xs font-bold uppercase tracking-wider text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">Owner Access</span>
           <h3 id="ownerPwdModalTitle" class="font-heading font-extrabold text-lg text-white mt-1">Unlock Restaurant Dashboard</h3>
         </div>
-        <button type="button" onclick="closeOwnerPasswordModal()" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close unlock dashboard dialog">✕</button>
+        <button type="button" data-action="closeOwnerPasswordModal" class="text-slate-400 hover:text-slate-200 text-lg font-bold px-2" aria-label="Close unlock dashboard dialog">✕</button>
       </div>
       <p id="ownerPwdModalSub" class="text-xs text-slate-400">Enter the owner dashboard password to view and manage live queue data.</p>
-      <form id="ownerPwdForm" onsubmit="submitOwnerPassword(event)" class="space-y-3">
+      <form id="ownerPwdForm" data-action="submitOwnerPassword" class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-400 mb-1">Dashboard Password</label>
           <div class="relative">
             <input type="password" id="ownerPwdInput" required placeholder="Enter restaurant password" class="w-full px-3.5 py-2.5 bg-[#0B0B0B]/60 border border-white/10 rounded-xl text-sm text-slate-200 focus:ring-2 focus:ring-orange-500 focus:outline-none pr-12">
-            <button type="button" onclick="togglePasswordVisibility('ownerPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-1" aria-label="Toggle password visibility">
+            <button type="button" data-action="togglePasswordVisibility" data-action-arg="ownerPwdInput" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
@@ -2707,7 +2721,7 @@
         </div>
         <p id="ownerPwdError" class="hidden text-xs font-semibold text-rose-400 bg-rose-900/20 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeOwnerPasswordModal()" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" data-action="closeOwnerPasswordModal" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="ownerPwdSubmitBtn" class="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-sm transition">Unlock Dashboard</button>
         </div>
       </form>
@@ -2722,22 +2736,22 @@
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Access</span>
           <h3 id="founderLoginModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Founder Command Center</h3>
         </div>
-        <button type="button" onclick="closeFounderLoginModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close founder login dialog">✕</button>
+        <button type="button" data-action="closeFounderLoginModal" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close founder login dialog">✕</button>
       </div>
       <p class="text-xs text-slate-600">Restricted area. Enter the Founder password to access the network command center.</p>
-      <form id="founderLoginForm" onsubmit="submitFounderLogin(event)" class="space-y-3">
+      <form id="founderLoginForm" data-action="submitFounderLogin" class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Founder Password</label>
           <div class="relative">
             <input type="password" id="founderLoginInput" required placeholder="Enter Founder password" autocomplete="off" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
-            <button type="button" onclick="togglePasswordVisibility('founderLoginInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
+            <button type="button" data-action="togglePasswordVisibility" data-action-arg="founderLoginInput" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
         <p id="founderLoginError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeFounderLoginModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" data-action="closeFounderLoginModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="founderLoginSubmitBtn" class="wm-btn wm-btn--primary px-5 py-2 text-xs font-bold shadow-sm transition">Unlock Command Center</button>
         </div>
       </form>
@@ -2753,15 +2767,15 @@
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Access</span>
           <h3 id="founderChangePwdModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Change Founder Password</h3>
         </div>
-        <button type="button" onclick="closeFounderChangePasswordModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close change founder password dialog">✕</button>
+        <button type="button" data-action="closeFounderChangePasswordModal" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close change founder password dialog">✕</button>
       </div>
       <p class="text-xs text-slate-500">Enter your current Founder password and a new password (min 8 characters) to update your command center master password.</p>
-      <form id="founderChangePwdForm" onsubmit="submitFounderChangePassword(event)" class="space-y-3">
+      <form id="founderChangePwdForm" data-action="submitFounderChangePassword" class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Current Password</label>
           <div class="relative">
             <input type="password" id="founderCurrentPwdInput" required placeholder="Enter current password" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
-            <button type="button" onclick="togglePasswordVisibility('founderCurrentPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
+            <button type="button" data-action="togglePasswordVisibility" data-action-arg="founderCurrentPwdInput" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
@@ -2770,14 +2784,14 @@
           <label class="block text-xs font-bold text-slate-700 mb-1">New Password (min 8 chars)</label>
           <div class="relative">
             <input type="password" id="founderNewPwdInput" required minlength="8" placeholder="Enter new password" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
-            <button type="button" onclick="togglePasswordVisibility('founderNewPwdInput')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
+            <button type="button" data-action="togglePasswordVisibility" data-action-arg="founderNewPwdInput" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
         <p id="founderChangePwdError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeFounderChangePasswordModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" data-action="closeFounderChangePasswordModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="founderChangePwdSubmitBtn" class="wm-btn wm-btn--primary px-5 py-2 text-xs font-bold shadow-sm transition">Update Password</button>
         </div>
       </form>
@@ -2792,10 +2806,10 @@
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Action</span>
           <h3 class="font-heading font-extrabold text-lg text-slate-900 mt-1">Add New Restaurant to Mumbai Network</h3>
         </div>
-        <button type="button" onclick="closeFounderAddRestaurantModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close add restaurant dialog">✕</button>
+        <button type="button" data-action="closeFounderAddRestaurantModal" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close add restaurant dialog">✕</button>
       </div>
       <p class="text-xs text-slate-500">Create a new live venue on WaitMate Mumbai. It appears across customer discovery, owner dashboards, and the founder command center with its own QR code, password lock, and dynamic wait algorithm.</p>
-      <form id="founderAddRestaurantForm" onsubmit="submitFounderAddRestaurant(event)" class="space-y-3">
+      <form id="founderAddRestaurantForm" data-action="submitFounderAddRestaurant" class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Restaurant / Brand Name *</label>
           <input type="text" id="fndNewName" required placeholder="e.g. The Bombay Canteen" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
@@ -2834,7 +2848,7 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">Owner Dashboard Password *</label>
             <div class="relative">
               <input type="password" id="fndNewPassword" required minlength="8" placeholder="Create dashboard password" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
-              <button type="button" onclick="togglePasswordVisibility('fndNewPassword')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
+              <button type="button" data-action="togglePasswordVisibility" data-action-arg="fndNewPassword" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1" aria-label="Toggle password visibility">
                 <i data-lucide="eye" class="w-5 h-5"></i>
               </button>
             </div>
@@ -2866,10 +2880,10 @@
           <input type="url" id="fndNewPhoto" placeholder="https://images.unsplash.com/..." value="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80" class="wm-input w-full text-xs text-slate-600 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
           <div class="flex items-center gap-2 mt-1.5 text-xs text-slate-500">
             <span>Quick Photo Presets:</span>
-            <button type="button" onclick="setFounderPresetPhoto('dosa')" class="text-slate-600 hover:underline">South Indian Dosa</button> •
-            <button type="button" onclick="setFounderPresetPhoto('biryani')" class="text-slate-600 hover:underline">Hyderabadi Biryani</button> •
-            <button type="button" onclick="setFounderPresetPhoto('kebab')" class="text-slate-600 hover:underline">Kebab / Street Food</button> •
-            <button type="button" onclick="setFounderPresetPhoto('cafe')" class="text-slate-600 hover:underline">Cafe & Bakery</button>
+            <button type="button" data-action="setFounderPresetPhoto" data-action-arg="dosa" class="text-slate-600 hover:underline">South Indian Dosa</button> •
+            <button type="button" data-action="setFounderPresetPhoto" data-action-arg="biryani" class="text-slate-600 hover:underline">Hyderabadi Biryani</button> •
+            <button type="button" data-action="setFounderPresetPhoto" data-action-arg="kebab" class="text-slate-600 hover:underline">Kebab / Street Food</button> •
+            <button type="button" data-action="setFounderPresetPhoto" data-action-arg="cafe" class="text-slate-600 hover:underline">Cafe & Bakery</button>
           </div>
         </div>
         <div>
@@ -2903,7 +2917,7 @@
           <p id="fndNewMealError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-1">Select at least one meal window.</p>
         </div>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeFounderAddRestaurantModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" data-action="closeFounderAddRestaurantModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="fndAddRestaurantSubmitBtn" class="wm-btn wm-btn--primary px-5 py-2 text-xs font-bold shadow-sm transition">Add Restaurant to Network</button>
         </div>
       </form>
@@ -2918,10 +2932,10 @@
           <span class="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Founder Action</span>
           <h3 id="fndEditModalTitle" class="font-heading font-extrabold text-lg text-slate-900 mt-1">Edit Restaurant</h3>
         </div>
-        <button type="button" onclick="closeFounderEditRestaurantModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close edit restaurant dialog">✕</button>
+        <button type="button" data-action="closeFounderEditRestaurantModal" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2" aria-label="Close edit restaurant dialog">✕</button>
       </div>
       <p class="text-xs text-slate-500">Update any venue detail. Changes persist to the network and reflect live across customer discovery and Host Stands.</p>
-      <form id="founderEditRestaurantForm" onsubmit="submitFounderEditRestaurant(event)" class="space-y-3">
+      <form id="founderEditRestaurantForm" data-action="submitFounderEditRestaurant" class="space-y-3">
         <input type="hidden" id="fndEditRestaurantId">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Restaurant / Brand Name *</label>
@@ -2961,7 +2975,7 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">Owner Dashboard Password (new)</label>
             <div class="relative">
               <input type="password" id="fndEditPassword" minlength="8" placeholder="Leave blank to keep current" class="wm-input w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 pr-12">
-              <button type="button" onclick="togglePasswordVisibility('fndEditPassword')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
+              <button type="button" data-action="togglePasswordVisibility" data-action-arg="fndEditPassword" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1" aria-label="Toggle password visibility">
                 <i data-lucide="eye" class="w-5 h-5"></i>
               </button>
             </div>
@@ -3021,12 +3035,12 @@
           <p id="fndEditMealError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-1">Select at least one meal window.</p>
         </div>
         <div class="border-t border-slate-200 pt-4 space-y-2">
-          <button type="button" onclick="founderDeleteRestaurantFromModal(document.getElementById('fndEditRestaurantId').value)" class="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition border border-rose-200">
+          <button type="button" data-action="founderDeleteRestaurantFromModal" class="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition border border-rose-200">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> <span>Delete Venue Permanently</span>
           </button>
         </div>
         <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeFounderEditRestaurantModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
+          <button type="button" data-action="closeFounderEditRestaurantModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancel</button>
           <button type="submit" id="fndEditRestaurantSubmitBtn" class="wm-btn wm-btn--primary px-5 py-2 text-xs font-bold shadow-sm transition">Save Venue Changes</button>
         </div>
       </form>
@@ -3034,7 +3048,7 @@
   </div>
 
   <!-- Floating Active Pass Bar -->
-  <button type="button" id="activeTicketPill" onclick="openTicketModal()" class="hidden fixed bottom-4 left-4 right-4 max-w-md mx-auto z-50 pointer-events-auto items-center justify-between gap-2 px-4 py-2.5 rounded-full bg-orange-500 text-white text-xs font-semibold shadow-lg shadow-orange-500/30 hover:bg-orange-600 transition cursor-pointer">
+  <button type="button" id="activeTicketPill" data-action="openTicketModal" class="hidden fixed bottom-4 left-4 right-4 max-w-md mx-auto z-50 pointer-events-auto items-center justify-between gap-2 px-4 py-2.5 rounded-full bg-orange-500 text-white text-xs font-semibold shadow-lg shadow-orange-500/30 hover:bg-orange-600 transition cursor-pointer">
     <span class="flex items-center gap-2 min-w-0">
       <span class="w-2 h-2 rounded-full bg-white live-pulse shrink-0"></span>
       <span class="truncate">🎟️ Active Pass: <strong id="activePillVenue">The Rameshwaram Cafe</strong> (<span id="activePillPos">#2</span>)</span>
@@ -3047,7 +3061,7 @@
   <!-- MODAL: HOW WAIT TIMES WORK (ETA vs RELIABILITY)                            -->
   <!-- ========================================================================= -->
   <div id="waitInfoModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="waitInfoModalTitle">
-    <div class="modal-backdrop fixed inset-0" onclick="closeWaitInfoModal()"></div>
+    <div class="modal-backdrop fixed inset-0" data-action="closeWaitInfoModal"></div>
     <div class="modal-content relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-10">
       <div class="bg-slate-900 text-white p-5 flex items-start justify-between shrink-0">
         <div>
@@ -3056,7 +3070,7 @@
           </span>
           <h3 id="waitInfoModalTitle" class="text-xl font-heading font-bold text-white mt-1">ETA vs Reliability</h3>
         </div>
-        <button type="button" onclick="closeWaitInfoModal()" class="text-slate-400 hover:text-white p-1" aria-label="Close wait info dialog">
+        <button type="button" data-action="closeWaitInfoModal" class="text-slate-400 hover:text-white p-1" aria-label="Close wait info dialog">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -3069,7 +3083,7 @@
           <h4 class="text-sm font-bold text-emerald-900 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> Reliability Score</h4>
           <p class="text-xs text-emerald-900/80 mt-1.5 leading-relaxed">Shows <strong>how consistently</strong> past wait-time estimates at this restaurant matched actual seating times.</p>
         </div>
-        <button onclick="closeWaitInfoModal()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition">Got it</button>
+        <button type="button" data-action="closeWaitInfoModal" class="w-full py-2.5 bg-slate-900 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition">Got it</button>
       </div>
     </div>
   </div>

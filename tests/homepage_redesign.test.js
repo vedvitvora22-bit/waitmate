@@ -91,16 +91,17 @@ async function teardown({ window, dom }) {
 async function main() {
   const tests = [];
 
-  // --- HR-01: All ten landing sections present, in order ---
-  tests.push(check("Homepage renders all ten sections in order", async () => {
+  // --- HR-01: All landing sections present, in order ---
+  tests.push(check("Homepage renders all landing sections in order", async () => {
     const { window, dom } = await loadDom();
     try {
       const d = window.document;
       const ids = [
         'problem','solution','how-it-works','benefits',
-        'built-for','trust','faq','cta'
+        'built-for','trust','faq'
       ];
       // Sections are identified by id where present; hero/footer checked separately.
+      // The promotional CTA section has been removed per the bottom-section removal task.
       const present = ids.map(id => Boolean(d.getElementById(id)));
       assert(present.every(Boolean), `missing sections: ${ids.filter((_, i) => !present[i]).join(',')}`);
       assert(Boolean(d.querySelector('section.hp-hero')), 'hero section present');

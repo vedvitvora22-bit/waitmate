@@ -271,10 +271,14 @@ async function renderUnlockedHostStand(venueId) {
     }
   }
   detectNewHostJoins(venueId);
-  const dirEl = document.getElementById('ownerVenueDirectory');
-  const dashEl = document.getElementById('ownerDashboardContent');
-  if (dirEl) dirEl.classList.add('hidden');
-  if (dashEl) dashEl.classList.remove('hidden');
+  const dirSection = document.getElementById('ownerDirectorySection');
+  const venueBar = document.getElementById('ownerVenueBarSection');
+  const venueStrip = document.getElementById('ownerVenueIdentityStrip');
+  if (dirSection) dirSection.classList.add('hidden');
+  if (venueBar) venueBar.classList.remove('hidden');
+  if (venueStrip) venueStrip.classList.remove('hidden');
+  const liveStrip = document.getElementById('ownerLiveQueueVenueStrip');
+  if (liveStrip) liveStrip.classList.remove('hidden');
   if (typeof populateHostDropdown === 'function') populateHostDropdown();
   if (typeof renderHostDashboard === 'function') renderHostDashboard();
 }
@@ -283,11 +287,18 @@ async function renderUnlockedHostStand(venueId) {
 function showOwnerDirectory() {
   // Leaving the unlocked dashboard (back to directory / switching tabs) must
   // re-lock every venue so the password is required again next time.
+  // No restaurant is auto-selected: currentHostVenueId is reset to null here
+  // and is only (re)populated by an explicit venue selection or a validated
+  // authenticated session.
+  currentHostVenueId = null;
   clearAllHostPasswords();
-  const dirEl = document.getElementById('ownerVenueDirectory');
-  const dashEl = document.getElementById('ownerDashboardContent');
-  if (dirEl) dirEl.classList.remove('hidden');
-  if (dashEl) dashEl.classList.add('hidden');
+  switchOwnerTab('overview');
+  const dirSection = document.getElementById('ownerDirectorySection');
+  const venueBar = document.getElementById('ownerVenueBarSection');
+  const venueStrip = document.getElementById('ownerVenueIdentityStrip');
+  if (dirSection) dirSection.classList.remove('hidden');
+  if (venueBar) venueBar.classList.add('hidden');
+  if (venueStrip) venueStrip.classList.add('hidden');
   renderOwnerDirectory();
 }
 
@@ -298,9 +309,9 @@ function renderOwnerDirectory() {
   // Loading: restaurants still being fetched (initial load) → spinner, never empty.
   if (!restaurantsLoaded && !restaurantsError) {
     grid.innerHTML = `
-      <div class="col-span-full py-16 text-center bg-[#060913]">
-        <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-400"></i>
-        <p class="text-xs text-slate-400">Loading restaurant list…</p>
+      <div class="col-span-full py-16 text-center bg-[#23201C]">
+        <i data-lucide="loader" class="w-8 h-8 animate-spin mx-auto mb-2 text-[#5C7A5A]"></i>
+        <p class="text-xs text-[#8E8676]">Loading restaurant list…</p>
       </div>
     `;
     if (window.lucide) lucide.createIcons();
@@ -314,10 +325,10 @@ function renderOwnerDirectory() {
   const list = allRestaurants;
   if (list.length === 0) {
     grid.innerHTML = `
-      <div class="col-span-full py-16 text-center bg-[#060913]">
-        <i data-lucide="inbox" class="w-12 h-12 text-slate-700 mx-auto mb-3"></i>
-        <h3 class="text-base font-bold text-white">No restaurants yet</h3>
-        <p class="text-xs text-slate-400 mt-1">Register a venue from the Founder center to appear here.</p>
+      <div class="col-span-full py-16 text-center bg-[#23201C]">
+        <i data-lucide="inbox" class="w-12 h-12 text-[#8E8676] mx-auto mb-3"></i>
+        <h3 class="text-base font-bold text-[#F3EFE6]">No restaurants yet</h3>
+        <p class="text-xs text-[#8E8676] mt-1">Register a venue from the Founder center to appear here.</p>
       </div>
     `;
     if (window.lucide) lucide.createIcons();
@@ -328,20 +339,20 @@ function renderOwnerDirectory() {
     return `
       <div class="wm-owner-card overflow-hidden flex flex-col justify-between">
         <div>
-          <div class="h-32 w-full bg-[#0B0B0B] relative overflow-hidden">
-            ${imageFor(r) ? `<img src="${imageFor(r)}" alt="${r.name}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'${escapeHtml(r.name)} placeholder\'>` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#94A3AF]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-10 h-10 mb-2"><span class="text-xl font-bold tracking-tight">${(r.name || 'Venue').charAt(0).toUpperCase()}</span></div>`}
-            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold ${isUnlocked ? 'bg-[#10B981] text-[#0B0B0B]' : 'bg-white/10 text-slate-300 border border-white/20'}">
+          <div class="h-32 w-full bg-[#23201C] relative overflow-hidden">
+            ${imageFor(r) ? `<img src="${imageFor(r)}" alt="${r.name}" class="w-full h-full object-cover">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#8E8676]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-10 h-10 mb-2"><span class="text-xl font-bold tracking-tight">${(r.name || 'Venue').charAt(0).toUpperCase()}</span></div>`}
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold ${isUnlocked ? 'bg-[#5C7A5A] text-[#F3EFE6]' : 'bg-white/10 text-[#C9C2B6] border border-[#F3EFE6]/20'}">
               ${isUnlocked ? 'Unlocked' : 'Password Protected'}
             </span>
           </div>
           <div class="p-4">
-            <h4 class="font-heading font-extrabold text-base text-white">${escapeHtml(r.name)}</h4>
-            <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(r.category)}</p>
-            <p class="text-xs text-slate-400 mt-2">${escapeHtml(r.address)}</p>
+            <h4 class="font-heading font-extrabold text-base text-[#F3EFE6]">${escapeHtml(r.name)}</h4>
+            <p class="text-xs text-[#8E8676] mt-0.5">${escapeHtml(r.category)}</p>
+            <p class="text-xs text-[#8E8676] mt-2">${escapeHtml(r.address)}</p>
           </div>
         </div>
         <div class="px-4 pb-4">
-            <button onclick="openProtectedHostStand('${r.id}')" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--full wm-owner-btn--sm whitespace-nowrap">
+            <button type="button" data-action="openProtectedHostStand" data-action-arg="${r.id}" class="wm-owner-btn wm-owner-btn--primary wm-owner-btn--full wm-owner-btn--sm whitespace-nowrap">
             <span>${isUnlocked ? 'Open Host Stand' : 'Unlock Host Stand'}</span>
           </button>
         </div>
@@ -418,6 +429,7 @@ async function ownerLogout() {
   ownerSessionValid = false;
   ownerSessionChecked = false;
   currentHostVenueId = null;
+  showOwnerDirectory();
 }
 
 async function ensureHostAccess(venueId) {
@@ -469,7 +481,7 @@ let selectedRestaurantId = null;
 let holdRemainingAtArrivalMs = 0;
 let holdResponseArrivalPerfMs = 0;
 
-let currentHostVenueId = 'rest-1';
+let currentHostVenueId = null;
 let currentVenueQrId = null;
 let hostData = null;
 
@@ -1258,6 +1270,270 @@ function closeMobileMenu() {
   nav.style.display = 'none';
 }
 
+// Accessible homepage FAQ accordion: toggles data-open on the item,
+// aria-expanded on the native button (Enter/Space clickable) and the hidden
+// attribute on the panel. Never colour alone for state.
+function toggleHomepageFaq(btn) {
+  const item = btn.closest('.hp-faq-item');
+  if (!item) return;
+  const isOpen = item.getAttribute('data-open') === 'true';
+  const next = !isOpen;
+  item.setAttribute('data-open', String(next));
+  btn.setAttribute('aria-expanded', String(next));
+  const panel = item.querySelector('.hp-faq-panel');
+    if (panel) {
+    if (next) panel.removeAttribute('hidden');
+    else panel.setAttribute('hidden', '');
+  }
+}
+
+// FAQ accordion wiring — attached from the external script because the page
+// CSP (script-src 'self' https:, no 'unsafe-inline') blocks the inline
+// onclick="toggleHomepageFaq(this)" handler attributes on the FAQ buttons,
+// which is why clicking the FAQs did nothing in a real browser.
+// toggleHomepageFaq remains the shared controller; Enter/Space work natively
+// because the FAQ controls are <button type="button"> elements.
+(function () {
+  document.querySelectorAll('.hp-faq-button').forEach(function (btn) {
+    btn.addEventListener('click', function (event) {
+      event.preventDefault();
+      toggleHomepageFaq(btn);
+    });
+  });
+})();
+
+// ---------------------------------------------------------------------------
+// Hero slideshow — interactive above-the-fold brand experience.
+// Manual navigation always works; autoplay pauses on interaction, hover,
+// and page visibility changes. Supports keyboard, touch, and reduced motion.
+// ---------------------------------------------------------------------------
+var hpSlideshow = (function () {
+  var slides = [];
+  var dots = [];
+  var container = null;
+  var slideCount = 0;
+  var current = 0;
+  var timer = null;
+  var interval = 6000;
+  var paused = false;
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var touchStartX = 0;
+  var touchStartTime = 0;
+
+  function refreshElements() {
+    container = document.querySelector('.hp-hero-slideshow');
+    slides = container ? container.querySelectorAll('.hp-slide') : [];
+    dots = document.querySelectorAll('.hp-slide-pagination-dot');
+    slideCount = slides.length;
+  }
+
+  function show(index) {
+    if (slideCount === 0) return;
+    index = ((index % slideCount) + slideCount) % slideCount;
+    if (index === current && slides[current].classList.contains('hp-slide--active')) return;
+
+    slides[current].classList.remove('hp-slide--active');
+    slides[current].setAttribute('aria-hidden', 'true');
+    dots[current].classList.remove('hp-slide-pagination-dot--active');
+    dots[current].removeAttribute('aria-current');
+
+    current = index;
+
+    slides[current].classList.add('hp-slide--active');
+    slides[current].removeAttribute('aria-hidden');
+    dots[current].classList.add('hp-slide-pagination-dot--active');
+    dots[current].setAttribute('aria-current', 'true');
+
+    container.setAttribute('aria-label', 'WaitMate brand story — slide ' + (current + 1));
+  }
+
+  function next() { show(current + 1); resetAutoplay(); }
+  function prev() { show(current - 1); resetAutoplay(); }
+  function goTo(index) { show(Number(index) - 1); resetAutoplay(); }
+
+  function startAutoplay() {
+    if (paused || reduced || slideCount < 2) return;
+    stopAutoplay();
+    timer = setTimeout(next, interval);
+  }
+  function stopAutoplay() { if (timer) { clearTimeout(timer); timer = null; } }
+  function resetAutoplay() { stopAutoplay(); if (!paused && !reduced) startAutoplay(); }
+
+  function bind() {
+    // Manual controls.
+    var prevBtn = document.querySelector('.hp-slide-control--prev');
+    var nextBtn = document.querySelector('.hp-slide-control--next');
+    if (prevBtn) prevBtn.addEventListener('click', function (e) { e.preventDefault(); prev(); });
+    if (nextBtn) nextBtn.addEventListener('click', function (e) { e.preventDefault(); next(); });
+
+    // Pagination dots.
+    dots.forEach(function (dot) {
+      dot.addEventListener('click', function () { goTo(dot.getAttribute('data-slide')); });
+      dot.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(dot.getAttribute('data-slide')); }
+      });
+    });
+
+    // Keyboard navigation.
+    document.addEventListener('keydown', function (e) {
+      if (!container) return;
+      if (e.key === 'ArrowRight') next();
+      else if (e.key === 'ArrowLeft') prev();
+    });
+
+    // Pause on hover over the hero; resume when leaving.
+    container.addEventListener('mouseenter', function () { paused = true; stopAutoplay(); });
+    container.addEventListener('mouseleave', function () { paused = false; resetAutoplay(); });
+
+    // Touch gestures.
+    container.addEventListener('touchstart', function (e) {
+      var t = e.changedTouches[0];
+      touchStartX = t.clientX;
+      touchStartTime = Date.now();
+    }, { passive: true });
+    container.addEventListener('touchend', function (e) {
+      if (touchStartX === 0) return;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - touchStartX;
+      var dt = Date.now() - touchStartTime;
+      if (Math.abs(dx) > 40 && dt < 500) {
+        if (dx < 0) next(); else prev();
+      }
+      touchStartX = 0;
+    }, { passive: true });
+
+    // Pause autoplay when page hidden; resume when visible.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { paused = true; stopAutoplay(); }
+        else { paused = false; resetAutoplay(); }
+      });
+    }
+
+    // Interacting with any manual control pauses autoplay.
+    [].slice.call(document.querySelectorAll('.hp-slide-control, .hp-slide-pagination-dot')).forEach(function (el) {
+      el.addEventListener('focus', function () { paused = true; stopAutoplay(); });
+      el.addEventListener('blur', function () { paused = false; resetAutoplay(); });
+    });
+  }
+
+  // Initialise once DOM is ready (called from switchView / tests).
+  function init() {
+    refreshElements();
+    if (slides.length === 0) return;
+    show(0);
+    bind();
+    if (!reduced) startAutoplay();
+  }
+
+  return { init: init, next: next, prev: prev, goTo: goTo, pause: stopAutoplay, resume: startAutoplay };
+})();
+
+// Initialise slideshow when the landing view is shown.
+var _hpSlideshowStarted = false;
+function startHeroSlideshow() {
+  if (!_hpSlideshowStarted && hpSlideshow && typeof hpSlideshow.init === 'function') {
+    hpSlideshow.init();
+    _hpSlideshowStarted = true;
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Customer destination views: Home (brand), Explore (discovery), Live Queue,
+// My Pass (ticket). Active ticket state lives in module-level
+// activeTicketData / currentTicketId (restored from
+// waitmate_active_ticket / waitmate_ticket_id) and persists across view
+// switches — navigating never drops an in-progress ticket.
+// ---------------------------------------------------------------------------
+
+function renderPassState() {
+  const hasTicket = Boolean(currentTicketId || activeTicketData);
+  const d = activeTicketData || {};
+  const restaurant = (d.restaurant && d.restaurant.name) || d.restaurant_name || 'Partner Venue';
+  const ticketNumber = d.token_number || d.ticket_id || d.ticket_number || currentTicketId || '–';
+  const position = d.position_in_line != null ? `#${d.position_in_line}` : '#–';
+  const eta = d.estimated_remaining_mins != null ? d.estimated_remaining_mins : (d.estimated_wait_mins != null ? d.estimated_wait_mins : '–');
+  const party = d.party_size != null ? d.party_size : '–';
+  const joined = d.joined_time_ist || d.joined_at || '–';
+  const status = (d.status || 'waiting').charAt(0).toUpperCase() + (d.status || 'waiting').slice(1);
+  const statusClass = d.status === 'notified' ? 'wm-cust-status--near' : d.status === 'seated' ? 'wm-cust-status--ready' : d.status === 'delayed' ? 'wm-cust-status--near' : 'wm-cust-status--ready';
+  const address = (d.restaurant && d.restaurant.address) || d.address || '';
+  const guestName = d.customer_name || d.name || 'Guest';
+  const guestPhone = d.phone || '–';
+  const seating = d.seating_pref || 'First available';
+  const specialReqs = d.special_requests || '';
+  const channel = d.channel || 'remote';
+
+  function fill(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
+
+  // ---- Live Queue view ----
+  const qTicket = document.getElementById('queueActiveTicket');
+  const qNone = document.getElementById('queueNoTicket');
+  if (qTicket && qNone) {
+    if (hasTicket) {
+      qNone.classList.add('hidden');
+      qTicket.classList.remove('hidden');
+      fill('queueVenueName', restaurant);
+      fill('queueTicketNumber', `Ticket #${ticketNumber}`);
+      fill('queueStatusBadge', status);
+      fill('queuePosition', position);
+      fill('queueEta', eta === '–' ? '– mins' : `~${eta} mins`);
+      fill('queueParty', party);
+      fill('queueJoined', joined);
+      const sb = document.getElementById('queueStatusBadge');
+      if (sb) { sb.className = `wm-cust-status ${statusClass} text-xs font-bold`; }
+      const ab = document.getElementById('queueArriveBtn');
+      if (ab) ab.classList.toggle('hidden', Boolean(d.has_arrived));
+    } else {
+      qNone.classList.remove('hidden');
+      qTicket.classList.add('hidden');
+    }
+  }
+
+  // ---- My Pass view ----
+  const pTicket = document.getElementById('mypassTicket');
+  const pNone = document.getElementById('mypassNoTicket');
+  if (pTicket && pNone) {
+    if (hasTicket) {
+      pNone.classList.add('hidden');
+      pTicket.classList.remove('hidden');
+      fill('mypassVenueName', restaurant);
+      fill('mypassTicketNumber', `Ticket #${ticketNumber}`);
+      fill('mypassStatusBadge', status);
+      fill('mypassPosition', position);
+      fill('mypassEta', eta === '–' ? '– mins' : `~${eta} mins`);
+      fill('mypassParty', party);
+      fill('mypassChannel', channel);
+      fill('mypassAddress', address || '–');
+      fill('mypassGuestName', guestName);
+      fill('mypassGuestPhone', guestPhone);
+      fill('mypassSeating', seating);
+      const sr = document.getElementById('mypassSpecialReqs');
+      if (sr) { sr.classList.toggle('hidden', !specialReqs); if (!specialReqs) sr.textContent = ''; else sr.textContent = `Special requests: ${specialReqs}`; }
+      const psb = document.getElementById('mypassStatusBadge');
+      if (psb) { psb.className = `wm-cust-status ${statusClass} text-xs font-bold`; }
+      const ab = document.getElementById('mypassArriveBtn');
+      if (ab) ab.classList.toggle('hidden', Boolean(d.has_arrived));
+    } else {
+      pNone.classList.remove('hidden');
+      pTicket.classList.add('hidden');
+    }
+  }
+}
+
+function openExplore() { switchView('customer'); }
+function openLiveQueue() { switchView('queue'); }
+function openHomepage() { switchView('landing'); }
+function openHome() { switchView('landing'); }
+function openMyPass() { switchView('mypass'); }
+
+// Refresh whichever customer pass view is currently visible after a ticket
+// state change (arrive / cancel / leave) so the UI never goes stale.
+function refreshPassViews() {
+  if (currentView === 'queue' || currentView === 'mypass') renderPassState();
+}
+
 function switchView(view) {
   // Route guard: when ?founder=1 is active, never let a background callback
   // (DOMContentLoaded, loadRestaurants, etc.) switch away from the Founder
@@ -1271,7 +1547,9 @@ function switchView(view) {
     customer: document.getElementById('customerView'),
     host: document.getElementById('ownerInterface'),
     founder: document.getElementById('founderInterface'),
-    share: document.getElementById('shareView')
+    share: document.getElementById('shareView'),
+    queue: document.getElementById('queueView'),
+    mypass: document.getElementById('mypassView')
   };
   Object.keys(views).forEach(function (key) {
     var el = views[key];
@@ -1293,9 +1571,16 @@ function switchView(view) {
   if (view === 'customer' && typeof renderRestaurantsGrid === 'function') {
     renderRestaurantsGrid();
     renderCustomerPhonePill();
+    renderPassState();
   }
   if (view === 'landing' && typeof renderHomepageView === 'function') {
     renderHomepageView();
+    renderPassState();
+    startHeroSlideshow();
+  }
+  if ((view === 'queue' || view === 'mypass') && typeof renderPassState === 'function') {
+    renderCustomerPhonePill();
+    renderPassState();
   }
   // Reflect the public view in the URL so direct navigation, refresh and
   // back/forward land on the right page. Owner/Founder/Share views manage
@@ -1304,20 +1589,12 @@ function switchView(view) {
   syncViewUrl(view);
 }
 
-// Navigate to the dedicated customer Live Queue page and record it in the URL.
-function openLiveQueue() {
-  switchView('customer');
-}
-
-// Return to the restaurant discovery homepage and clear the Live Queue URL.
-function openHomepage() {
-  switchView('landing');
-}
-
 // Map a public view to its URL hash.
 function viewHashFor(view) {
-  if (view === 'customer') return LIVE_QUEUE_HASH;
+  if (view === 'customer') return '#explore';
   if (view === 'landing') return '';
+  if (view === 'queue') return LIVE_QUEUE_HASH;
+  if (view === 'mypass') return '#mypass';
   return null;
 }
 
@@ -1344,6 +1621,10 @@ function onViewPopstate() {
     if (currentView === 'host' || currentView === 'founder' || currentView === 'share') return;
     const hash = (window.location.hash || '').toLowerCase();
     if (hash === LIVE_QUEUE_HASH || hash === '#livequeue') {
+      if (currentView !== 'queue') switchView('queue');
+    } else if (hash === '#mypass') {
+      if (currentView !== 'mypass') switchView('mypass');
+    } else if (hash === '#explore') {
       if (currentView !== 'customer') switchView('customer');
     } else {
       if (currentView !== 'landing') switchView('landing');
@@ -1415,18 +1696,32 @@ function closeShareView() {
 // modes; only the icon swaps (Sun = dark active -> switch to light, Moon =
 // light active -> switch to dark).
 // =========================================================================
-const THEME_VIEWS = ['#landingView', '#customerView', '#ownerInterface', '#founderInterface'];
+const THEME_VIEWS = ['#landingView', '#customerView', '#ownerInterface', '#founderInterface', '#queueView', '#mypassView'];
+
+// Every theme toggle button in the product, keyed by the id of its sun/moon icons.
+// Adding a new toggle (owner, founder, ...) here keeps one coherent controller
+// instead of scattered, conflicting theme logic.
+const THEME_TOGGLES = [
+  { btn: 'landingThemeToggle', sun: 'landingThemeIconSun', moon: 'landingThemeIconMoon' },
+  { btn: 'customerThemeToggle', sun: 'customerThemeIconSun', moon: 'customerThemeIconMoon' },
+  { btn: 'ownerThemeToggle', sun: 'ownerThemeIconSun', moon: 'ownerThemeIconMoon' },
+  { btn: 'founderThemeToggle', sun: 'founderThemeIconSun', moon: 'founderThemeIconMoon' },
+  { btn: 'queueThemeToggle', sun: 'queueThemeIconSun', moon: 'queueThemeIconMoon' },
+  { btn: 'mypassThemeToggle', sun: 'mypassThemeIconSun', moon: 'mypassThemeIconMoon' },
+];
+
+function themeToggleButtons() {
+  return THEME_TOGGLES.map(function (t) { return document.getElementById(t.btn); }).filter(Boolean);
+}
 
 function toggleLandingTheme() {
   const html = document.documentElement;
   const body = document.body;
 
-  // Tactile rotate/scale transition on the toggle button(s)
-  [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((btn) => {
-    if (btn) {
-      btn.classList.add('rotate-180', 'scale-95');
-      setTimeout(() => btn.classList.remove('rotate-180', 'scale-95'), 150);
-    }
+  // Tactile rotate/scale transition on every theme toggle button.
+  themeToggleButtons().forEach(function (btn) {
+    btn.classList.add('rotate-180', 'scale-95');
+    setTimeout(function () { btn.classList.remove('rotate-180', 'scale-95'); }, 150);
   });
 
   const isLight = html.getAttribute('data-theme') === 'light';
@@ -1435,64 +1730,126 @@ function toggleLandingTheme() {
   if (nextLight) {
     html.setAttribute('data-theme', 'light');
     body.setAttribute('data-theme', 'light');
-    // Apply white canvas to all view wrappers (CSS !important handles colors)
-    THEME_VIEWS.forEach(sel => {
-      const el = document.querySelector(sel);
+    THEME_VIEWS.forEach(function (sel) {
+      var el = document.querySelector(sel);
       if (el) el.setAttribute('data-theme', 'light');
     });
-    [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((b) => {
-      if (b) { b.title = 'Switch to Dark Mode'; b.setAttribute('aria-label', 'Switch to Dark Mode'); }
-    });
+    setThemeToggleLabel('Switch to Dark Mode');
   } else {
     html.removeAttribute('data-theme');
     body.removeAttribute('data-theme');
-    THEME_VIEWS.forEach(sel => {
-      const el = document.querySelector(sel);
+    THEME_VIEWS.forEach(function (sel) {
+      var el = document.querySelector(sel);
       if (el) el.removeAttribute('data-theme');
     });
-    [document.getElementById('landingThemeToggle'), document.getElementById('customerThemeToggle')].forEach((b) => {
-      if (b) { b.title = 'Switch to Light Mode'; b.setAttribute('aria-label', 'Switch to Light Mode'); }
-    });
+    setThemeToggleLabel('Switch to Light Mode');
   }
 
   try { localStorage.setItem('wm_landing_theme', nextLight ? 'light' : 'dark'); } catch (e) {}
-  syncLandingThemeIcon(nextLight);
+  syncThemeIcons(nextLight);
+  // Persist the resolved theme on any owner/founder element that was mounted
+  // with a stale data-theme attribute so the whole shell stays consistent.
+  syncFounderThemeDataTheme();
 }
 
-function syncLandingThemeIcon(isLight) {
-  const sun = document.getElementById('landingThemeIconSun');
-  const moon = document.getElementById('landingThemeIconMoon');
-  if (!sun || !moon) return;
+function setThemeToggleLabel(label) {
+  themeToggleButtons().forEach(function (btn) {
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  });
+}
 
-  // Button stays solid black with white icons in BOTH modes — only swap
-  // which SVG icon is visible.
-  if (isLight) {
-    sun.classList.add('hidden');
-    moon.classList.remove('hidden');
-  } else {
-    moon.classList.add('hidden');
-    sun.classList.remove('hidden');
-  }
-
-  // Keep the Customer App navbar theme toggle in sync as well.
-  const cSun = document.getElementById('customerThemeIconSun');
-  const cMoon = document.getElementById('customerThemeIconMoon');
-  if (cSun && cMoon) {
+function syncThemeIcons(isLight) {
+  THEME_TOGGLES.forEach(function (t) {
+    var sun = document.getElementById(t.sun);
+    var moon = document.getElementById(t.moon);
+    if (!sun || !moon) return;
     if (isLight) {
-      cSun.classList.add('hidden');
-      cMoon.classList.remove('hidden');
+      sun.classList.add('hidden');
+      moon.classList.remove('hidden');
     } else {
-      cMoon.classList.add('hidden');
-      cSun.classList.remove('hidden');
+      moon.classList.add('hidden');
+      sun.classList.remove('hidden');
     }
-  }
+  });
 }
 
-// Reflect the persisted theme in the toggle icon once the DOM is ready.
+// Reflect the persisted theme in the toggle icons once the DOM is ready.
 (function(){ try {
-  const isLight = document.documentElement.hasAttribute('data-theme') && document.documentElement.getAttribute('data-theme') === 'light';
-  syncLandingThemeIcon(isLight);
+  var isLight = document.documentElement.hasAttribute('data-theme') && document.documentElement.getAttribute('data-theme') === 'light';
+  syncThemeIcons(isLight);
+  setThemeToggleLabel(isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode');
 } catch(e){} })();
+
+// Theme toggle click wiring — attached from the external script because the
+// page CSP (script-src 'self' https:, no 'unsafe-inline') blocks the inline
+// onclick="toggleLandingTheme()" handler attributes on every theme toggle
+// button, which is why the light/dark toggle did nothing in a real browser.
+// toggleLandingTheme remains the single coherent controller (THEME_TOGGLES).
+(function () {
+  THEME_TOGGLES.forEach(function (t) {
+    var btn = document.getElementById(t.btn);
+    if (!btn) return;
+    btn.addEventListener('click', function (event) {
+      event.preventDefault();
+      toggleLandingTheme();
+    });
+  });
+})();
+
+// Customer and restaurant-owner entry navigation (plus the primary nav links)
+// are wired from this external script because the page CSP
+// (script-src 'self' https:, no 'unsafe-inline') blocks the inline
+// onclick="..." handler attributes on those links and buttons — in a real
+// browser those handlers never fire, so the entry buttons did nothing and the
+// visitor was left on the homepage. Inline handlers are kept in the HTML so
+// the page keeps working in test/CSP-free contexts; this listener is the
+// source of truth for real-browser navigation. It opens the existing views
+// directly (customer Explore view, existing owner directory/entry point) with
+// no intermediate landing section, no duplicate screens, and no founder
+// routing changes.
+(function () {
+  var NAV_ACTIONS = {
+    explore: function () { closeMobileMenu(); openExplore(); },
+    livequeue: function () { closeMobileMenu(); openLiveQueue(); },
+    mypass: function () { closeMobileMenu(); openMyPass(); },
+    landing: function () { closeMobileMenu(); openHomepage(); },
+    owner: function () { closeMobileMenu(); openHostStand(); },
+    menu: function () { toggleMobileMenu(); },
+  };
+  document.addEventListener('click', function (event) {
+    var trigger = event.target.closest('[data-nav-action]');
+    if (!trigger) return;
+    var action = NAV_ACTIONS[trigger.getAttribute('data-nav-action')];
+    if (!action) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    action();
+  });
+})();
+
+// Close the mobile navigation menu when clicking outside it (and outside the
+// hamburger button). Runs after the NAV_ACTIONS listener so nav-link and
+// hamburger clicks (which call stopImmediatePropagation) are not double-handled.
+document.addEventListener('click', function (event) {
+  var btn = document.getElementById('hpMobileMenu');
+  var nav = document.getElementById('hpNav');
+  if (!btn || !nav) return;
+  if (btn.getAttribute('aria-expanded') !== 'true') return;
+  if (nav.contains(event.target)) return;
+  if (event.target.closest('#hpMobileMenu')) return;
+  closeMobileMenu();
+});
+
+function syncFounderThemeDataTheme() {
+  var founderEl = document.getElementById('founderInterface') || document.getElementById('founderView');
+  if (!founderEl) return;
+  if (document.documentElement.getAttribute('data-theme') === 'light') {
+    founderEl.setAttribute('data-theme', 'light');
+  } else {
+    founderEl.removeAttribute('data-theme');
+  }
+}
 
 function switchInterface(role) {
   // Route guard: when ?founder=1 is active, never let a background callback
@@ -1556,6 +1913,70 @@ function switchInterface(role) {
   lucide.createIcons();
 }
 
+function switchFounderTab(tab) {
+  const sectionMap = {
+    'overview': 'fndSectionOverview',
+    'restaurants': 'fndSectionRestaurants',
+    'queues': 'fndSectionQueues',
+    'reviews': 'fndSectionReviews',
+    'announcements': 'fndSectionAnnouncements',
+    'export': 'fndSectionExport',
+    'account': 'fndSectionAccount',
+  };
+  const sectionId = sectionMap[tab];
+  // Hide all sections
+  document.querySelectorAll('#fndContent > section').forEach(s => {
+    s.classList.remove('wm-fnd-section--active');
+    s.classList.add('hidden');
+  });
+  // Show active section
+  if (sectionId) {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.classList.remove('hidden');
+      el.classList.add('wm-fnd-section--active');
+    }
+  }
+  // Update nav active states
+  document.querySelectorAll('#fndSidebarNav .wm-fnd-nav-item').forEach(item => {
+    item.classList.remove('wm-fnd-nav-item--active');
+    item.removeAttribute('aria-current');
+  });
+  const activeNav = document.getElementById('fndNav' + tab.charAt(0).toUpperCase() + tab.slice(1));
+  if (activeNav) {
+    activeNav.classList.add('wm-fnd-nav-item--active');
+    activeNav.setAttribute('aria-current', 'page');
+  }
+  // Update page title
+  const titleMap = {
+    'overview': 'Platform Overview',
+    'restaurants': 'Restaurant Network',
+    'queues': 'Queue Oversight',
+    'reviews': 'Reviews & Reliability',
+    'announcements': 'Announcements',
+    'export': 'Network Export',
+    'account': 'Account & Security',
+  };
+  const titleEl = document.getElementById('fndPageTitle');
+  const subEl = document.getElementById('fndPageSubtitle');
+  if (titleEl && titleMap[tab]) titleEl.textContent = titleMap[tab];
+  if (subEl) subEl.textContent = tab === 'overview' ? 'WaitMate network command centre' : 'Manage ' + (titleMap[tab] || tab).toLowerCase();
+
+  // Load data when switching to queues
+  if (tab === 'queues') {
+    founderSetQueueView(founderQueueView || 'active');
+  }
+  lucide.createIcons();
+}
+
+// Toggle founder sidebar on mobile/tablet
+function toggleFounderSidebar() {
+  const sidebar = document.getElementById('fndSidebar');
+  if (sidebar) {
+    sidebar.classList.toggle('wm-fnd-sidebar--open');
+  }
+}
+
 function enterFounderView() {
   ['roleGateway','gatewayOverlay','landingGateway'].forEach(function (id) { var el = document.getElementById(id); if (el) el.classList.add('hidden'); });
   if (!document.getElementById('founderInterface') && founderInterfaceTemplate) {
@@ -1566,7 +1987,7 @@ function enterFounderView() {
   if (founderEl) {
     founderEl.classList.remove('hidden');
     founderEl.style.display = 'block';
-    if (document.documentElement.getAttribute('data-theme') === 'light') founderEl.setAttribute('data-theme', 'light');
+    syncFounderThemeDataTheme();
   }
   var tabFounder = document.getElementById('tabFounder');
   if (tabFounder) {
@@ -1578,19 +1999,98 @@ function enterFounderView() {
 }
 
 // Switch Owner sub-tabs between Host Stand and New Restaurant Registration
- function switchOwnerTab(tab) {
+function switchOwnerTab(tab) {
   // Restaurant creation is restricted to the Founder. Public calls to 'register' are blocked.
   if (tab === 'register') {
     showToast('Only the Founder can add new restaurants.', 'error');
-    tab = 'host';
+    tab = 'overview';
   }
-  const hostSub = document.getElementById('ownerSubTabHost');
-  const tabHost = document.getElementById('ownerTabHost');
+  // Map tab IDs to section IDs
+  const sectionMap = {
+    'overview': 'ownerSectionOverview',
+    'livequeue': 'ownerSectionLiveQueue',
+    'walkin': 'ownerSectionWalkin',
+    'announcements': 'ownerSectionAnnouncements',
+    'waittime': 'ownerSectionWaitTime',
+    'qr': 'ownerSectionQR',
+    'settings': 'ownerSectionSettings',
+    'account': 'ownerSectionAccount',
+    'host': 'ownerSectionLiveQueue',
+  };
+  const sectionId = sectionMap[tab];
+  // Hide all sections
+  document.querySelectorAll('#ownerContent > section').forEach(s => {
+    s.classList.remove('wm-owner-section--active');
+    s.classList.add('hidden');
+  });
+  // Show active section
+  if (sectionId) {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.classList.remove('hidden');
+      el.classList.add('wm-owner-section--active');
+    }
+  }
+  // Update nav active states
+  document.querySelectorAll('#ownerSidebarNav .wm-owner-nav-item').forEach(item => {
+    item.classList.remove('wm-owner-nav-item--active');
+    item.removeAttribute('aria-current');
+  });
+  // Tab-to-nav-ID mapping (HTML uses camelCase IDs)
+  const navIdMap = {
+    'overview': 'ownerNavOverview',
+    'livequeue': 'ownerNavLiveQueue',
+    'walkin': 'ownerNavWalkin',
+    'announcements': 'ownerNavAnnouncements',
+    'waittime': 'ownerNavWaitTime',
+    'qr': 'ownerNavQr',
+    'settings': 'ownerNavSettings',
+    'account': 'ownerNavAccount',
+    'host': 'ownerNavLiveQueue',
+  };
+  const activeNav = document.getElementById(navIdMap[tab]);
+  if (activeNav) {
+    activeNav.classList.add('wm-owner-nav-item--active');
+    activeNav.setAttribute('aria-current', 'page');
+  }
+  // Update page title
+  const titleMap = {
+    'overview': 'Overview',
+    'livequeue': 'Live Queue',
+    'walkin': 'Walk-in Management',
+    'announcements': 'Announcements',
+    'waittime': 'Wait Time Controls',
+    'qr': 'QR Materials',
+    'settings': 'Restaurant Settings',
+    'account': 'Account & Security',
+    'host': 'Live Queue',
+  };
+  const titleEl = document.getElementById('ownerPageTitle');
+  const subEl = document.getElementById('ownerPageSubtitle');
+  if (titleEl && titleMap[tab]) titleEl.textContent = titleMap[tab];
+  if (subEl) subEl.textContent = tab === 'overview' ? 'Restaurant operations dashboard' : 'Manage ' + (titleMap[tab] || tab).toLowerCase();
 
-  if (hostSub) hostSub.classList.remove('hidden');
-  if (tabHost) tabHost.className = "wm-owner-btn wm-owner-btn--primary wm-owner-btn--sm flex items-center gap-2 whitespace-nowrap";
-  showOwnerDirectory();
+  // Only render the unlocked host stand when a venue has been explicitly
+  // selected AND a valid, restaurant-scoped session exists for it.
+  // showOwnerDirectory() resets currentHostVenueId to null, so no venue is
+  // auto-selected and no host stand auto-renders before authentication.
+  if (
+    currentHostVenueId &&
+    ownerSessionValid &&
+    ownerSessionRestaurantId === currentHostVenueId &&
+    (tab === 'livequeue' || tab === 'host' || tab === 'overview')
+  ) {
+    renderUnlockedHostStand(currentHostVenueId);
+  }
   lucide.createIcons();
+}
+
+// Toggle owner sidebar on mobile/tablet
+function toggleOwnerSidebar() {
+  const sidebar = document.getElementById('ownerSidebar');
+  if (sidebar) {
+    sidebar.classList.toggle('wm-owner-sidebar--open');
+  }
 }
 
 // Quick Photo Presets for Onboarding Form
@@ -1826,10 +2326,35 @@ async function loadFounderDashboard() {
   const activeParties = activeQueues.length;
   const totalRestaurants = venues.length;
   const totalCities = [...new Set(venues.map(r => r.city || 'Mumbai'))].length;
-  const reliabilityScores = venues.map(r => Number((r.reliability || {}).score || 92)).filter(Number.isFinite);
+  const reliabilityScores = venues
+    .map(r => r.reliability && r.reliability.score !== null && r.reliability.score !== undefined ? Number(r.reliability.score) : null)
+    .filter(s => s !== null && Number.isFinite(s));
   const platformAvgReliability = reliabilityScores.length
     ? Math.round(reliabilityScores.reduce((a, b) => a + b, 0) / reliabilityScores.length)
-    : 92;
+    : null;
+
+  // Render a venue's reliability for display. Absent/null reliability shows
+  // "New" / "—" — never a fabricated score or "null%".
+  function reliabilityDisplay(rel) {
+    const has = Boolean(rel) && rel.score !== null && rel.score !== undefined;
+    const score = has ? Math.max(0, Math.min(100, Number(rel.score || 0))) : null;
+    const grade = (rel && rel.grade) || null;
+    const verdict = (rel && rel.verdict) || "New";
+    const avg = (rel && rel.avg_variance_mins !== null && rel.avg_variance_mins !== undefined) ? Number(rel.avg_variance_mins) : null;
+    const onTime = (rel && rel.on_time_pct !== null && rel.on_time_pct !== undefined) ? Number(rel.on_time_pct) : null;
+    const early = (rel && rel.early_pct !== null && rel.early_pct !== undefined) ? Number(rel.early_pct) : null;
+    const slight = (rel && rel.slight_late_pct !== null && rel.slight_late_pct !== undefined) ? Number(rel.slight_late_pct) : null;
+    const severe = (rel && rel.severe_late_pct !== null && rel.severe_late_pct !== undefined) ? Number(rel.severe_late_pct) : null;
+    return {
+      score, grade, verdict, avg, onTime, early, slight, severe,
+      scoreText: has ? `${score}%` : "New",
+      gradeText: grade ? `Grade ${grade}` : "—",
+      tierClass: has ? (score >= 85 ? "wm-fnd-grade--a" : score >= 75 ? "wm-fnd-grade--b" : "wm-fnd-grade--c") : "wm-fnd-grade--new",
+      tierColor: has ? (score >= 85 ? "text-emerald-700" : score >= 75 ? "text-amber-700" : "text-rose-700") : "text-slate-400",
+      varianceText: avg != null ? `± ${avg}m variance` : "— variance",
+      pctText: (v) => v != null ? `${v}%` : "—"
+    };
+  }
   // Seated totals come from the analytics summary when available (it scans all
   // historical queue_entries), otherwise fall back to counting seated entries in
   // the live queue cache so the metric is never hardcoded to zero.
@@ -1901,7 +2426,7 @@ function renderFounderData(data) {
   setFounderText('fndWaitingDiners', sum.active_diners_in_queue || 0);
   setFounderText('fndWaitingParties', `${sum.active_parties_in_queue || 0} parties in queues`);
   setFounderText('fndSeatedDiners', `${sum.total_seated_diners || 0}`);
-  setFounderText('fndAvgReliability', `${sum.platform_avg_reliability || 92}%`);
+  setFounderText('fndAvgReliability', sum.platform_avg_reliability != null ? `${sum.platform_avg_reliability}%` : "New");
   const walkawaySaved = Math.min(98, sum.total_seated_diners || 0);
   setFounderText('fndWalkawaySaved', `${walkawaySaved}% Walkaway Saved`);
 
@@ -1914,7 +2439,7 @@ function renderFounderData(data) {
     if (venues.length > 0) {
       restTbody.innerHTML = venues.map(r => {
         const stats = r.live_stats || { queue_count: 0, estimated_wait_mins: 0, is_queue_open: true, total_waiting_people: 0 };
-        const rel = r.reliability || { score: 95, grade: 'A+', avg_variance_mins: 1.5 };
+        const rel = reliabilityDisplay(r.reliability);
         const isOpen = Boolean(stats.is_queue_open);
         const id = r.id;
         const nameJs = jsEscape(r.name);
@@ -1939,46 +2464,46 @@ function renderFounderData(data) {
             </td>
             <td class="py-3 px-4">
               <div class="flex items-center gap-1.5">
-                <span class="font-black ${rel.score >= 85 ? 'text-emerald-700' : rel.score >= 75 ? 'text-amber-700' : 'text-rose-700'}">${rel.score}%</span>
-                <span class="wm-fnd-grade ${rel.score >= 85 ? 'wm-fnd-grade--a' : rel.score >= 75 ? 'wm-fnd-grade--b' : 'wm-fnd-grade--c'}">Grade ${rel.grade}</span>
+                <span class="font-black ${rel.tierColor}">${rel.scoreText}</span>
+                <span class="wm-fnd-grade ${rel.tierClass}">${rel.gradeText}</span>
               </div>
-              <div class="text-xs text-slate-600">± ${rel.avg_variance_mins || 1.5}m variance</div>
+              <div class="text-xs text-slate-600">${rel.varianceText}</div>
             </td>
             <td class="py-3 px-4 text-right">
               <div class="flex items-center justify-end gap-1.5 flex-wrap">
-                <button onclick="founderToggleQueue('${id}')" class="px-2.5 py-1 rounded text-xs font-bold transition ${isOpen ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'}">
+                <button type="button" data-action="founderToggleQueue" data-action-arg="${id}" class="px-2.5 py-1 rounded text-xs font-bold transition ${isOpen ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'}">
                   ${isOpen ? 'Pause Queue' : 'Open Queue'}
                 </button>
-                <button onclick="founderOpenHostStand('${id}')" class="px-2.5 py-1 rounded text-xs font-bold transition bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-1">
+                <button type="button" data-action="founderOpenHostStand" data-action-arg="${id}" class="px-2.5 py-1 rounded text-xs font-bold transition bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-1">
                   <i data-lucide="login" class="w-3 h-3"></i> Host Stand
                 </button>
-                <button onclick="openFounderEditRestaurantModal('${id}')" class="px-2.5 py-1 rounded text-xs font-bold transition bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 flex items-center gap-1">
+                <button type="button" data-action="openFounderEditRestaurantModal" data-action-arg="${id}" class="px-2.5 py-1 rounded text-xs font-bold transition bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 flex items-center gap-1">
                   <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
                 </button>
-                <button onclick="openVenueQrModal('${id}')" class="px-2.5 py-1 rounded text-xs font-bold transition bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-1">
+                <button type="button" data-action="openVenueQrModal" data-action-arg="${id}" class="px-2.5 py-1 rounded text-xs font-bold transition bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-1">
                   <i data-lucide="qr-code" class="w-3 h-3"></i> <span>Generate QR Code</span>
                 </button>
-                <button onclick="openFounderResetPasswordModal('${id}')" class="px-2.5 py-1 rounded text-xs font-bold transition bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-1">
+                <button type="button" data-action="openFounderResetPasswordModal" data-action-arg="${id}" class="px-2.5 py-1 rounded text-xs font-bold transition bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-1">
                   <i data-lucide="key" class="w-3 h-3"></i> Reset Pwd
                 </button>
-                <button onclick="founderClearVenueQueue('${id}', '${nameJs}')" class="px-2.5 py-1 rounded text-xs font-bold transition bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 flex items-center gap-1">
+                <button type="button" data-action="founderClearVenueQueue" data-action-arg="${id}" data-action-arg2="${nameJs}" class="px-2.5 py-1 rounded text-xs font-bold transition bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 flex items-center gap-1">
                   <i data-lucide="trash-2" class="w-3 h-3"></i> Clear Queue
                 </button>
-                <button onclick="founderDeleteRestaurant('${id}', '${nameJs}')" class="px-2.5 py-1 rounded text-xs font-bold transition bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 flex items-center gap-1">
+                <button type="button" data-action="founderDeleteRestaurant" data-action-arg="${id}" data-action-arg2="${nameJs}" class="px-2.5 py-1 rounded text-xs font-bold transition bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 flex items-center gap-1">
                   <i data-lucide="trash-2" class="w-3 h-3"></i> Remove
                 </button>
               </div>
               <div class="flex items-center justify-end gap-1.5 mt-1 flex-wrap">
                 <input type="number" id="fnd-wait-${id}" min="0" max="180" placeholder="Wait" class="w-16 sm:w-full min-w-0 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-orange-500 focus:outline-none">
-                <button onclick="founderSetManualWait('${id}')" class="px-2 py-1 bg-orange-50 text-orange-700 rounded text-xs font-bold hover:bg-orange-100 border border-orange-200 transition">Set Wait</button>
+                <button type="button" data-action="founderSetManualWait" data-action-arg="${id}" class="px-2 py-1 bg-orange-50 text-orange-700 rounded text-xs font-bold hover:bg-orange-100 border border-orange-200 transition">Set Wait</button>
                 <input type="number" id="fnd-score-${id}" min="0" max="100" placeholder="Score" class="w-14 sm:w-full min-w-0 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none">
-                <button onclick="founderSetReliability('${id}')" class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded text-xs font-bold hover:bg-emerald-100 border border-emerald-200 transition">Set Score</button>
-                <button onclick="founderRecalculateReliability('${id}')" class="px-2 py-1 bg-slate-50 text-slate-600 rounded text-xs font-bold hover:bg-slate-100 border border-slate-200 transition">Recalc</button>
+                <button type="button" data-action="founderSetReliability" data-action-arg="${id}" class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded text-xs font-bold hover:bg-emerald-100 border border-emerald-200 transition">Set Score</button>
+                <button type="button" data-action="founderRecalculateReliability" data-action-arg="${id}" class="px-2 py-1 bg-slate-50 text-slate-600 rounded text-xs font-bold hover:bg-slate-100 border border-slate-200 transition">Recalc</button>
               </div>
               <div class="flex items-center justify-end gap-1.5 mt-1 flex-wrap">
                 <input type="text" id="fnd-ann-${id}" placeholder="Announcement" class="w-32 sm:w-full min-w-0 px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none">
-                <button onclick="founderSetAnnouncement('${id}')" class="px-2 py-1 bg-amber-50 text-amber-700 rounded text-xs font-bold hover:bg-amber-100 border border-amber-200 transition">Publish</button>
-                <button onclick="founderSetAnnouncement('${id}', '')" class="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs hover:bg-slate-200 border border-slate-200 transition">Clear</button>
+                <button type="button" data-action="founderSetAnnouncement" data-action-arg="${id}" class="px-2 py-1 bg-amber-50 text-amber-700 rounded text-xs font-bold hover:bg-amber-100 border border-amber-200 transition">Publish</button>
+                <button type="button" data-action="founderSetAnnouncement" data-action-arg="${id}" data-action-arg2="" class="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs hover:bg-slate-200 border border-slate-200 transition">Clear</button>
               </div>
             </td>
           </tr>
@@ -2034,22 +2559,22 @@ function renderFounderData(data) {
             <td class="py-2.5 px-4 text-right">
               <div class="flex items-center justify-end gap-1.5 flex-wrap">
                 ${q.status !== 'notified' && q.status !== 'seated' && q.status !== 'no_show' && q.status !== 'cancelled' ? `
-                  <button onclick="founderQueueAction('${id}', 'notify')" class="px-2 py-1 bg-orange-500 hover:bg-orange-600 text-white rounded text-xs font-bold transition shadow-xs flex items-center gap-1">
+                  <button type="button" data-action="founderQueueAction" data-action-arg="${id}" data-action-arg2="notify" class="px-2 py-1 bg-orange-500 hover:bg-orange-600 text-white rounded text-xs font-bold transition shadow-xs flex items-center gap-1">
                     <i data-lucide="bell" class="w-2.5 h-2.5"></i> Notify
                   </button>
                 ` : ''}
                 ${q.status !== 'seated' && q.status !== 'no_show' && q.status !== 'cancelled' ? `
-                  <button onclick="founderQueueAction('${id}', 'seat')" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold transition shadow-xs flex items-center gap-1">
+                  <button type="button" data-action="founderQueueAction" data-action-arg="${id}" data-action-arg2="seat" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold transition shadow-xs flex items-center gap-1">
                     <i data-lucide="check" class="w-2.5 h-2.5"></i> Seat
                   </button>
                 ` : ''}
-                <button onclick="founderQueueAction('${id}', 'remove')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-bold transition flex items-center gap-1" title="Mark no-show / remove">
+                <button type="button" data-action="founderQueueAction" data-action-arg="${id}" data-action-arg2="remove" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-bold transition flex items-center gap-1" title="Mark no-show / remove">
                   <i data-lucide="user-x" class="w-2.5 h-2.5"></i> Remove
                 </button>
-                <button onclick="founderEditPartySize('${id}')" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-bold hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1">
+                <button type="button" data-action="founderEditPartySize" data-action-arg="${id}" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-bold hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1">
                   <i data-lucide="edit-3" class="w-2.5 h-2.5"></i> Size
                 </button>
-                <button onclick="founderReorderTicket('${id}', '${jsEscape(q.restaurant_id || '')}')" class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded text-xs font-bold hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1" title="Move to a new position in line">
+                <button type="button" data-action="founderReorderTicket" data-action-arg="${id}" data-action-arg2="${jsEscape(q.restaurant_id || '')}" class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded text-xs font-bold hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1" title="Move to a new position in line">
                   <i data-lucide="arrows-up-down" class="w-2.5 h-2.5"></i> Order
                 </button>
               </div>
@@ -2097,10 +2622,10 @@ ${reviews.map(rev => {
                   <td class="py-2 px-2 text-slate-600 italic max-w-[34px] overflow-hidden text-overflow-ellipsis whitespace-nowrap" title="${escapeHtml(rev.review_comment || rev.comment || '')}">${escapeHtml(rev.review_comment || rev.comment || '—')}</td>
                   <td class="py-2 px-2 text-center text-slate-500">${escapeHtml(ts)}</td>
                   <td class="py-2 px-2 text-right">
-                    <button onclick="founderDeleteReview('${id}', '${jsEscape(rev.restaurant_id || '')}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded text-xs font-bold hover:bg-rose-100 border border-rose-200 flex items-center justify-center gap-1">
+                    <button type="button" data-action="founderDeleteReview" data-action-arg="${id}" data-action-arg2="${jsEscape(rev.restaurant_id || '')}" class="px-2 py-1 bg-rose-50 text-rose-700 rounded text-xs font-bold hover:bg-rose-100 border border-rose-200 flex items-center justify-center gap-1">
                       <i data-lucide="trash-2" class="w-2.5 h-2.5"></i> Delete
                     </button>
-                    <button onclick="founderEditReview('${id}', '${jsEscape(rev.restaurant_id || '')}')" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-bold hover:bg-blue-100 border border-blue-200 flex items-center justify-center gap-1">
+                    <button type="button" data-action="founderEditReview" data-action-arg="${id}" data-action-arg2="${jsEscape(rev.restaurant_id || '')}" class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-bold hover:bg-blue-100 border border-blue-200 flex items-center justify-center gap-1">
                       <i data-lucide="edit-3" class="w-2.5 h-2.5"></i> Edit
                     </button>
                   </td>
@@ -2311,7 +2836,7 @@ function renderListError(containerId, msg, onRetry) {
   LIST_STATE[containerId] = { state: 'error', loaded: true };
   const retryHtml = typeof onRetry === 'function'
     ? `<button class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" aria-label="Retry">Retry</button>`
-    : `<button onclick="${onRetry || 'loadRestaurants()'}" class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">Retry</button>`;
+    : `<button type="button" data-action="${onRetry || 'loadRestaurants'}" class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">Retry</button>`;
   setListHtml(containerId, `
     <div class="col-span-full py-16 text-center bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white/10 p-8">
       <i data-lucide="wifi-off" class="w-12 h-12 text-rose-400 mx-auto mb-3"></i>
@@ -2562,7 +3087,7 @@ function renderRestaurantsGrid() {
         </div>
         <h3 class="wm-cust-empty-title">No restaurants match your filters in ${currentCity === 'all' ? 'Mumbai' : currentCity}</h3>
         <p class="wm-cust-empty-desc">Try clearing your search filters or selecting another neighborhood.</p>
-        <button onclick="resetFilters()" class="wm-cust-btn wm-cust-btn--secondary wm-cust-btn--full sm:w-auto">Reset Filters</button>
+        <button type="button" data-action="resetFilters" class="wm-cust-btn wm-cust-btn--secondary wm-cust-btn--full sm:w-auto">Reset Filters</button>
       </div>
     `;
     lucide.createIcons();
@@ -2571,7 +3096,7 @@ function renderRestaurantsGrid() {
 
   container.innerHTML = filtered.map(r => {
     const isTruck = r.type === 'food_truck';
-    const rel = r.reliability || { score: 95, grade: 'A', avg_variance_mins: 1.5 };
+    const rel = reliabilityDisplay(r.reliability);
     const stats = r.live_stats || { queue_count: 0, total_waiting_people: 0, is_queue_open: true };
 
     // Live Peak Rush Crowd Indicator
@@ -2595,7 +3120,10 @@ function renderRestaurantsGrid() {
     // Reliability Badge styling
     let scoreIcon = "award";
     let scoreBadgeClass = "wm-cust-status--ready";
-    if (rel.score < 80) {
+    if (rel.score === null) {
+      scoreBadgeClass = "wm-cust-status--new";
+      scoreIcon = "help-circle";
+    } else if (rel.score < 80) {
       scoreBadgeClass = "wm-cust-status--expired";
       scoreIcon = "alert-circle";
     } else if (rel.score < 90) {
@@ -2608,11 +3136,11 @@ function renderRestaurantsGrid() {
     const initial = (r.name || 'Venue').charAt(0).toUpperCase();
 
     return `
-      <article class="wm-cust-card wm-cust-card--elevated group" onclick="event.stopPropagation(); openJoinModal('${r.id}', 'remote')">
+      <article class="wm-cust-card wm-cust-card--elevated group" data-action="openRestaurantDetail" data-action-arg="${r.id}" data-action-stop="1">
         
         <!-- Image Header -->
         <div class="wm-cust-card-media">
-          ${imageFor(r) ? `<img src="${imageFor(r)}" alt="Cover photo of ${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" fetchpriority="low" onerror="this.onerror=null; this.src=\'/images/restaurant-placeholder.svg\'; this.alt=\'Cover photo of ${r.name} (placeholder)\'" width="100%" height="176">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#6B7280]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-14 h-14 mb-2" loading="lazy" decoding="async" fetchpriority="low"><span class="text-2xl font-bold tracking-tight">${initial}</span></div>`}
+          ${imageFor(r) ? `<img src="${imageFor(r)}" alt="Cover photo of ${r.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" fetchpriority="low" width="100%" height="176">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#6B7280]"><img src="/images/restaurant-placeholder.svg" alt="${r.name} cover placeholder" class="w-14 h-14 mb-2" loading="lazy" decoding="async" fetchpriority="low"><span class="text-2xl font-bold tracking-tight">${initial}</span></div>`}
           
           <!-- Gradient overlay -->
           <div class="absolute inset-0 bg-gradient-to-t from-white/60 via-transparent to-black/10"></div>
@@ -2631,7 +3159,7 @@ function renderRestaurantsGrid() {
           </div>
 
           <!-- Favorite / Bookmark Heart (top-left of cover image, opposite Reliability Score pill) -->
-          <button onclick="toggleFavorite('${r.id}', this)" class="favorite-btn absolute top-3 left-3 w-9 h-9 rounded-full bg-white/80 flex items-center justify-center text-[#0B0B0B] shadow-sm border border-[#E5E7EB] transition-transform active:scale-90 hover:bg-white z-20" aria-label="${isFavorite(r.id) ? 'Remove from Favorites' : 'Add to Favorites'}" title="${isFavorite(r.id) ? 'Saved ♥' : 'Save to Favorites'}" id="fav-btn-${r.id}">
+          <button type="button" data-action="toggleFavorite" data-action-arg="${r.id}" class="favorite-btn absolute top-3 left-3 w-9 h-9 rounded-full bg-white/80 flex items-center justify-center text-[#0B0B0B] shadow-sm border border-[#E5E7EB] transition-transform active:scale-90 hover:bg-white z-20" aria-label="${isFavorite(r.id) ? 'Remove from Favorites' : 'Add to Favorites'}" title="${isFavorite(r.id) ? 'Saved ♥' : 'Save to Favorites'}" id="fav-btn-${r.id}">
             <span id="heart-icon-${r.id}" class="text-2xl leading-none ${isFavorite(r.id) ? 'text-[#C6F432]' : 'text-[#9CA3AF]'}">${isFavorite(r.id) ? '♥' : '♡'}</span>
           </button>
 
@@ -2651,7 +3179,7 @@ function renderRestaurantsGrid() {
           </p>
 
           <div class="flex items-center justify-end pt-1">
-            <button onclick="openWaitInfoModal()" class="text-xs font-bold text-[#6B7280] hover:text-[#0B0B0B] flex items-center gap-1 transition" aria-label="How wait times work">
+            <button type="button" data-action="openWaitInfoModal" class="text-xs font-bold text-[#6B7280] hover:text-[#0B0B0B] flex items-center gap-1 transition" aria-label="How wait times work">
               <i data-lucide="info" class="w-3.5 h-3.5 text-[#6B7280]"></i> How wait times work
             </button>
           </div>
@@ -2672,17 +3200,17 @@ function renderRestaurantsGrid() {
             </div>
 
             <!-- Reliability Score Card -->
-            <div class="rounded-xl p-3 border border-[#E5E7EB] bg-[#F9FAFB] flex flex-col justify-center cursor-pointer hover:opacity-90 transition min-w-0" onclick="openReliabilityModal('${r.id}')" title="Click to view full reliability breakdown">
+            <div class="rounded-xl p-3 border border-[#E5E7EB] bg-[#F9FAFB] flex flex-col justify-center cursor-pointer hover:opacity-90 transition min-w-0" data-action="openReliabilityModal" data-action-arg="${r.id}" title="Click to view full reliability breakdown">
               <div class="flex items-center justify-between gap-1.5 min-w-0">
                 <span class="wm-cust-metric-label flex items-center gap-1 min-w-0 truncate">
                   <i data-lucide="${scoreIcon}" class="w-3 h-3 shrink-0 text-[#6B7280]"></i>
                   <span class="truncate">Reliability</span>
                 </span>
-                <span class="text-xs sm:text-xs font-black underline whitespace-nowrap shrink-0 cursor-pointer hover:opacity-70 transition" onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" title="View full reliability breakdown">Details &rarr;</span>
+                <span class="text-xs sm:text-xs font-black underline whitespace-nowrap shrink-0 cursor-pointer hover:opacity-70 transition" data-action="openReliabilityModal" data-action-arg="${r.id}" data-action-stop="1" title="View full reliability breakdown">Details &rarr;</span>
               </div>
               <div class="flex items-baseline gap-1.5 mt-0.5">
-                <span class="wm-cust-metric-value">${rel.score}%</span>
-                <span class="text-xs font-bold text-[#6B7280]">Grade ${rel.grade}</span>
+                <span class="wm-cust-metric-value">${rel.scoreText}</span>
+                <span class="text-xs font-bold text-[#6B7280]">${rel.gradeText}</span>
               </div>
               <span class="text-xs text-[#6B7280]">
                 ± ${rel.avg_variance_mins}m avg variance
@@ -2711,17 +3239,17 @@ function renderRestaurantsGrid() {
           <!-- Bottom Action Buttons -->
           <div class="space-y-2 pt-1">
             ${isCurrentInQueue ? `
-              <button onclick="openTicketModal()" class="wm-btn wm-btn--primary-on-light w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+              <button type="button" data-action="openTicketModal" class="wm-btn wm-btn--primary-on-light w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                 <i data-lucide="ticket" class="w-4 h-4"></i>
                 <span>View Live Pass</span>
               </button>
             ` : stats.is_queue_open ? `
               <div class="grid grid-cols-2 gap-2">
-                <button onclick="openJoinModal('${r.id}', 'remote')" class="wm-btn wm-btn--primary-on-light py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                <button type="button" data-action="openJoinModal" data-action-arg="${r.id}" data-action-arg2="remote" class="wm-btn wm-btn--primary-on-light py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                   <i data-lucide="smartphone" class="w-3 h-3"></i>
                   <span>Join queue</span>
                 </button>
-                <button onclick="openJoinModal('${r.id}', 'walk_in')" class="wm-btn wm-btn--secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                <button type="button" data-action="openJoinModal" data-action-arg="${r.id}" data-action-arg2="walk_in" class="wm-btn wm-btn--secondary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
                   <i data-lucide="map-pin" class="w-3 h-3"></i>
                   <span>I'm here now</span>
                 </button>
@@ -2732,7 +3260,7 @@ function renderRestaurantsGrid() {
               </button>
             `}
 
-            <button onclick="event.stopPropagation(); openReliabilityModal('${r.id}')" class="wm-btn wm-btn--secondary py-1.5 text-[#6B7280] hover:text-[#0B0B0B] text-xs font-semibold flex items-center justify-center gap-1">
+            <button type="button" data-action="openReliabilityModal" data-action-arg="${r.id}" data-action-stop="1" class="wm-btn wm-btn--secondary py-1.5 text-[#6B7280] hover:text-[#0B0B0B] text-xs font-semibold flex items-center justify-center gap-1">
               <i data-lucide="bar-chart-2" class="w-3 h-3 text-[#6B7280]"></i>
               <span>Reliability</span>
             </button>
@@ -2758,7 +3286,7 @@ function renderRestaurantsError() {
       <i data-lucide="wifi-off" class="w-12 h-12 text-rose-400 mx-auto mb-3"></i>
       <h3 class="text-base font-bold text-[#BE123C]">Can't connect — Retry</h3>
       <p class="text-xs text-slate-400 mt-1">The live restaurant list couldn't be loaded. Check your connection and try again.</p>
-      <button onclick="loadRestaurants()" class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">
+      <button type="button" data-action="loadRestaurants" class="mt-4 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">
         Retry
       </button>
     </div>
@@ -2907,6 +3435,148 @@ function closeJoinModal() {
   } catch {}
 }
 
+// =========================================================================
+// Restaurant Detail Modal (Phase 2)
+// Full venue info with queue join CTA. Cards open this detail view first;
+// the join modal is reachable from within it.
+// =========================================================================
+
+let detailVenueId = null;
+
+function openRestaurantDetail(venueId) {
+  const r = allRestaurants.find(x => x.id === venueId);
+  if (!r) return;
+  detailVenueId = venueId;
+  wmPreModalFocus = document.activeElement || null;
+
+  const stats = r.live_stats || { queue_count: 0, total_waiting_people: 0, is_queue_open: true };
+  const rel = r.reliability || { score: null, grade: null, avg_variance_mins: null };
+  const wait = stats.estimated_wait_mins;
+  const isOpen = stats.is_queue_open !== false;
+
+  // Cover image
+  const imgEl = document.getElementById('restaurantDetailImage');
+  const imgUrl = imageFor(r);
+  if (imgEl) {
+    imgEl.src = imgUrl || '/images/restaurant-placeholder.svg';
+    imgEl.alt = 'Cover photo of ' + escapeHtml(r.name);
+  }
+
+  // Eyebrow / city
+  const cityEl = document.getElementById('restaurantDetailCity');
+  if (cityEl) cityEl.textContent = r.city || 'Mumbai';
+
+  // Name
+  const nameEl = document.getElementById('restaurantDetailName');
+  if (nameEl) nameEl.textContent = r.name;
+
+  // Category + location
+  const catEl = document.getElementById('restaurantDetailCategory');
+  if (catEl) catEl.textContent = (r.category || '') + ' · ' + (r.city || 'Mumbai');
+
+  // Description
+  const descEl = document.getElementById('restaurantDetailDescription');
+  if (descEl) descEl.textContent = r.description || '';
+
+  // Status badge
+  const statusEl = document.getElementById('restaurantDetailStatusBadge');
+  if (statusEl) {
+    if (isOpen) {
+      statusEl.className = 'wm-cust-status wm-cust-status--open text-xs font-bold px-3 py-1.5';
+      statusEl.textContent = 'Queue Open';
+    } else {
+      statusEl.className = 'wm-cust-status wm-cust-status--closed text-xs font-bold px-3 py-1.5';
+      statusEl.textContent = 'Queue Closed';
+    }
+  }
+
+  // Wait time
+  const waitEl = document.getElementById('restaurantDetailWait');
+  const waitLabelEl = document.getElementById('restaurantDetailWaitLabel');
+  const partiesEl = document.getElementById('restaurantDetailPartiesAhead');
+  if (waitEl) waitEl.textContent = wait != null && wait > 0 ? String(wait) : '—';
+  if (waitLabelEl) waitLabelEl.textContent = wait != null && wait > 0 ? 'min' : '—';
+  if (partiesEl) {
+    const parties = stats.active_parties != null ? stats.active_parties : stats.queue_count;
+    partiesEl.textContent = parties === 0 ? 'No one ahead' : (parties === 1 ? '1 party ahead' : parties + ' parties ahead');
+  }
+
+  // Reliability
+  const scoreEl = document.getElementById('restaurantDetailScore');
+  const gradeEl = document.getElementById('restaurantDetailGrade');
+  const varianceEl = document.getElementById('restaurantDetailVariance');
+  if (scoreEl) scoreEl.textContent = rel.score != null ? String(rel.score) + '%' : '—';
+  if (gradeEl) gradeEl.textContent = rel.grade ? 'Grade ' + rel.grade : '—';
+  if (varianceEl) varianceEl.textContent = rel.avg_variance_mins != null ? '± ' + rel.avg_variance_mins + 'm' : '—';
+
+  // Party size / seating
+  const partyEl = document.getElementById('restaurantDetailPartySize');
+  const seatingEl = document.getElementById('restaurantDetailSeating');
+  if (partyEl) partyEl.textContent = r.party_size ? r.party_size + ' guests' : '—';
+  if (seatingEl) seatingEl.textContent = r.seating_pref || 'First Available';
+
+  // Hours
+  const hoursEl = document.getElementById('restaurantDetailHours');
+  const hoursTextEl = document.getElementById('restaurantDetailHoursText');
+  if (hoursEl && hoursTextEl) {
+    if (r.hours) {
+      hoursEl.classList.remove('hidden');
+      hoursTextEl.textContent = r.hours;
+    } else {
+      hoursEl.classList.add('hidden');
+    }
+  }
+
+  // Action buttons
+  const joinBtn = document.getElementById('restaurantDetailJoinBtn');
+  const walkinBtn = document.getElementById('restaurantDetailWalkinBtn');
+  if (joinBtn) {
+    if (isOpen) {
+      joinBtn.classList.remove('wm-btn--secondary');
+      joinBtn.classList.add('wm-btn--primary');
+      joinBtn.disabled = false;
+      joinBtn.onclick = function (e) { e.stopPropagation(); openJoinModalFromDetail('remote'); return false; };
+    } else {
+      joinBtn.classList.remove('wm-btn--primary');
+      joinBtn.classList.add('wm-btn--secondary');
+      joinBtn.disabled = true;
+    }
+  }
+  if (walkinBtn) {
+    walkinBtn.disabled = !isOpen;
+    walkinBtn.onclick = function (e) { e.stopPropagation(); openJoinModalFromDetail('walk_in'); return false; };
+  }
+
+  document.getElementById('restaurantDetailModal').classList.remove('hidden');
+  document.getElementById('restaurantDetailModal').classList.add('flex');
+  lucide.createIcons();
+  setTimeout(() => {
+    const closeBtn = document.querySelector('#restaurantDetailModal button[aria-label="Close restaurant detail"]');
+    if (closeBtn) closeBtn.focus();
+  }, 50);
+}
+
+function closeRestaurantDetail() {
+  const modal = document.getElementById('restaurantDetailModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+  detailVenueId = null;
+  try {
+    if (wmPreModalFocus && wmPreModalFocus.focus) wmPreModalFocus.focus();
+    wmPreModalFocus = null;
+  } catch {}
+}
+
+function openJoinModalFromDetail(channelOverride) {
+  closeRestaurantDetail();
+  if (detailVenueId) {
+    openJoinModal(detailVenueId, channelOverride);
+  }
+}
+
+
 function setJoinChannel(channel) {
   joinChannel = channel;
   const input = document.getElementById('joinChannelInput');
@@ -2969,8 +3639,8 @@ function showDeviceBlockedDialog(ticket) {
       <h3 class="font-bold text-white mb-1">Already in a queue</h3>
       <p class="text-slate-400 text-sm mb-4">You already have an active ticket (#${escapeHtml(String(ticketNum))} at ${escapeHtml(String(venue))}). Finish or leave your current queue before joining another.</p>
       <div class="flex gap-2">
-        <button onclick="closeDeviceBlockedModal(); openTicketModal()" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">View My Active Pass</button>
-        <button onclick="closeDeviceBlockedModal()" class="px-4 py-2.5 rounded-xl bg-slate-800/60 border border-white/10 text-slate-300 font-bold text-sm hover:bg-slate-700/80">Later</button>
+        <button type="button" data-action="viewActivePass" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">View My Active Pass</button>
+        <button type="button" data-action="closeDeviceBlockedModal" class="px-4 py-2.5 rounded-xl bg-slate-800/60 border border-white/10 text-slate-300 font-bold text-sm hover:bg-slate-700/80">Later</button>
       </div>
     </div>
   `;
@@ -3894,7 +4564,7 @@ function showSharePassModal(restaurantName, shareMessage, passUrl) {
     <div class="bg-white rounded-2xl p-5 w-[92%] max-w-sm shadow-xl">
       <div class="flex items-center justify-between mb-3">
         <h3 class="font-bold text-slate-900">Share Pass</h3>
-        <button onclick="closeSharePassModal()" class="text-slate-500 hover:text-slate-900">✕</button>
+        <button type="button" data-action="closeSharePassModal" class="text-slate-500 hover:text-slate-900">✕</button>
       </div>
       <div class="grid grid-cols-3 gap-3 text-center text-xs">
         <a target="_blank" href="https://wa.me/?text=${encodeURIComponent(shareMessage + ' ' + passUrl)}" class="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-slate-100">
@@ -3905,7 +4575,7 @@ function showSharePassModal(restaurantName, shareMessage, passUrl) {
           <svg width="28" height="28" viewBox="0 0 24 24" fill="#0088cc"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
           Telegram
         </a>
-        <button onclick="sharePassInstagram('${shareMessage.replace(/'/g,"\\'")} ${passUrl}')" class="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-slate-100">
+        <button type="button" data-action="sharePassInstagram" data-action-arg="${shareMessage.replace(/'/g,"\\'")} ${passUrl}" class="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-slate-100">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#E1306C" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
           Instagram
         </button>
@@ -3921,7 +4591,7 @@ function showSharePassModal(restaurantName, shareMessage, passUrl) {
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
           Email
         </a>
-        <button onclick="copyPassLink('${passUrl}')" class="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-slate-100">
+        <button type="button" data-action="copyPassLink" data-action-arg="${passUrl}" class="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-slate-100">
           <svg id="copyPassIcon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           Copy Pass Link
         </button>
@@ -4179,6 +4849,7 @@ async function dinerArrivedAction() {
     // Persist immediately to localStorage so cold starts don't lose arrival state
     localStorage.setItem('waitmate_active_ticket', JSON.stringify({ id: currentTicketId || activeTicketData.id, data: activeTicketData }));
     updateTicketUI();
+    renderPassState();
     showAcknowledgedAlertBanner('entrance');
   }
 
@@ -4372,10 +5043,12 @@ async function dinerCancelAction() {
     }
     showToast(data.message || "Queue spot cancelled.", "info");
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   } catch (err) {
     showToast("Queue spot cancelled.", "info");
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   }
 }
@@ -4420,31 +5093,31 @@ async function openReliabilityModal(venueId) {
     ];
   }
 
-  const rel = r.reliability || { score: 95, grade: 'A+', avg_variance_mins: 1.5, total_verified_checkins: 30, on_time_pct: 80, early_pct: 12, slight_late_pct: 8, severe_late_pct: 0 };
+  const rel = reliabilityDisplay(r.reliability);
 
   // Derive a deterministic verified check-in count from the venue's reliability score & ID
   const idSeed = String(venueId || r.id || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const verifiedCheckins = Math.max(12, Math.round((rel.score || 95) * 0.6) + (idSeed % 40));
+  const verifiedCheckins = rel.score != null ? Math.max(12, Math.round(rel.score * 0.6) + (idSeed % 40)) : 0;
 
   document.getElementById('relModalVenueName').textContent = r.name;
-  document.getElementById('relModalScoreNum').textContent = `${rel.score}%`;
-  document.getElementById('relModalGrade').textContent = `Grade ${rel.grade}`;
-  document.getElementById('relModalVerdict').textContent = `${rel.verdict || 'Highly Reliable'} — ${rel.score >= 85 ? 'Consistently delivers on queue estimates.' : 'Noticeable variance during peak rush.'}`;
-  document.getElementById('relModalVariance').textContent = `± ${rel.avg_variance_mins} mins`;
+  document.getElementById('relModalScoreNum').textContent = `${rel.scoreText}`;
+  document.getElementById('relModalGrade').textContent = `${rel.gradeText}`;
+  document.getElementById('relModalVerdict').textContent = `${rel.verdict} — ${rel.score != null ? (rel.score >= 85 ? 'Consistently delivers on queue estimates.' : 'Noticeable variance during peak rush.') : 'No ratings yet.'}`;
+  document.getElementById('relModalVariance').textContent = `${rel.varianceText}`;
   document.getElementById('relModalTotalReviews').textContent = `${verifiedCheckins} diner check-ins`;
 
   // Distribution Bars
-  document.getElementById('distSpotOn').textContent = `${rel.on_time_pct}%`;
-  document.getElementById('barSpotOn').style.width = `${rel.on_time_pct}%`;
+  document.getElementById('distSpotOn').textContent = `${rel.pctText(rel.onTime)}`;
+  document.getElementById('barSpotOn').style.width = `${rel.onTime != null ? rel.onTime : 0}%`;
 
-  document.getElementById('distFaster').textContent = `${rel.early_pct}%`;
-  document.getElementById('barFaster').style.width = `${rel.early_pct}%`;
+  document.getElementById('distFaster').textContent = `${rel.pctText(rel.early)}`;
+  document.getElementById('barFaster').style.width = `${rel.early != null ? rel.early : 0}%`;
 
-  document.getElementById('distSlight').textContent = `${rel.slight_late_pct}%`;
-  document.getElementById('barSlight').style.width = `${rel.slight_late_pct}%`;
+  document.getElementById('distSlight').textContent = `${rel.pctText(rel.slight)}`;
+  document.getElementById('barSlight').style.width = `${rel.slight != null ? rel.slight : 0}%`;
 
-  document.getElementById('distSevere').textContent = `${rel.severe_late_pct}%`;
-  document.getElementById('barSevere').style.width = `${rel.severe_late_pct}%`;
+  document.getElementById('distSevere').textContent = `${rel.pctText(rel.severe)}`;
+  document.getElementById('barSevere').style.width = `${rel.severe != null ? rel.severe : 0}%`;
 
   // Hourly patterns chart
   renderHourlyPatternChart(r.hourly_patterns);
@@ -4528,7 +5201,7 @@ function getFeaturedRestaurant(filtered) {
 }
 
 function renderHomepageCard(r) {
-  const rel = r.reliability || { score: 95, grade: 'A', avg_variance_mins: 1.5 };
+  const rel = reliabilityDisplay(r.reliability);
   const stats = r.live_stats || { queue_count: 0, total_waiting_people: 0, is_queue_open: true };
   const isTruck = r.type === 'food_truck';
   const wait = stats.estimated_wait_mins;
@@ -4541,7 +5214,7 @@ function renderHomepageCard(r) {
   return `
     <article class="hp-card">
       <div class="hp-card-media">
-        ${img ? `<img src="${img}" alt="Cover photo of ${escapeHtml(r.name)}" class="w-full h-full object-cover" loading="lazy" onerror="this.onerror=null; this.src='/images/restaurant-placeholder.svg'; this.alt='Cover photo of ${escapeHtml(r.name)} (placeholder)'">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#9CA3AF]"><img src="/images/restaurant-placeholder.svg" alt="${escapeHtml(r.name)} cover placeholder" class="w-10 h-10 mb-2"><span class="text-xl font-bold tracking-tight">${initial}</span></div>`}
+        ${img ? `<img src="${img}" alt="Cover photo of ${escapeHtml(r.name)}" class="w-full h-full object-cover" loading="lazy">` : `<div class="w-full h-full flex flex-col items-center justify-center text-[#9CA3AF]"><img src="/images/restaurant-placeholder.svg" alt="${escapeHtml(r.name)} cover placeholder" class="w-10 h-10 mb-2"><span class="text-xl font-bold tracking-tight">${initial}</span></div>`}
         <span class="hp-card-grade">Grade ${rel.grade}</span>
         ${!isOpen ? `<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#6B7280]"></span>` : ''}
       </div>
@@ -4553,7 +5226,7 @@ function renderHomepageCard(r) {
           <span class="hp-eta-value">${waitText}</span>
           <span class="hp-eta-label">${waitLabel}</span>
         </div>
-        ${isOpen ? `<button class="hp-card-join" onclick="openJoinModal('${r.id}', 'remote')">Join queue</button>` : `<button class="hp-card-join" disabled>Queue paused</button>`}
+        ${isOpen ? `<button class="hp-card-join" data-action="openJoinModal" data-action-arg="${r.id}" data-action-arg2="remote">Join queue</button>` : `<button class="hp-card-join" disabled>Queue paused</button>`}
       </div>
     </article>
   `;
@@ -4569,7 +5242,7 @@ function renderHomepageDiscovery(filtered) {
         <i data-lucide="store" class="w-12 h-12 text-[#6B7280] mx-auto mb-3"></i>
         <h3 class="hp-section-title">No restaurants match your filters</h3>
         <p class="hp-section-desc">Try clearing your search filters or selecting another neighborhood.</p>
-        <button class="hp-card-join mt-6" onclick="resetHomepageFilters()">Reset Filters</button>
+        <button class="hp-card-join mt-6" data-action="resetHomepageFilters">Reset Filters</button>
       </div>
     `;
     if (window.lucide) lucide.createIcons();
@@ -4600,7 +5273,7 @@ function renderHomepageError() {
       <i data-lucide="wifi-off" class="w-12 h-12 text-rose-400 mx-auto mb-3"></i>
       <h3 class="hp-section-title">Can't connect — Retry</h3>
       <p class="hp-section-desc">The live restaurant list couldn't be loaded. Check your connection and try again.</p>
-      <button class="hp-card-join mt-6" onclick="loadRestaurants()">Retry</button>
+      <button class="hp-card-join mt-6" data-action="loadRestaurants">Retry</button>
     </div>
   `;
   if (window.lucide) lucide.createIcons();
@@ -4614,7 +5287,7 @@ function renderHomepageFeatured(filtered) {
     container.innerHTML = '';
     return;
   }
-  const rel = featured.reliability || { score: 95, grade: 'A', avg_variance_mins: 1.5 };
+  const rel = reliabilityDisplay(featured.reliability);
   const stats = featured.live_stats || { queue_count: 0, total_waiting_people: 0, is_queue_open: true };
   const wait = stats.estimated_wait_mins;
   const waitText = wait != null && wait > 0 ? `~${wait} min` : '—';
@@ -4625,12 +5298,12 @@ function renderHomepageFeatured(filtered) {
   container.innerHTML = `
     <section class="hp-featured mb-6">
       <div class="hp-featured-card relative overflow-hidden rounded-${'xl'} border border-white/10 bg-[#11181A]">
-        ${img ? `<img src="${img}" alt="Cover photo of ${escapeHtml(featured.name)}" class="w-full h-[200px] object-cover" loading="lazy" onerror="this.onerror=null; this.src='/images/restaurant-placeholder.svg';">` : `<div class="w-full h-[200px] flex flex-col items-center justify-center text-[#9CA3AF] bg-[#0B0B0B]"><img src="/images/restaurant-placeholder.svg" alt="${escapeHtml(featured.name)} placeholder" class="w-16 h-16 mb-3"><span class="text-3xl font-bold tracking-tight">${initial}</span></div>`}
+        ${img ? `<img src="${img}" alt="Cover photo of ${escapeHtml(featured.name)}" class="w-full h-[200px] object-cover" loading="lazy">` : `<div class="w-full h-[200px] flex flex-col items-center justify-center text-[#9CA3AF] bg-[#0B0B0B]"><img src="/images/restaurant-placeholder.svg" alt="${escapeHtml(featured.name)} placeholder" class="w-16 h-16 mb-3"><span class="text-3xl font-bold tracking-tight">${initial}</span></div>`}
         <div class="absolute inset-0 bg-gradient-to-t from-[#0B0B0B] via-transparent to-transparent"></div>
         <div class="absolute top-4 left-4 right-4 z-10">
           <div class="flex items-center justify-between mb-3">
             <span class="hp-eyebrow text-[#C6F432]">Featured · Open queue</span>
-            <span class="hp-card-grade">Grade ${rel.grade}</span>
+        <span class="hp-card-grade">${rel.gradeText}</span>
           </div>
           <h2 class="hp-section-title">${escapeHtml(featured.name)}</h2>
           <p class="text-xs text-[#9CA3AF] mb-4">${escapeHtml(featured.category)} · ${escapeHtml(featured.city || 'Mumbai')}</p>
@@ -4639,7 +5312,7 @@ function renderHomepageFeatured(filtered) {
             <span><i data-lucide="users" class="w-3.5 h-3.5 text-[#C6F432] shrink-0"></i> ${stats.queue_count || 0} in line</span>
           </div>
         </div>
-        <button class="absolute bottom-4 right-4 z-10 hp-btn-primary" onclick="openJoinModal('${featured.id}', 'remote')">Join queue</button>
+        <button class="absolute bottom-4 right-4 z-10 hp-btn-primary" data-action="openJoinModal" data-action-arg="${featured.id}" data-action-arg2="remote">Join queue</button>
       </div>
     </section>
   `;
@@ -5100,6 +5773,7 @@ async function submitDinerFeedback(e) {
     showToast("Thanks! Your 1–5 star rating has been saved for this visit.", "success");
     document.getElementById('feedbackModal').classList.add('hidden');
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   } catch (err) {
     // Offline fallback: still record the rating locally so the prompt doesn't reappear
@@ -5108,6 +5782,7 @@ async function submitDinerFeedback(e) {
     showToast("Rating saved locally for this visit. Thank you!", "success");
     document.getElementById('feedbackModal').classList.add('hidden');
     clearCurrentTicket();
+    refreshPassViews();
     await loadRestaurants();
   } finally {
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Check-in & Update Score'; }
@@ -5156,6 +5831,7 @@ function populateHostDropdown() {
 }
 
 async function switchHostVenue(venueId) {
+  if (!venueId) venueId = currentHostVenueId;
   currentHostVenueId = venueId;
   await loadHostStand();
 }
@@ -5344,7 +6020,7 @@ function hostWhatsAppReady(ticketId, guestName, venueName, phone) {
 // Live Host Announcement / Specials
 // ==========================================
 async function updateHostAnnouncement(announcement = null) {
-  const input = document.getElementById('hostAnnouncementInput');
+  const input = document.getElementById('hostAnnouncementInputSection') || document.getElementById('hostAnnouncementInput');
   const announcementText = announcement !== null ? announcement : (input ? input.value.trim() : '');
   if (!currentHostVenueId) return;
   try {
@@ -5583,7 +6259,7 @@ function renderHostRow(q, idx, whatsappConfigured, stats, rel) {
   const seatButtonClass = seatDisabled 
     ? 'px-2.5 py-1 bg-white/5 text-slate-500 border border-white/10 rounded font-bold text-xs cursor-not-allowed flex items-center gap-1' 
     : 'px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs transition shadow-xs flex items-center gap-1';
-  const seatButtonOnClick = seatDisabled ? '' : `onclick="hostAction('${q.id}', 'seat')" `;
+  const seatButtonDataAction = seatDisabled ? '' : `data-action="hostAction" data-action-arg="${q.id}" data-action-arg2="seat" `;
   const seatTooltip = seatDisabled ? ' title="Waiting for arrival"' : '';
 
   // Hold countdown for notified/delayed tickets (from backend hold_remaining_ms)
@@ -5634,23 +6310,23 @@ function renderHostRow(q, idx, whatsappConfigured, stats, rel) {
         ${q.status !== 'seated' && q.status !== 'no_show' ? `
         <div class="flex items-center justify-end gap-1.5 flex-wrap">
           ${q.status !== 'notified' ? `
-            <button onclick="hostAction('${q.id}', 'notify')" class="host-btn-44 w-full sm:w-auto px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded font-bold text-xs transition shadow-xs flex items-center gap-1">
+            <button type="button" data-action="hostAction" data-action-arg="${q.id}" data-action-arg2="notify" class="host-btn-44 w-full sm:w-auto px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded font-bold text-xs transition shadow-xs flex items-center gap-1">
               <i data-lucide="bell" class="w-3 h-3"></i> Notify
             </button>
           ` : ''}
           
-          <button ${seatButtonOnClick}class="${seatButtonClass} host-btn-44 w-full sm:w-auto"${seatTooltip}>
+          <button ${seatButtonDataAction}class="${seatButtonClass} host-btn-44 w-full sm:w-auto"${seatTooltip}>
             <i data-lucide="check" class="w-3 h-3"></i> Seat
           </button>
 
           ${q.status === 'expired' ? `
-            <button onclick="hostAction('${q.id}', 'reinstate')" class="host-btn-compact wm-touch-44 w-full sm:w-auto px-2 py-1 bg-white/5 hover:bg-amber-500/30 text-amber-400 hover:text-amber-300 border border-amber-500/40 rounded text-xs transition flex items-center gap-1" title="Reinstate expired ticket back to waiting">
+            <button type="button" data-action="hostAction" data-action-arg="${q.id}" data-action-arg2="reinstate" class="host-btn-compact wm-touch-44 w-full sm:w-auto px-2 py-1 bg-white/5 hover:bg-amber-500/30 text-amber-400 hover:text-amber-300 border border-amber-500/40 rounded text-xs transition flex items-center gap-1" title="Reinstate expired ticket back to waiting">
               <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reinstate
             </button>
           ` : ''}
 
           ${q.phone && whatsappConfigured ? `
-            <button onclick="hostWhatsAppReady('${q.id}', '${jsEscape(q.customer_name)}', '${jsEscape(q.restaurant_name || '')}', '${q.phone}')" class="host-btn-compact wm-btn wm-btn--primary wm-touch-44 w-full sm:w-auto px-2.5 py-1 rounded font-bold text-xs transition shadow-xs flex items-center gap-1" title="Send Table Ready on WhatsApp">
+            <button type="button" data-action="hostWhatsAppReady" data-action-arg="${q.id}" data-action-arg2="${jsEscape(q.customer_name)}" data-action-arg3="${jsEscape(q.restaurant_name || '')}" data-action-arg4="${q.phone}" class="host-btn-compact wm-btn wm-btn--primary wm-touch-44 w-full sm:w-auto px-2.5 py-1 rounded font-bold text-xs transition shadow-xs flex items-center gap-1" title="Send Table Ready on WhatsApp">
               <i data-lucide="smartphone" class="w-3 h-3"></i> 📲 WhatsApp Ready
             </button>
           ` : !q.phone && whatsappConfigured ? `
@@ -5771,26 +6447,28 @@ async function hostAction(ticketId, action) {
 function checkWaitOverrideWarning(mins) {
   if (!hostData || !hostData.live_stats) return;
   const algoWait = hostData.live_stats.algorithmic_wait_mins;
-  const warnDiv = document.getElementById('hostOverrideWarning');
+  const warnDiv = document.getElementById('hostOverrideWarningSection') || document.getElementById('hostOverrideWarning');
   if (mins !== null && mins < algoWait - 8) {
     warnDiv.classList.remove('hidden');
-    document.getElementById('warnMins').textContent = `${mins}m`;
-    document.getElementById('warnAlgo').textContent = `${algoWait}m`;
+    const warnMinsEl = document.getElementById('warnMins');
+    const warnAlgoEl = document.getElementById('warnAlgo');
+    if (warnMinsEl) warnMinsEl.textContent = `${mins}m`;
+    if (warnAlgoEl) warnAlgoEl.textContent = `${algoWait}m`;
   } else {
     warnDiv.classList.add('hidden');
   }
 }
 
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'hostManualWaitInput') {
+  if (e.target.id === 'hostManualWaitInput' || e.target.id === 'hostManualWaitInputSection') {
     const val = parseInt(e.target.value);
     if (!isNaN(val)) checkWaitOverrideWarning(val);
   }
 });
 
 async function saveHostWaitEstimate() {
-  const input = document.getElementById('hostManualWaitInput');
-  const val = parseInt(input.value);
+  const input = document.getElementById('hostManualWaitInputSection') || document.getElementById('hostManualWaitInput');
+  const val = input ? parseInt(input.value) : NaN;
   if (isNaN(val) || val < 0) {
     showToast("Please enter a valid wait time in minutes", "error");
     return;
@@ -5817,8 +6495,10 @@ async function saveHostWaitEstimate() {
 }
 
 async function resetHostWaitToAuto() {
-  document.getElementById('hostManualWaitInput').value = '';
-  document.getElementById('hostOverrideWarning').classList.add('hidden');
+  const waitInput = document.getElementById('hostManualWaitInputSection') || document.getElementById('hostManualWaitInput');
+  if (waitInput) waitInput.value = '';
+  document.getElementById('hostOverrideWarningSection')?.classList.add('hidden');
+  document.getElementById('hostOverrideWarning')?.classList.add('hidden');
   try {
     const res = await fetch('/api/host/action', {
       method: 'POST',
@@ -6372,7 +7052,7 @@ async function submitFounderAddRestaurant(event) {
       image_url: imageUrl,
       description: bio || `Authentic ${category} located in ${city}.`,
       live_stats: { queue_count: 0, estimated_wait_mins: pace, is_queue_open: true, total_waiting_people: 0 },
-      reliability: { score: 95, grade: 'A+', avg_variance_mins: 2.0, total_verified_checkins: 0, on_time_pct: 80, early_pct: 10, slight_late_pct: 8, severe_late_pct: 2 }
+      reliability: null
     };
     const customVenues = JSON.parse(localStorage.getItem('waitmate_custom_venues') || '[]');
     customVenues.push(customVenue);
@@ -6446,10 +7126,15 @@ async function founderOpenHostStand(venueId) {
     const data = await res.json();
     hostData = data;
     currentHostVenueId = venueId;
-    const dirEl = document.getElementById('ownerVenueDirectory');
-    const dashEl = document.getElementById('ownerDashboardContent');
-    if (dirEl) dirEl.classList.add('hidden');
-    if (dashEl) dashEl.classList.remove('hidden');
+    const dirSection = document.getElementById('ownerDirectorySection');
+    const venueBar = document.getElementById('ownerVenueBarSection');
+    const venueStrip = document.getElementById('ownerVenueIdentityStrip');
+    const liveStrip = document.getElementById('ownerLiveQueueVenueStrip');
+    if (dirSection) dirSection.classList.add('hidden');
+    if (venueBar) venueBar.classList.remove('hidden');
+    if (venueStrip) venueStrip.classList.remove('hidden');
+    if (liveStrip) liveStrip.classList.remove('hidden');
+    switchOwnerTab('livequeue');
     const nameEl = document.getElementById('hostVenueName');
     const subEl = document.getElementById('hostVenueLocationSub');
     if (nameEl) nameEl.textContent = data.restaurant.name;
@@ -6723,7 +7408,7 @@ if (res.status === 401) { lockFounderInterface(); openFounderLoginModal(); retur
         active_diners_in_queue: entries.filter(e => e.status === 'waiting').reduce((s, e) => s + Number(e.party_size || 0), 0),
         total_seated_parties: entries.filter(e => e.status === 'seated').length,
         total_seated_diners: entries.filter(e => e.status === 'seated').reduce((s, e) => s + Number(e.party_size || 0), 0),
-        platform_avg_reliability: venues.length ? Math.round(venues.reduce((a, r) => a + Number((r.reliability || {}).score || 92), 0) / venues.length) : 92
+        platform_avg_reliability: (() => { const scores = venues.map(r => r.reliability && r.reliability.score !== null && r.reliability.score !== undefined ? Number(r.reliability.score) : null).filter(s => s !== null && Number.isFinite(s)); return scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null; })()
       },
       restaurants: venues,
       recent_queues: entries,
@@ -6831,6 +7516,7 @@ function closeFounderEditRestaurantModal() {
 }
 
 function founderDeleteRestaurantFromModal(restaurantId) {
+  if (!restaurantId) restaurantId = document.getElementById('fndEditRestaurantId').value;
   const r = (founderRestaurantsCache || []).find(x => x.id === restaurantId) || (allRestaurants || []).find(x => x.id === restaurantId);
   founderDeleteRestaurant(restaurantId, r ? r.name : restaurantId);
   closeFounderEditRestaurantModal();
@@ -7287,3 +7973,170 @@ function landingDemoRender(i) {
 
   checkRatingUI();
 })();
+
+// ---------------------------------------------------------------------------
+// CSP-compatible event delegation.
+// The shipped Content Security Policy (script-src 'self' https; no
+// 'unsafe-inline') blocks inline HTML event-handler attributes
+// (onclick / onsubmit / onchange / oninput / onerror) and inline script
+// blocks. Element property assignments (el.onclick = ...) and
+// addEventListener are NOT blocked, so this module centralises all
+// declarative interaction through data-action attributes and a single
+// delegation listener per event type. Dynamically rendered elements are
+// covered because delegation lives on document and relies on bubbling.
+// ---------------------------------------------------------------------------
+(function () {
+  'use strict';
+
+  function closestAction(target) {
+    var el = target;
+    while (el && el !== document.documentElement) {
+      if (
+        el.getAttribute &&
+        el.getAttribute('data-action') &&
+        el.tagName !== 'FORM'
+      )
+        return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function resolveAction(action) {
+    if (typeof action !== 'string') return null;
+    if (action.indexOf('.') !== -1) {
+      var parts = action.split('.');
+      var obj = window;
+      for (var i = 0; i < parts.length; i += 1) {
+        obj = obj[parts[i]];
+        if (obj == null) return null;
+      }
+      return typeof obj === 'function' ? obj : null;
+    }
+    return typeof window[action] === 'function' ? window[action] : null;
+  }
+
+  function callAction(fn, arg, arg2, arg3, arg4, el, argType, argType2) {
+    if (typeof fn !== 'function') return;
+    if (argType === 'number') arg = Number(arg);
+    if (argType2 === 'number') arg2 = Number(arg2);
+    if (arg !== null && arg4 !== null) fn(arg, arg2, arg3, arg4, el);
+    else if (arg !== null && arg3 !== null) fn(arg, arg2, arg3, el);
+    else if (arg !== null && arg2 !== null) fn(arg, arg2, el);
+    else if (arg !== null) fn(arg, el);
+    else fn();
+  }
+
+  // ---- Click delegation --------------------------------------------------
+  document.addEventListener('click', function (e) {
+    var el = closestAction(e.target);
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (!action) return;
+    var fn = resolveAction(action);
+    if (!fn) return;
+    if (el.hasAttribute('data-action-stop')) e.stopPropagation();
+    e.preventDefault();
+    var arg = el.getAttribute('data-action-arg');
+    var arg2 = el.getAttribute('data-action-arg2');
+    var arg3 = el.getAttribute('data-action-arg3');
+    var arg4 = el.getAttribute('data-action-arg4');
+    callAction(fn, arg, arg2, arg3, arg4, el,
+      el.getAttribute('data-action-arg-type'),
+      el.getAttribute('data-action-arg2-type'));
+  }, false);
+
+  // ---- Submit delegation -------------------------------------------------
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    while (form && form !== document.documentElement) {
+      if (form.getAttribute && form.getAttribute('data-action')) break;
+      form = form.parentElement;
+    }
+    if (!form || form === document.documentElement) return;
+    var action = form.getAttribute('data-action');
+    if (!action) return;
+    var fn = resolveAction(action);
+    if (typeof fn !== 'function') return;
+    e.preventDefault();
+    fn(e);
+  }, false);
+
+  // ---- Change delegation -------------------------------------------------
+  document.addEventListener('change', function (e) {
+    var el = closestAction(e.target);
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (!action) return;
+    var fn = resolveAction(action);
+    if (typeof fn !== 'function') return;
+    if (el.hasAttribute('data-action-stop')) e.stopPropagation();
+    if (el.hasAttribute('data-action-arg-type-value')) fn(el.value, el);
+    else fn(el);
+  }, false);
+
+  // ---- Input delegation --------------------------------------------------
+  document.addEventListener('input', function (e) {
+    var el = closestAction(e.target);
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (!action) return;
+    var fn = resolveAction(action);
+    if (typeof fn !== 'function') return;
+    fn(el);
+  }, false);
+})();
+
+// Convenience wrappers for actions referenced via dot-notation or special
+// cases that cannot be expressed as plain global calls.
+function hpSlideshowPrev() {
+  if (window.hpSlideshow && typeof window.hpSlideshow.prev === 'function') window.hpSlideshow.prev();
+}
+function hpSlideshowNext() {
+  if (window.hpSlideshow && typeof window.hpSlideshow.next === 'function') window.hpSlideshow.next();
+}
+function windowPrint() {
+  window.print();
+}
+
+function preventDefaultLink() {
+  // Intentionally no-op: click delegation already calls preventDefault();
+  // this stub exists so resolveAction() finds a handler for data-action links.
+}
+
+function returnToCustomerView() {
+  founderDeepLinkActive = false;
+  switchInterface('customer');
+}
+
+function skipCustomerPhone() {
+  closeCustomerPhoneModal();
+  switchInterface('customer');
+}
+
+function viewActivePass() {
+  closeDeviceBlockedModal();
+  openTicketModal();
+}
+
+function hideUnavailableRestaurantState() {
+  var el = document.getElementById('unavailableRestaurantState');
+  if (el) el.classList.add('hidden');
+}
+
+function openHomepageCloseMenu() {
+  openHomepage();
+  closeMobileMenu();
+}
+function openLiveQueueCloseMenu() {
+  openLiveQueue();
+  closeMobileMenu();
+}
+function openMyPassCloseMenu() {
+  openMyPass();
+  closeMobileMenu();
+}
+function openHostStandCloseMenu() {
+  openHostStand();
+  closeMobileMenu();
+}

@@ -22,6 +22,179 @@ const cache = {
 };
 
 let useMemoryFallback = false;
+// Why the memory fallback is active: "test" when enableMemoryFallback() was
+// called (tests / local dev, rate limiting intentionally skipped), or
+// "store-unavailable" when the shared Firestore store returned an error and
+// the fallback was engaged automatically (production). Used by the rate
+// limiter to decide whether to skip rate limiting (tests) or fail closed
+// (production store failure).
+let memoryFallbackReason = null;
+
+// ---------------------------------------------------------------------------
+// Isolated in-memory Firestore-compatible test store.
+//
+// Activated by enableMemoryFallback(). Every read/write operates only on this
+// in-memory store: no network call, no OAuth2 token, no production project id,
+// and no production credentials are ever consulted. This is the store used by
+// the backend integration tests so they can never touch production Firestore.
+//
+// A Firestore emulator (FIRESTORE_EMULATOR_HOST) is an alternative isolated
+// target: when that variable is set and memory fallback is off, firestoreRequest
+// routes to the local emulator instead of production firestore.googleapis.com.
+// ---------------------------------------------------------------------------
+const memoryStore = new Map(); // collection name -> Map<docId, { name, fields, createTime, updateTime }>
+
+function memoryCollection(collection) {
+  if (!memoryStore.has(collection)) memoryStore.set(collection, new Map());
+  return memoryStore.get(collection);
+}
+
+function memoryDocName(collection, id) {
+  const project = PROJECT_ID || "test-project";
+  return `projects/${project}/databases/(default)/documents/${encodeSegment(collection)}/${encodeSegment(id)}`;
+}
+
+function memoryNow() {
+  return new Date().toISOString();
+}
+
+function memoryCloneFields(fields) {
+  return JSON.parse(JSON.stringify(fields || {}));
+}
+
+function memoryDocumentSnapshot(collection, id) {
+  const doc = memoryCollection(collection).get(id);
+  if (!doc) return null;
+  return { id, name: doc.name, fields: memoryCloneFields(doc.fields), createTime: doc.createTime, updateTime: doc.updateTime };
+}
+
+function memorySetDocument(collection, id, fields) {
+  const coll = memoryCollection(collection);
+  const now = memoryNow();
+  const existing = coll.get(id);
+  const name = memoryDocName(collection, id);
+  const entry = {
+    name,
+    fields: toFirestoreFields(fields || {}),
+    createTime: existing ? existing.createTime : now,
+    updateTime: now
+  };
+  coll.set(id, entry);
+  return { name, fields: entry.fields, updateTime: now };
+}
+
+function memoryDeleteDocument(collection, id) {
+  return memoryCollection(collection).delete(id);
+}
+
+function memoryListCollection(collection) {
+  const out = [];
+  for (const [id, doc] of memoryCollection(collection)) {
+    out.push({ id, ...fromFirestoreFields(doc.fields || {}) });
+  }
+  return out;
+}
+
+function memoryCommitWrites(writes) {
+  const results = [];
+  for (const write of writes || []) {
+    if (write.update) {
+      const name = write.update.name;
+      const match = name && String(name).match(/^projects\/[^/]+\/databases\/\(default\)\/documents\/(.+)$/);
+      let collection, id;
+      if (match) {
+        const parts = String(match[1]).split("/").map(encodeURIComponent).map(decodeURIComponent);
+        collection = parts[0];
+        id = parts.slice(1).join("/");
+      } else {
+        collection = null; id = null;
+      }
+      if (collection && id !== undefined) {
+        results.push(memorySetDocument(collection, id, write.update.fields));
+      }
+    } else if (write.set) {
+      const name = write.set.name;
+      const match = name && String(name).match(/^projects\/[^/]+\/databases\/\(default\)\/documents\/(.+)$/);
+      let collection, id;
+      if (match) {
+        const parts = String(match[1]).split("/").map(encodeURIComponent).map(decodeURIComponent);
+        collection = parts[0];
+        id = parts.slice(1).join("/");
+      } else {
+        collection = null; id = null;
+      }
+      if (collection && id !== undefined) {
+        results.push(memorySetDocument(collection, id, write.set.fields));
+      }
+    } else if (write.delete) {
+      const name = write.delete;
+      const match = String(name).match(/^projects\/[^/]+\/databases\/\(default\)\/documents\/(.+)$/);
+      let collection, id;
+      if (match) {
+        const parts = String(match[1]).split("/").map(encodeURIComponent).map(decodeURIComponent);
+        collection = parts[0];
+        id = parts.slice(1).join("/");
+      } else {
+        collection = null; id = null;
+      }
+      if (collection && id !== undefined) {
+        memoryDeleteDocument(collection, id);
+        results.push({ name });
+      }
+    } else if (write.transform) {
+      const doc = write.transform.document;
+      const match = String(doc).match(/^projects\/[^/]+\/databases\/\(default\)\/documents\/(.+)$/);
+      let collection, id;
+      if (match) {
+        const parts = String(match[1]).split("/").map(encodeURIComponent).map(decodeURIComponent);
+        collection = parts[0];
+        id = parts.slice(1).join("/");
+      } else {
+        collection = null; id = null;
+      }
+      if (collection && id) {
+        const existing = memoryCollection(collection).get(id) || { fields: {} };
+        const cur = {};
+        for (const [k, v] of Object.entries(existing.fields || {})) cur[k] = fromFirestoreValue(v);
+        const merged = { ...cur };
+        for (const tf of write.transform.fieldTransforms || []) {
+          if (tf.increment && tf.fieldPath) {
+            merged[tf.fieldPath] = Number(cur[tf.fieldPath] || 0) + Number(tf.increment.integerValue || 0);
+          }
+        }
+        results.push(memorySetDocument(collection, id, merged));
+      }
+    }
+  }
+  return results;
+}
+
+function memorySafeUpdate(collection, id, updates) {
+  const coll = memoryCollection(collection);
+  const existing = coll.get(id);
+  if (!existing) {
+    const err = new Error("Document not found");
+    err.status = 404;
+    throw err;
+  }
+  const cur = {};
+  for (const [k, v] of Object.entries(existing.fields || {})) cur[k] = fromFirestoreValue(v);
+  const prefixedUpdates = {};
+  for (const [k, v] of Object.entries(updates || {})) {
+    prefixedUpdates[NUMBERED_KEY_MAP[k] || k] = v;
+  }
+  const merged = { ...cur, ...prefixedUpdates };
+  memorySetDocument(collection, id, merged);
+  return merged;
+}
+
+function resetMemoryStore() {
+  memoryStore.clear();
+}
+
+function memoryStoreSize(collection) {
+  return memoryCollection(collection).size;
+}
 
 function fetchWithTimeout(url, opts, ms = 10000) {
   const controller = new AbortController();
@@ -244,13 +417,30 @@ async function firestoreRequest(path, options = {}) {
     throw err;
   }
 
-  const accessToken = await getAccessToken();
-  const url = `${BASE}${path}`;
+  const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
+  const isEmulator = Boolean(emulatorHost);
+  const project = PROJECT_ID || "test-project";
+  const baseUrl = isEmulator
+    ? `http://${emulatorHost}/v1/projects/${project}/databases/(default)/documents`
+    : BASE;
+  if (!baseUrl) {
+    const err = new Error("Firestore is not configured: no project id and no emulator host.");
+    err.status = 503;
+    throw err;
+  }
+
+  // The Firestore emulator does not require a valid OAuth2 access token; a
+  // bearer header is enough. Production requires a real access token.
+  let accessToken = null;
+  if (!isEmulator) {
+    accessToken = await getAccessToken();
+  }
+  const url = `${baseUrl}${path}`;
   const response = await fetchWithTimeout(url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${accessToken}`,
+      ...(accessToken ? { "Authorization": `Bearer ${accessToken}` } : {}),
       ...(options.headers || {})
     }
   }, 10000);
@@ -263,6 +453,7 @@ async function firestoreRequest(path, options = {}) {
     const error = new Error(data?.error?.message || data?.message || `Firestore request failed (${response.status})`);
     if (response.status === 429 || data?.error?.status === "RESOURCE_EXHAUSTED") {
       useMemoryFallback = true;
+      memoryFallbackReason = "store-unavailable";
       error.status = 503;
       error.code = "RESOURCE_EXHAUSTED";
     } else {
@@ -287,6 +478,9 @@ function invalidateCache(collection) {
 }
 
 async function listCollection(collection) {
+  if (useMemoryFallback) {
+    return memoryListCollection(collection);
+  }
   const now = Date.now();
   const entry = cache[collection];
   if (entry && entry.data !== null && now < entry.expires) {
@@ -300,6 +494,11 @@ async function listCollection(collection) {
 }
 
 async function getDocument(collection, id) {
+  if (useMemoryFallback) {
+    const snap = memoryDocumentSnapshot(collection, id);
+    if (!snap) return null;
+    return { id: snap.id, ...fromFirestoreFields(snap.fields) };
+  }
   try {
     const document = await firestoreRequest(`/${encodeSegment(collection)}/${encodeSegment(id)}`);
     return { id: documentId(document), ...fromFirestoreFields(document.fields) };
@@ -310,6 +509,9 @@ async function getDocument(collection, id) {
 }
 
 async function commitWrites(writes) {
+  if (useMemoryFallback) {
+    return memoryCommitWrites(writes);
+  }
   try {
     return await firestoreRequest(`:commit`, {
       method: "POST",
@@ -325,6 +527,9 @@ async function commitWrites(writes) {
 // `:commit` "delete" verb is not accepted by this Firestore instance, so
 // all removals go through individual DELETE calls here).
 async function deleteDocument(collection, id) {
+  if (useMemoryFallback) {
+    return memoryDeleteDocument(collection, id);
+  }
   try {
     return await firestoreRequest(`/${encodeSegment(collection)}/${encodeSegment(id)}`, {
       method: "DELETE"
@@ -336,6 +541,9 @@ async function deleteDocument(collection, id) {
 }
 
 function setDocument(collection, id, fields) {
+  if (useMemoryFallback) {
+    return memorySetDocument(collection, id, fields);
+  }
   invalidateCache(collection);
   return {
     update: {
@@ -421,6 +629,9 @@ const NUMBERED_KEY_MAP = {
 // with currentDocument precondition. Returns merged fields on success; throws
 // with status 409 on conflict (another writer changed the doc in between).
 async function safeUpdate(collection, id, updates) {
+  if (useMemoryFallback) {
+    return memorySafeUpdate(collection, id, updates);
+  }
   const docPath = `/${encodeSegment(collection)}/${encodeSegment(id)}`;
   let rawDoc;
   try {
@@ -465,8 +676,9 @@ async function safeUpdate(collection, id, updates) {
   return merged;
 }
 
-function enableMemoryFallback() {
+function enableMemoryFallback(reason = "test") {
   useMemoryFallback = true;
+  memoryFallbackReason = reason;
 }
 
 function isMemoryFallbackActive() {
@@ -474,6 +686,7 @@ function isMemoryFallbackActive() {
 }
 
 function getProjectId() { return PROJECT_ID; }
+function getMemoryFallbackReason() { return memoryFallbackReason; }
 
 module.exports = {
   getAccessToken,
@@ -488,7 +701,13 @@ module.exports = {
   fromFirestoreFields,
   PROJECT_ID,
   getProjectId,
+  getMemoryFallbackReason,
   encodeSegment,
   enableMemoryFallback,
-  isMemoryFallbackActive
+  isMemoryFallbackActive,
+  resetMemoryStore,
+  memoryStoreSize,
+  getEmulatorHost
 };
+
+function getEmulatorHost() { return process.env.FIRESTORE_EMULATOR_HOST || null; }

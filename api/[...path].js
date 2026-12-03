@@ -17,6 +17,9 @@ const {
 } = require("./_firestore");
 
 const auth = require("./_auth");
+const rateLimit = require("./_ratelimit");
+const { NO_RELIABILITY, reliabilityFromRestaurant, platformAverage } = require("./_reliability");
+const logger = require("./_logger");
 
 // Validate a Founder session cookie on every protected founder request.
 // Returns null on success, or { status, error } on failure so callers can
@@ -137,54 +140,11 @@ global._lastSimCache = global._lastSimCache || {};
 const LAST_SIM_COOLDOWN_MS = 120000;
 
 // ---------------------------------------------------------------------------
-// Lightweight in-memory fixed-window rate limiter (per IP + endpoint path).
-// Protects public endpoints from bot spam and Firestore/Groq quota exhaustion
-// without touching any auth logic or existing credentials.
+// Rate limiting is now provided by the shared Firestore-backed limiter
+// (api/_ratelimit.js) so the limit is enforced consistently across all
+// serverless instances. MAX_BODY_BYTES is retained for body parsing.
 // ---------------------------------------------------------------------------
-const RATE_WINDOW_MS = 60 * 1000;
-const RATE_BUCKETS = {};
 const MAX_BODY_BYTES = 100 * 1024; // 100KB request body cap
-
-// Endpoint -> max requests per window. Public/mutation endpoints are strictest.
-const RATE_LIMITS = {
-  "/api/queue/join": 20,
-  "/api/customer/lead": 20,
-  "/api/host/verify-password": 15,
-  "/api/founder/login": 15,
-  "/api/reviews": 30,
-  "/api/queue/action": 60,
-  "/api/host/action": 60,
-  default: 300
-};
-
-function clientIp(request) {
-  const forwarded = request.headers["x-forwarded-for"];
-  if (forwarded) return String(forwarded).split(",")[0].trim();
-  return request.socket && request.socket.remoteAddress ? String(request.socket.remoteAddress) : "unknown";
-}
-
-function rateLimitPath(pathParts) {
-  const p = "/" + (Array.isArray(pathParts) ? pathParts.join("/") : String(pathParts || "")).replace(/^\/+/, "");
-  for (const [prefix, limit] of Object.entries(RATE_LIMITS)) {
-    if (p.startsWith(prefix)) return { limit, keyPrefix: prefix };
-  }
-  return { limit: RATE_LIMITS.default, keyPrefix: "default" };
-}
-
-function checkRateLimit(request, pathParts) {
-  const now = Date.now();
-  const ip = clientIp(request);
-  const { limit, keyPrefix } = rateLimitPath(pathParts);
-  const key = ip + "|" + keyPrefix;
-  let b = RATE_BUCKETS[key];
-  if (!b || now - b.reset > RATE_WINDOW_MS) {
-    b = { count: 0, reset: now };
-    RATE_BUCKETS[key] = b;
-  }
-  b.count += 1;
-  const remaining = Math.max(0, limit - b.count);
-  return { allowed: b.count <= limit, limit, remaining, reset: b.reset + RATE_WINDOW_MS };
-}
 
 // Founder authentication is now server-session based (see api/_auth.js).
 // The hardcoded FOUNDER_MASTER_PASSWORD, unsalted SHA-256 founder hashing and
@@ -221,24 +181,32 @@ async function verifyRestaurantPassword(restaurant, password) {
 }
 
 // CORS origin applied to API responses.
-// Default '*' preserves existing cross-origin behavior until the production
-// origin is configured via CORS_ALLOWED_ORIGINS (comma-separated). When an
-// allowlist is configured and the request origin does not match, no CORS
-// header is emitted so browsers block the cross-origin read.
-let corsOrigin = "*";
+// No wildcard fallback is ever used. An explicit allowlist must be configured
+// via CORS_ALLOWED_ORIGINS (comma-separated). When the request origin matches
+// an allowed origin it is echoed back (required for credentialed requests);
+// otherwise no Access-Control-Allow-Origin header is emitted, so browsers
+// block cross-origin reads. Same-origin requests need no CORS header and are
+// unaffected. Local development is configured separately through its own
+// CORS_ALLOWED_ORIGINS value; production requires an explicit allowlist.
+let corsOrigin = null;
 function resolveCorsOrigin(request) {
   const configured = process.env.CORS_ALLOWED_ORIGINS;
   const origins = configured ? String(configured).split(",").map(s => s.trim()).filter(Boolean) : [];
   const origin = request && request.headers && (request.headers.origin || request.headers["Origin"]);
   if (origin && origins.includes(origin)) return origin;
-  if (origins.length) return null;
-  return "*";
+  // Unauthorized or missing origin: reject by omitting the CORS header.
+  return null;
 }
 
 function send(response, status, data, headers = {}) {
   response.status(status);
   response.setHeader("Content-Type", "application/json");
-  response.setHeader("Access-Control-Allow-Origin", corsOrigin);
+  // Only emit Access-Control-Allow-Origin for an allowed origin. A null
+  // corsOrigin (unauthorized / unconfigured) means no header: same-origin
+  // requests are unaffected, cross-origin reads are blocked by the browser.
+  if (corsOrigin) {
+    response.setHeader("Access-Control-Allow-Origin", corsOrigin);
+  }
   response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Founder-Password");
   response.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   // Live queue/ticket data must never be cached by browsers or proxies, so the
@@ -376,10 +344,6 @@ async function parseBody(request) {
     }
   }
   return {};
-}
-
-function reliabilityFallback() {
-  return { score: 92, grade: "A", verdict: "Sample estimate", badge_color: "emerald", avg_variance_mins: 2.5, total_verified_checkins: 0, on_time_pct: 90, early_pct: 5, slight_late_pct: 5, severe_late_pct: 0, recent_reviews: [] };
 }
 
 async function findRestaurantById(id) {
@@ -535,6 +499,7 @@ function toNumberedEntry(entry) {
     "15_notified_time_ist": e.notified_time_ist || ist(e.notified_at) || null,
     "16_seated_time_ist": e.seated_time_ist || ist(e.seated_at) || null,
     "17_actual_wait_mins": e.actual_wait_mins === undefined || e.actual_wait_mins === null ? null : Number(e.actual_wait_mins),
+    "delay_mins": Number(e.delay_mins || 0),
     "18_rated": Boolean(e.rated),
     "19_rating": e.rating === undefined || e.rating === null ? null : Number(e.rating),
     "20_review_comment": e.review_comment || e.comment || "",
@@ -615,7 +580,7 @@ function checkHoldExpiry(entry) {
 
 function isActiveTicketStatus(status) {
   const st = String(status || "").toLowerCase();
-  return st === "waiting" || st === "arrived" || st === "delayed";
+  return st === "waiting" || st === "arrived" || st === "delayed" || st === "notified";
 }
 
 // Expire every stale unarrived ticket in `entries`, persisting status="expired"
@@ -1113,9 +1078,25 @@ async function route(request, response, pathParts) {
         demo_mode: String(process.env.DEMO_MODE || "").toLowerCase() === "true",
         restaurants: 0,
         active_queue_entries: 0,
-        firestore_project_id: getProjectId()
-      });
-    }
+      firestore_project_id: getProjectId()
+    });
+  }
+
+  // CSP violation report target (report-uri in the HTML meta policy). Same-origin
+  // only. Logs the report (structured, secrets redacted) and returns 204. Never
+  // stores sensitive page data; external CSP collection is a Phase 9 item.
+  if (request.method === "POST" && path === "/api/csp-report") {
+    const report = (body && body["csp-report"]) || body || {};
+    logger.warn("csp_violation", path, {
+      directive: report.directive || null,
+      blocked_uri: report.blocked_uri || null,
+      status_code: report.status_code || null,
+      referrer: report.referrer || null,
+      effective_directive: report.effective_directive || null
+    });
+    return send(response, 204, {});
+  }
+
     const restaurants = await listCollection("restaurants");
     const entries = await fetchQueueEntries();
     const activeQueue = entries.filter(e => isActiveTicketStatus(e.status));
@@ -1699,7 +1680,7 @@ async function route(request, response, pathParts) {
     return send(response, 200, {
       restaurant: sanitizeRestaurant(restaurant),
       live_stats: liveStats,
-      reliability: reliabilityFallback(),
+      reliability: reliabilityFromRestaurant(restaurant),
       queue: entries.map((entry, index) => {
         const { access_token, share_token, ...safe } = entry;
         return { ...safe, position_rank: index + 1, is_table_near: index < 2 && ["waiting", "delayed"].includes(safe.status) };
@@ -1814,7 +1795,7 @@ async function route(request, response, pathParts) {
       liveStats.total_waiting_people = realActive.reduce((s,e)=>s+Number(e.party_size||0),0);
       enriched.push({ ...restaurant, live_stats: liveStats, reliability: reliabilityFromRestaurant(restaurant) });
     }
-    return send(response, 200, { summary: { total_restaurants: restaurants.length, total_cities: new Set(restaurants.map(r => r.city)).size, cities_list: [...new Set(restaurants.map(r => r.city))], active_parties_in_queue: active.length, active_diners_in_queue: active.reduce((sum, entry) => sum + Number(entry.party_size || 0), 0), total_seated_parties: seated.length, total_seated_diners: seated.reduce((sum, entry) => sum + Number(entry.party_size || 0), 0), platform_avg_reliability: 92 }, restaurants: enriched, recent_queues: queueEntries.slice(-15).reverse().map(({ phone, ...q }) => ({ ...q, phone: "" })), recent_reviews: [] });
+    return send(response, 200, { summary: { total_restaurants: restaurants.length, total_cities: new Set(restaurants.map(r => r.city)).size, cities_list: [...new Set(restaurants.map(r => r.city))], active_parties_in_queue: active.length, active_diners_in_queue: active.reduce((sum, entry) => sum + Number(entry.party_size || 0), 0), total_seated_parties: seated.length, total_seated_diners: seated.reduce((sum, entry) => sum + Number(entry.party_size || 0), 0), platform_avg_reliability: platformAverage(restaurants) }, restaurants: enriched, recent_queues: queueEntries.slice(-15).reverse().map(({ phone, ...q }) => ({ ...q, phone: "" })), recent_reviews: [] });
   }
 
   if (request.method === "POST" && path === "/api/queue/action") {
@@ -1885,6 +1866,11 @@ async function route(request, response, pathParts) {
       // Keep status as "waiting" - customer has arrived but not yet seated
       updates.status = "waiting";
     } else if (body.action === "delay") {
+      // One-time five-minute delay extension: a ticket may be extended once.
+      // Repeated extension requests are rejected to preserve queue integrity.
+      if (Number(ticket.delay_mins || 0) > 0) {
+        return send(response, 400, { error: "Delay extension already used." });
+      }
       updates.delay_mins = Number(ticket.delay_mins || 0) + Number(body.minutes || 5);
       updates.status = "delayed";
     } else if (body.action === "cancel") {
@@ -1981,8 +1967,8 @@ async function route(request, response, pathParts) {
         updates.hold_used = false;
       }
       await safeCommit([setDocument("queue_entries", ticket.id, toNumberedEntry(updates))]);
-      if (body.action === "seat") {
-        try { await recomputeReliabilityScore(ticket.restaurant_id); } catch (e) { console.warn("post-seat reliability recompute failed:", e); }
+      if (body.action === "seat" || body.action === "remove") {
+        try { await recomputeReliabilityScore(ticket.restaurant_id); } catch (e) { console.warn("post-host-action reliability recompute failed:", e); }
       }
       return send(response, 200, { success: true, message: "Host action saved." });
     }
@@ -2348,31 +2334,8 @@ async function route(request, response, pathParts) {
   // -----------------------------------------------------------------------
   // Reliability derived from a restaurant record (manual founder overrides
   // stored on the restaurant document win over the algorithmic fallback).
+  // Implemented in api/_reliability.js and imported at module scope.
   // -----------------------------------------------------------------------
-  function reliabilityFromRestaurant(r) {
-    if (!r) return reliabilityFallback();
-    if (r.reliability_score === null || r.reliability_score === undefined) {
-      return { score: null, grade: null, verdict: "New", badge_color: "slate", avg_variance_mins: null, total_verified_checkins: 0, on_time_pct: null, early_pct: null, slight_late_pct: null, severe_late_pct: null, recent_reviews: [], isSample: false };
-    }
-    if (r.reliability_score !== undefined || r.reliability_grade || r.grade) {
-      const score = Math.max(0, Math.min(100, Number(r.reliability_score || 92)));
-      const grade = r.reliability_grade || r.grade || (score >= 95 ? "A+" : score >= 90 ? "A" : score >= 80 ? "B" : "C");
-      return {
-        score,
-        grade,
-        verdict: r.reliability_verdict || "Founder override",
-        badge_color: r.reliability_badge_color || (score >= 85 ? "emerald" : score >= 75 ? "amber" : "rose"),
-        avg_variance_mins: r.avg_variance_mins !== undefined ? Number(r.avg_variance_mins) : 2.5,
-        total_verified_checkins: Number(r.total_verified_checkins || 0),
-        on_time_pct: r.on_time_pct !== undefined ? Number(r.on_time_pct) : 90,
-        early_pct: r.early_pct !== undefined ? Number(r.early_pct) : 5,
-        slight_late_pct: r.slight_late_pct !== undefined ? Number(r.slight_late_pct) : 5,
-        severe_late_pct: r.severe_late_pct !== undefined ? Number(r.severe_late_pct) : 0,
-        recent_reviews: Array.isArray(r.recent_reviews) ? r.recent_reviews : []
-      };
-    }
-    return reliabilityFallback();
-  }
 
   // -----------------------------------------------------------------------
   // FOUNDER SUPER-ADMIN ("GOD MODE") ENDPOINTS
@@ -2862,7 +2825,12 @@ function formatIST(ms) {
 }
 module.exports = async function handler(request, response) {
   corsOrigin = resolveCorsOrigin(request);
-  if (request.method === "OPTIONS") return send(response, 204, {});
+  const log = logger.requestLogger(request);
+  response.setHeader("X-Request-Id", log.correlationId);
+  if (request.method === "OPTIONS") {
+    log.info("api.options", { path: String(request.url) });
+    return send(response, 204, {});
+  }
 
   let pathParts = Array.isArray(request.query?.path)
     ? request.query.path
@@ -2873,9 +2841,19 @@ module.exports = async function handler(request, response) {
     pathParts = requestUrl.pathname.split("/").filter(Boolean);
   }
 
-  // Rate limit public endpoints before any routing / Firestore access.
-  const rl = checkRateLimit(request, pathParts);
+  log.info("api.request", { method: request.method, path: pathParts.join("/") });
+
+  // Shared (cross-instance) rate limit. Fail closed if the store is
+  // unreachable so rate-limit bypass is impossible and behaviour matches the
+  // existing Firestore-degraded (503) handling.
+  let rl;
+  try {
+    rl = await rateLimit.checkRateLimitShared(request, pathParts);
+  } catch (rateErr) {
+    return send(response, 503, { error: "Rate limiting unavailable." });
+  }
   if (!rl.allowed) {
+    log.warn("api.rate_limited", { path: pathParts.join("/"), limit: rl.limit, remaining: rl.remaining, reset: rl.reset });
     response.setHeader("Retry-After", Math.ceil((rl.reset - Date.now()) / 1000) || "1");
     return send(response, 429, { error: "Too many requests. Please slow down.", retry_after_ms: rl.reset - Date.now() });
   }
@@ -2888,7 +2866,11 @@ module.exports = async function handler(request, response) {
       new Promise((_, reject) => setTimeout(() => reject(new Error("Upstream timeout")), 12000))
     ]);
   } catch (error) {
-    console.error("WaitMate API error:", error);
+    logger.captureException(error, {
+      path: pathParts.join("/"),
+      method: request.method,
+      correlationId: log.correlationId
+    });
     // Never leak internal stack traces, raw Firestore errors, or credential
     // details to the client. Return clean, generic messages only.
     if (error.status === 503 || error.status === 403) return send(response, 503, { error: "Service temporarily unavailable." });
@@ -2897,3 +2879,15 @@ module.exports = async function handler(request, response) {
     return send(response, 504, { error: "Upstream timeout." });
   }
 };
+
+// Testable surface for CORS and logging behaviour (unit tests only).
+// Attaching properties to the handler function keeps api/index.js (which calls
+// the handler directly) unchanged while exposing internals for tests.
+module.exports.resolveCorsOrigin = resolveCorsOrigin;
+module.exports.corsOriginForTest = {
+  get() { return corsOrigin; },
+  set(v) { corsOrigin = v; }
+};
+module.exports.sendForTest = send;
+module.exports.loggerForTest = logger;
+

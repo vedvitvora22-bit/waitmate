@@ -7,8 +7,9 @@
 
 const crypto = require("crypto");
 const firestore = require("../api/_firestore");
-const { setDocument, deleteDocument, getDocument } = firestore;
+const { setDocument, deleteDocument, getDocument, resetMemoryStore } = firestore;
 firestore.enableMemoryFallback(); // test-only in-memory store; no production Firestore
+resetMemoryStore(); // deterministic clean state per run
 const handler = require("../api/[...path].js");
 
 const HOST_PW = "zz-test-backend-pw-12345678";
@@ -20,44 +21,11 @@ const created = { tickets: [], restaurant: REST_ID };
 let passes = 0;
 let failures = 0;
 
+// Owner session cookie issued by /api/host/login, sent on subsequent host-scoped calls.
+let ownerCookie = null;
+
 function sha256(pw) {
   return crypto.createHash("sha256").update(pw).digest("hex");
-}
-
-function req(method, path, body, headers = {}) {
-  const b = body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body));
-  return {
-    method,
-    url: path,
-    headers: { "content-type": "application/json", "content-length": String(b ? Buffer.byteLength(b) : 0), ...headers },
-    socket: { remoteAddress: "127.0.0.1" },
-    body: b
-  };
-}
-
-function res() {
-  const chunks = [];
-  let status = 200;
-  return {
-    status(s) { status = s; return this; },
-    setHeader() {},
-    getHeader() {},
-    removeHeader() {},
-    send(d) { chunks.push(d === undefined ? "" : String(d)); },
-    _get() { return { status, body: chunks.join("") }; }
-  };
-}
-
-async function call(method, path, body, headers) {
-  const r = req(method, path, body, headers);
-  const x = res();
-  await handler(r, x);
-  const { status, body: raw } = x._get();
-  let json = null;
-  if (raw) {
-    try { json = JSON.parse(raw); } catch (e) { json = { _raw: raw, _parseError: e.message }; }
-  }
-  return { status, json, text: raw };
 }
 
 async function setupRestaurant() {
@@ -76,6 +44,62 @@ async function setupRestaurant() {
     created_at: Date.now()
   });
   created.restaurant = REST_ID;
+}
+
+function req(method, path, body, headers = {}) {
+  const b = body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body));
+  return {
+    method,
+    url: path,
+    headers: { "content-type": "application/json", "content-length": String(b ? Buffer.byteLength(b) : 0), ...headers },
+    socket: { remoteAddress: "127.0.0.1" },
+    body: b
+  };
+}
+
+function res() {
+  const chunks = [];
+  const headers = {};
+  let status = 200;
+  return {
+    status(s) { status = s; return this; },
+    setHeader(k, v) { headers[String(k).toLowerCase()] = v; return this; },
+    getHeader(k) { return headers[String(k).toLowerCase()]; },
+    removeHeader(k) { delete headers[String(k).toLowerCase()]; },
+    send(d) { chunks.push(d === undefined ? "" : String(d)); },
+    _get() { return { status, body: chunks.join(""), headers }; }
+  };
+}
+
+async function call(method, path, body, headers) {
+  const r = req(method, path, body, headers);
+  const x = res();
+  await handler(r, x);
+  const { status, body: raw, headers: respHeaders } = x._get();
+  let json = null;
+  if (raw) {
+    try { json = JSON.parse(raw); } catch (e) { json = { _raw: raw, _parseError: e.message }; }
+  }
+  return { status, json, text: raw, headers: respHeaders };
+}
+
+async function hostLogin() {
+  const r = await call("POST", "/api/host/login", {
+    restaurant_id: REST_ID,
+    password: HOST_PW
+  });
+  if (r.status !== 200) throw new Error(`host login returned ${r.status} body=${JSON.stringify(r.json)}`);
+  const setCookie = r.headers["set-cookie"];
+  if (!setCookie) throw new Error("host login did not issue a session cookie");
+  const m = String(setCookie).match(/__wm_owner_session=([^;]*)/);
+  if (!m) throw new Error("host login cookie did not contain __wm_owner_session");
+  ownerCookie = m[1];
+}
+
+function ownerHeaders(extra = {}) {
+  const headers = { host: "localhost", origin: "http://localhost", ...extra };
+  if (ownerCookie) headers.cookie = `__wm_owner_session=${ownerCookie}`;
+  return headers;
 }
 
 async function joinTicket(suffix) {
@@ -102,19 +126,23 @@ async function hostAction(action, ticketId, extra = {}) {
     restaurant_id: REST_ID,
     password: HOST_PW,
     ...extra
-  }, { "x-restaurant-password": HOST_PW });
-}
-
-async function dinerAction(action, ticketId) {
-  return await call("POST", "/api/queue/action", { action, ticket_id: ticketId });
-}
-
-async function getTicket(id) {
-  return await call("GET", `/api/queue/ticket/${id}`);
+  }, ownerHeaders({ "x-restaurant-password": HOST_PW }));
 }
 
 async function hostQueue() {
-  return await call("GET", `/api/host/queue/${REST_ID}`, undefined, { "x-restaurant-password": HOST_PW });
+  return await call("GET", `/api/host/queue/${REST_ID}`, undefined, ownerHeaders());
+}
+
+async function dinerAction(action, ticketId, accessToken) {
+  const headers = {};
+  if (accessToken) headers["x-access-token"] = accessToken;
+  return await call("POST", "/api/queue/action", { action, ticket_id: ticketId }, headers);
+}
+
+async function getTicket(id, accessToken) {
+  const headers = {};
+  if (accessToken) headers["x-access-token"] = accessToken;
+  return await call("GET", `/api/queue/ticket/${id}`, undefined, headers);
 }
 
 async function getRestaurant() {
@@ -130,6 +158,13 @@ function check(name, fn) {
     } catch (err) {
       failures += 1;
       console.log(`FAIL - ${name} :: ${err.message}`);
+    } finally {
+      // Per-test isolation: delete this test's tickets so later tests start
+      // with a clean queue_entries collection (restaurant is preserved).
+      for (const id of created.tickets) {
+        try { await deleteDocument("queue_entries", id); } catch (e) { /* best effort */ }
+      }
+      created.tickets.length = 0;
     }
   };
 }
@@ -145,7 +180,7 @@ tests.push(check("notified ticket shows hold_active and a countdown", async () =
   const t = await joinTicket("notify");
   const r = await hostAction("notify", t.ticket_id);
   assert(r.status === 200, `notify returned ${r.status}`);
-  const g = await getTicket(t.ticket_id);
+  const g = await getTicket(t.ticket_id, t.access_token);
   assert(g.status === 200, `ticket read returned ${g.status}`);
   assert(g.json.hold_active === true, `hold_active not true (got ${JSON.stringify(g.json.hold_active)})`);
   assert(Number(g.json.hold_remaining_ms) > 0, `hold_remaining_ms not > 0 (got ${g.json.hold_remaining_ms})`);
@@ -157,7 +192,7 @@ tests.push(check("delayed ticket still shows hold_active", async () => {
   const t = await joinTicket("delay");
   await hostAction("notify", t.ticket_id);
   await hostAction("delay", t.ticket_id, { minutes: 5 });
-  const g = await getTicket(t.ticket_id);
+  const g = await getTicket(t.ticket_id, t.access_token);
   assert(g.status === 200, `ticket read returned ${g.status}`);
   assert(g.json.hold_active === true, `delayed ticket hold_active not true (got ${JSON.stringify(g.json.hold_active)})`);
   assert(["notified", "delayed"].includes(g.json.status), `status not notified/delayed (got ${g.json.status})`);
@@ -170,7 +205,7 @@ tests.push(check("ticket past holdUntil appears in expired_queue with expired_at
   // Force holdUntil into the past directly on the Firestore doc.
   const doc = await getDocument("queue_entries", t.ticket_id);
   assert(doc, "ticket doc not found");
-  await setDocument("queue_entries", t.ticket_id, { ...doc, holdUntil: Date.now() - 1000 });
+  await setDocument("queue_entries", t.ticket_id, { ...doc, "23_hold_until": Date.now() - 1000 });
   const hq = await hostQueue();
   assert(hq.status === 200, `host queue returned ${hq.status}`);
   const expired = (hq.json.expired_queue || []).find(e => e.id === t.ticket_id);
@@ -179,7 +214,7 @@ tests.push(check("ticket past holdUntil appears in expired_queue with expired_at
   assert(Number(expired.expired_at) > 0, `expired_at not set on expired ticket (got ${expired.expired_at})`);
   // Confirm the persisted doc also carries expired_at.
   const persisted = await getDocument("queue_entries", t.ticket_id);
-  assert(persisted && (persisted.status === "expired"), `persisted ticket not expired (got ${persisted && persisted.status})`);
+  assert(persisted && persisted.expired === true, `persisted ticket not expired (got ${JSON.stringify(persisted)})`);
   assert(Number(persisted.expired_at) > 0, `persisted expired_at not set (got ${persisted && persisted.expired_at})`);
 }));
 
@@ -190,7 +225,7 @@ tests.push(check("expired excluded from counts and rank", async () => {
   const toExpire = await joinTicket("expire-rank");
   await hostAction("notify", toExpire.ticket_id);
   const doc = await getDocument("queue_entries", toExpire.ticket_id);
-  await setDocument("queue_entries", toExpire.ticket_id, { ...doc, holdUntil: Date.now() - 1000 });
+  await setDocument("queue_entries", toExpire.ticket_id, { ...doc, "23_hold_until": Date.now() - 1000 });
   const hq = await hostQueue();
   assert(hq.status === 200, `host queue returned ${hq.status}`);
   assert(hq.json.live_stats && hq.json.live_stats.queue_count === 1,
@@ -206,11 +241,11 @@ tests.push(check("reinstate returns expired ticket to waiting", async () => {
   const t = await joinTicket("reinstate");
   await hostAction("notify", t.ticket_id);
   const doc = await getDocument("queue_entries", t.ticket_id);
-  await setDocument("queue_entries", t.ticket_id, { ...doc, holdUntil: Date.now() - 1000 });
+  await setDocument("queue_entries", t.ticket_id, { ...doc, "23_hold_until": Date.now() - 1000 });
   await hostQueue(); // expire it
   const r = await hostAction("reinstate", t.ticket_id);
   assert(r.status === 200, `reinstate returned ${r.status}`);
-  const g = await getTicket(t.ticket_id);
+  const g = await getTicket(t.ticket_id, t.access_token);
   assert(g.status === 200, `ticket read returned ${g.status}`);
   assert(g.json.status === "waiting", `status not waiting after reinstate (got ${g.json.status})`);
   assert(g.json.holdUntil == null, `holdUntil not cleared after reinstate (got ${g.json.holdUntil})`);
@@ -220,29 +255,33 @@ tests.push(check("reinstate returns expired ticket to waiting", async () => {
 tests.push(check("repeated Notify doesn't move an active hold", async () => {
   const t = await joinTicket("renotify");
   await hostAction("notify", t.ticket_id);
-  const first = await getTicket(t.ticket_id);
-  const firstHoldUntil = Number(first.json.holdUntil);
+  const hq1 = await hostQueue();
+  const firstEntry = (hq1.json.queue || []).find(e => e.id === t.ticket_id);
+  assert(firstEntry, "ticket missing from host queue");
+  const firstHoldUntil = Number(firstEntry.holdUntil);
   assert(firstHoldUntil > 0, `holdUntil not set after first notify (got ${firstHoldUntil})`);
   await hostAction("notify", t.ticket_id);
-  const second = await getTicket(t.ticket_id);
-  assert(Number(second.json.holdUntil) === firstHoldUntil, `holdUntil moved on repeat notify (${firstHoldUntil} -> ${second.json.holdUntil})`);
-  assert(second.json.hold_active === true, `hold_active not true after repeat notify`);
+  const hq2 = await hostQueue();
+  const secondEntry = (hq2.json.queue || []).find(e => e.id === t.ticket_id);
+  assert(secondEntry, "ticket missing from host queue after repeat notify");
+  assert(Number(secondEntry.holdUntil) === firstHoldUntil, `holdUntil moved on repeat notify (${firstHoldUntil} -> ${secondEntry.holdUntil})`);
+  assert(secondEntry.status === "notified", `status not notified after repeat notify (got ${secondEntry.status})`);
 }));
 
-// 7. late works once and a second call returns the "already used" code
-tests.push(check("late works once; second call returns already used code", async () => {
+// 7. one-time five-minute customer delay extension can be used once
+tests.push(check("delay extension works once; second call returns already used code", async () => {
   const t = await joinTicket("late");
-  await hostAction("notify", t.ticket_id);
-  const r1 = await hostAction("late", t.ticket_id);
-  const r2 = await hostAction("late", t.ticket_id);
-  assert(r2.status === 400, `second late should be 400, got ${r2.status}`);
-  assert(/already used/i.test(String(r2.json && r2.json.error)), `second late should report already used, got ${JSON.stringify(r2.json)}`);
+  const r1 = await dinerAction("delay", t.ticket_id, t.access_token);
+  assert(r1.status === 200, `first delay should be 200, got ${r1.status}`);
+  const r2 = await dinerAction("delay", t.ticket_id, t.access_token);
+  assert(r2.status === 400, `second delay should be 400, got ${r2.status}`);
+  assert(/already used/i.test(String(r2.json && r2.json.error)), `second delay should report already used, got ${JSON.stringify(r2.json)}`);
 }));
 
 // 8. diner "seat" returns 403
 tests.push(check("diner seat returns 403", async () => {
   const t = await joinTicket("diner-seat");
-  const r = await dinerAction("seat", t.ticket_id);
+  const r = await dinerAction("seat", t.ticket_id, t.access_token);
   assert(r.status === 403, `diner seat should be 403, got ${r.status}`);
 }));
 
@@ -290,7 +329,7 @@ tests.push(check("host responses contain no access_token or share_token", async 
 // 11. the share view returns only rank, wait and status
 tests.push(check("share view returns only rank, wait and status", async () => {
   const t = await joinTicket("share");
-  const r = await call("GET", `/api/queue/share/${t.ticket_id}`);
+  const r = await call("GET", `/api/queue/share/${t.share_token}`);
   assert(r.status === 200, `share view should be 200, got ${r.status}`);
   const keys = Object.keys(r.json || {});
   const allowed = ["rank", "wait", "status"];
@@ -303,6 +342,7 @@ tests.push(check("share view returns only rank, wait and status", async () => {
 // 12. recomputeReliabilityScore runs after seat/remove/cancel
 tests.push(check("recomputeReliabilityScore runs after seat", async () => {
   const t = await joinTicket("recompute-seat");
+  await dinerAction("arrived", t.ticket_id, t.access_token);
   await hostAction("notify", t.ticket_id);
   await hostAction("seat", t.ticket_id);
   const rest = await getRestaurant();
@@ -310,7 +350,7 @@ tests.push(check("recomputeReliabilityScore runs after seat", async () => {
 }));
 tests.push(check("recomputeReliabilityScore runs after cancel", async () => {
   const t = await joinTicket("recompute-cancel");
-  const r = await dinerAction("cancel", t.ticket_id);
+  const r = await dinerAction("cancel", t.ticket_id, t.access_token);
   assert(r.status === 200, `cancel returned ${r.status}`);
   const rest = await getRestaurant();
   assert(rest && rest.reliability_verdict === "Sample data", `recompute did not run after cancel (reliability_verdict=${rest && rest.reliability_verdict})`);
@@ -334,6 +374,7 @@ async function main() {
   console.log("WaitMate backend test script (nothing claimed passed; you run it)");
   console.log(`Test restaurant: ${REST_ID} (deleted on completion/failure)\n`);
   await setupRestaurant();
+  await hostLogin(); // owner session required for host-scoped actions
   try {
     for (const t of tests) {
       await t();
