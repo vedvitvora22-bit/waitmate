@@ -1,6 +1,17 @@
 {
   "buildCommand": "mkdir -p public && cp index.html style.css app.js sw.js qrcode.js manifest.json logo.png logo.svg logo.jpg logo-192.png favicon.svg public/ 2>/dev/null && cp -r images/ js/ public/ 2>/dev/null; echo 'Static files copied to public'",
   "outputDirectory": "public",
+  "headers": [
+    {
+      "source": "/",
+      "headers": [
+        { "key": "Reporting-Endpoints", "value": "csp-endpoint=\"/api/csp-report\"" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/[...path].js" },
     { "source": "/(.*)", "destination": "/index.html" }
