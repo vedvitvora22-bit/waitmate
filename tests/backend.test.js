@@ -11,7 +11,6 @@ const { setDocument, deleteDocument, getDocument, resetMemoryStore } = firestore
 firestore.enableMemoryFallback(); // test-only in-memory store; no production Firestore
 resetMemoryStore(); // deterministic clean state per run
 const handler = require("../api/[...path].js");
-
 const HOST_PW = "zz-test-backend-pw-12345678";
 const REST_ID = "zz-test-waitmate-backend";
 const REST_NAME = "ZZ Test Backend Restaurant";
@@ -363,6 +362,38 @@ tests.push(check("recomputeReliabilityScore runs after remove", async () => {
   assert(rest && rest.reliability_verdict === "Sample data", `recompute did not run after remove (reliability_verdict=${rest && rest.reliability_verdict})`);
 }));
 
+// 13. GET /api/restaurants returns 200 with restaurant list
+tests.push(check("GET /api/restaurants returns 200 with restaurant list", async () => {
+  const r = await call("GET", "/api/restaurants");
+  assert(r.status === 200, `restaurants returned ${r.status} body=${JSON.stringify(r.json)}`);
+  assert(r.json && Array.isArray(r.json.restaurants), `restaurants body missing restaurants array, got ${JSON.stringify(r.json)}`);
+  assert(r.json.restaurants.length > 0, "no restaurants returned");
+}));
+
+// 14. GET /api/restaurants degrades gracefully when Firestore returns empty list
+tests.push(check("GET /api/restaurants degrades gracefully with empty Firestore store", async () => {
+  // Clear all restaurant documents from the in-memory store
+  for (const id of [...firestore.memoryStore.get("restaurants").keys()]) {
+    try { await deleteDocument("restaurants", id); } catch (e) { /* best effort */ }
+  }
+  const r = await call("GET", "/api/restaurants");
+  assert(r.status === 200, `restaurants returned ${r.status} body=${JSON.stringify(r.json)}`);
+  assert(r.json && Array.isArray(r.json.restaurants), `restaurants body missing restaurants array`);
+}));
+
+// 15. Repeated GET /api/restaurants calls return consistent (non-duplicated) results
+tests.push(check("Repeated GET /api/restaurants returns consistent results", async () => {
+  const r1 = await call("GET", "/api/restaurants");
+  const r2 = await call("GET", "/api/restaurants");
+  assert(r1.status === 200 && r2.status === 200, `repeated calls returned ${r1.status}, ${r2.status}`);
+  const ids1 = (r1.json.restaurants || []).map(r => r.id);
+  const ids2 = (r2.json.restaurants || []).map(r => r.id);
+  assert(ids1.length === ids2.length, `inconsistent restaurant counts: ${ids1.length} vs ${ids2.length}`);
+  // Ensure no duplicate ids within a single response
+  assert(new Set(ids1).size === ids1.length, `duplicate restaurant ids in response: ${JSON.stringify(ids1)}`);
+}));
+
+// Teardown: delete all test-created documents
 async function teardown() {
   for (const id of created.tickets) {
     try { await deleteDocument("queue_entries", id); } catch (e) { /* best effort */ }

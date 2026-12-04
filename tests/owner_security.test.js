@@ -82,7 +82,9 @@ const mockFirestore = {
   encodeSegment(v) { return encodeURIComponent(String(v)); },
   enableMemoryFallback() {},
   isMemoryFallbackActive() { return false; },
-  conflict() { /* no-op for this mock */ }
+  conflict() { /* no-op for this mock */ },
+  toFirestoreFields,
+  fromFirestoreFields
 };
 
 const fsPath = path.resolve(__dirname, "..", "api/_firestore.js");

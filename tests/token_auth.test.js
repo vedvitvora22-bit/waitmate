@@ -50,6 +50,8 @@ function fromFirestoreFields(fields) {
 const mockFirestore = {
   PROJECT_ID: "waitmate-test",
   getProjectId() { return "waitmate-test"; },
+  fromFirestoreFields,
+  toFirestoreFields,
   async getAccessToken() { throw new Error("getAccessToken not mocked"); },
   async getDocument(collection, id) {
     const doc = col(collection).get(String(id));
@@ -112,7 +114,9 @@ const mockFirestore = {
   encodeSegment(v) { return encodeURIComponent(String(v)); },
   enableMemoryFallback() {},
   isMemoryFallbackActive() { return false; },
-  conflict() { conflictOnNextWrite = true; }
+  conflict() { conflictOnNextWrite = true; },
+  toFirestoreFields,
+  fromFirestoreFields
 };
 
 // Patch require.cache so require("./api/_firestore") returns our mock.

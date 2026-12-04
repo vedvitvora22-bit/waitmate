@@ -137,12 +137,34 @@ function error(event, route, context, err) { emit("error", event, route, context
 // External error-monitoring integration point. Not operational unless an
 // implementer wires in a monitor and verifies it.
 let errorMonitor = null;
+let errorBuffer = [];
+const MAX_ERROR_BUFFER = 50;
 function setErrorMonitor(monitor) { errorMonitor = monitor; }
+function getErrorMonitor() { return errorMonitor; }
 function captureException(err, context) {
   if (errorMonitor && typeof errorMonitor.captureException === "function") {
     try { errorMonitor.captureException(err, redact(context || {})); } catch (_) { /* never throw */ }
   }
+  // Also retain in an internal bounded buffer so captured exceptions are
+  // available for inspection/testing even when no external monitor is wired.
+  try {
+    errorBuffer.push({
+      timestamp: nowIso(),
+      message: String(err.message || err),
+      status: err.status || null,
+      code: err.code || null,
+      context: redact(context || {})
+    });
+    if (errorBuffer.length > MAX_ERROR_BUFFER) errorBuffer.shift();
+  } catch (_) { /* never throw */ }
   error("uncaught_exception", null, context, err);
+}
+function getErrorBuffer() { return errorBuffer.slice(); }
+function clearErrorBuffer() { errorBuffer = []; }
+function flushErrors() {
+  const copy = errorBuffer.slice();
+  errorBuffer = [];
+  return copy;
 }
 
 module.exports = {
@@ -150,5 +172,6 @@ module.exports = {
   setCorrelationId, getCorrelationId, clearCorrelationId,
   requestLogger,
   redact, LOG_LEVELS,
-  setErrorMonitor, captureException
+  setErrorMonitor, getErrorMonitor, captureException,
+  getErrorBuffer, clearErrorBuffer, flushErrors
 };

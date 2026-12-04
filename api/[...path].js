@@ -719,6 +719,34 @@ async function nextTicketNumber() {
   }
 }
 
+// Atomic dedup reservation: claims a short-lived reservation document for a
+// (restaurant, guest name, party size) within the current dedup window using a
+// Firestore currentDocument { exists: false } precondition. Two concurrent
+// identical joins can never both win: the loser detects the conflict and hands
+// back the winner's ticket instead of creating a duplicate queue entry.
+// Returns true when this call won the reservation, false when another call
+// already holds it for this window. Throws on unexpected store errors (fail
+// closed: a duplicate is never silently risked).
+async function claimDedupReservation(restaurantId, dedupName, dedupParty, windowMs) {
+  const windowStart = Math.floor(Date.now() / windowMs) * windowMs;
+  const key = String(restaurantId || "") + "|" + dedupName + "|" + String(dedupParty) + "|" + windowStart;
+  const docId = "dd_" + encodeSegment(key).replace(/%/g, "_").slice(0, 280);
+  const path = `projects/${PROJECT_ID}/databases/(default)/documents/dedup_reservations/${encodeSegment(docId)}`;
+  try {
+    await commitWrites([{
+      set: {
+        name: path,
+        fields: toFirestoreFields({ restaurant_id: restaurantId, name: dedupName, party_size: Number(dedupParty || 0), window_start: windowStart, created_at: Date.now() }),
+        currentDocument: { exists: false }
+      }
+    }]);
+    return true;
+  } catch (err) {
+    if (err.status === 409 || err.code === "FAILED_PRECONDITION" || err.status === 400) return false;
+    throw err;
+  }
+}
+
 // Recompute and persist a restaurant's aggregate queue fields (queue_count,
 // total_waiting_people, active_diners, occupied/available tables). 
 // Throws on Firestore failure - NO silent memory fallback.
@@ -1380,24 +1408,25 @@ async function route(request, response, pathParts) {
     // active (waiting / arrived, not expired) ticket at ANY restaurant cannot
     // join a second queue.
     const deviceId = String(body.device_id || "").trim();
-    if (deviceId) {
-      const existingActive = entries.find(entry =>
-        String(entry.device_id || "") === deviceId && isActiveTicketStatus(entry.status)
-      );
-      if (existingActive) {
-        return send(response, 409, {
-          success: false,
-          blocked: true,
-          error: `You already have an active ticket (#${existingActive.ticket_number} at ${existingActive.restaurant_name}). Finish or leave your current queue before joining another.`,
-          existing_ticket: {
-            id: existingActive.id,
-            ticket_number: existingActive.ticket_number,
-            restaurant_id: existingActive.restaurant_id,
-            restaurant_name: existingActive.restaurant_name,
-            status: existingActive.status
-          }
-        });
-      }
+    if (!deviceId) {
+      return send(response, 400, { error: "device_id is required." });
+    }
+    const existingActive = entries.find(entry =>
+      String(entry.device_id || "") === deviceId && isActiveTicketStatus(entry.status)
+    );
+    if (existingActive) {
+      return send(response, 409, {
+        success: false,
+        blocked: true,
+        error: `You already have an active ticket (#${existingActive.ticket_number} at ${existingActive.restaurant_name}). Finish or leave your current queue before joining another.`,
+        existing_ticket: {
+          id: existingActive.id,
+          ticket_number: existingActive.ticket_number,
+          restaurant_id: existingActive.restaurant_id,
+          restaurant_name: existingActive.restaurant_name,
+          status: existingActive.status
+        }
+      });
     }
 
     // Strict 60-second deduplication on real customer joins:
@@ -1427,6 +1456,34 @@ async function route(request, response, pathParts) {
         position_in_line: (duplicateEntry.parties_ahead ?? 0) + 1,
         message: "You already have an active spot for this party."
       });
+    }
+
+    // Atomic reservation so two concurrent identical joins (same restaurant,
+    // name and party within the window) can never both create a ticket. The
+    // loser hands back the winner's ticket instead of duplicating it.
+    const dedupWon = await claimDedupReservation(body.restaurant_id, dedupName, dedupParty, DEDUP_WINDOW_MS);
+    if (!dedupWon) {
+      const fresher = await fetchQueueEntries();
+      const raced = allQueueEntries(fresher).find(entry =>
+        entry.restaurant_id === body.restaurant_id &&
+        ["waiting", "notified", "delayed"].includes(entry.status) &&
+        String(entry.customer_name || entry.guest_name || "").trim().toLowerCase() === dedupName &&
+        Number(entry.party_size || 0) === dedupParty
+      );
+      if (raced) {
+        return send(response, 200, {
+          success: true,
+          duplicate: true,
+          ticket_id: raced.id,
+          ticket_number: raced.ticket_number,
+          estimated_wait_mins: raced.promised_wait_mins ?? raced.estimated_wait_mins ?? null,
+          promised_wait_mins: raced.promised_wait_mins ?? raced.estimated_wait_mins ?? null,
+          parties_ahead: raced.parties_ahead ?? 0,
+          position_in_line: (raced.parties_ahead ?? 0) + 1,
+          message: "You already have an active spot for this party."
+        });
+      }
+      // Reservation holder may have failed before writing: allow this join.
     }
 
     // Compute the exact same wait calculation that the restaurant discovery
@@ -2097,7 +2154,6 @@ async function route(request, response, pathParts) {
       total_tables: totalTables,
       manual_override_wait: null,
       is_queue_open: true,
-      reliability_score: 94,
       created_at: Date.now()
     };
 

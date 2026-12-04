@@ -52,6 +52,31 @@ function getSafeEntries(data) {
   return [];
 }
 
+// Render a venue's reliability for display. Absent/null reliability shows
+// "New" / "—" — never a fabricated score or "null%".
+// Module-scoped so it is available to both the customer restaurant grid and
+// the Founder dashboard (previously scoped inside loadFounderDashboard only).
+function reliabilityDisplay(rel) {
+  const has = Boolean(rel) && rel.score !== null && rel.score !== undefined;
+  const score = has ? Math.max(0, Math.min(100, Number(rel.score || 0))) : null;
+  const grade = (rel && rel.grade) || null;
+  const verdict = (rel && rel.verdict) || "New";
+  const avg = (rel && rel.avg_variance_mins !== null && rel.avg_variance_mins !== undefined) ? Number(rel.avg_variance_mins) : null;
+  const onTime = (rel && rel.on_time_pct !== null && rel.on_time_pct !== undefined) ? Number(rel.on_time_pct) : null;
+  const early = (rel && rel.early_pct !== null && rel.early_pct !== undefined) ? Number(rel.early_pct) : null;
+  const slight = (rel && rel.slight_late_pct !== null && rel.slight_late_pct !== undefined) ? Number(rel.slight_late_pct) : null;
+  const severe = (rel && rel.severe_late_pct !== null && rel.severe_late_pct !== undefined) ? Number(rel.severe_late_pct) : null;
+  return {
+    score, grade, verdict, avg, onTime, early, slight, severe,
+    scoreText: has ? `${score}%` : "New",
+    gradeText: grade ? `Grade ${grade}` : "—",
+    tierClass: has ? (score >= 85 ? "wm-fnd-grade--a" : score >= 75 ? "wm-fnd-grade--b" : "wm-fnd-grade--c") : "wm-fnd-grade--new",
+    tierColor: has ? (score >= 85 ? "text-emerald-700" : score >= 75 ? "text-amber-700" : "text-rose-700") : "text-slate-400",
+    varianceText: avg != null ? `± ${avg}m variance` : "— variance",
+    pctText: (v) => v != null ? `${v}%` : "—"
+  };
+}
+
 // Refresh /api/restaurants every 15s so all open browsers stay in sync with the
 // same server-computed waits and queue counts. Polling is skipped entirely while
 // the tab is hidden (document.hidden) to avoid wasting radio/battery in the
@@ -447,6 +472,7 @@ async function ensureHostAccess(venueId) {
 let allRestaurants = [];
 let restaurantsLoaded = false;
 let restaurantsError = false;
+let restaurantsLoading = false; // lock to prevent duplicate concurrent requests
 let hostLoadStatus = 'idle'; // idle | loading | loaded | error
 let currentCategory = 'all';
 let currentCity = 'all';
@@ -1119,6 +1145,15 @@ function founderHeaders() {
   return {};
 }
 
+function closeFounderLoginModal() {
+  const modal = document.getElementById('founderLoginModal');
+  const errEl = document.getElementById('founderLoginError');
+  const input = document.getElementById('founderLoginInput');
+  if (modal) modal.classList.add('hidden');
+  if (errEl) errEl.classList.add('hidden');
+  if (input) input.value = '';
+}
+
 function triggerFounderAccess() {
   checkFounderSession().then((ok) => {
     if (ok) switchInterface('founder');
@@ -1572,6 +1607,9 @@ function switchView(view) {
     renderRestaurantsGrid();
     renderCustomerPhonePill();
     renderPassState();
+    if (!restaurantsLoaded && !restaurantsError && typeof loadRestaurants === 'function') {
+      loadRestaurants();
+    }
   }
   if (view === 'landing' && typeof renderHomepageView === 'function') {
     renderHomepageView();
@@ -2197,6 +2235,7 @@ let founderQueuesCache = [];
 let founderReviewsCache = [];
 let founderLoadStatus = 'idle'; // idle | loading | loaded | error
 let founderQueueView = 'active';
+let fndNetworkSearchTerm = '';
 let globalAnnouncementText = '';
 
 // Render loading rows into all three founder tables so none flashes empty first.
@@ -2333,28 +2372,6 @@ async function loadFounderDashboard() {
     ? Math.round(reliabilityScores.reduce((a, b) => a + b, 0) / reliabilityScores.length)
     : null;
 
-  // Render a venue's reliability for display. Absent/null reliability shows
-  // "New" / "—" — never a fabricated score or "null%".
-  function reliabilityDisplay(rel) {
-    const has = Boolean(rel) && rel.score !== null && rel.score !== undefined;
-    const score = has ? Math.max(0, Math.min(100, Number(rel.score || 0))) : null;
-    const grade = (rel && rel.grade) || null;
-    const verdict = (rel && rel.verdict) || "New";
-    const avg = (rel && rel.avg_variance_mins !== null && rel.avg_variance_mins !== undefined) ? Number(rel.avg_variance_mins) : null;
-    const onTime = (rel && rel.on_time_pct !== null && rel.on_time_pct !== undefined) ? Number(rel.on_time_pct) : null;
-    const early = (rel && rel.early_pct !== null && rel.early_pct !== undefined) ? Number(rel.early_pct) : null;
-    const slight = (rel && rel.slight_late_pct !== null && rel.slight_late_pct !== undefined) ? Number(rel.slight_late_pct) : null;
-    const severe = (rel && rel.severe_late_pct !== null && rel.severe_late_pct !== undefined) ? Number(rel.severe_late_pct) : null;
-    return {
-      score, grade, verdict, avg, onTime, early, slight, severe,
-      scoreText: has ? `${score}%` : "New",
-      gradeText: grade ? `Grade ${grade}` : "—",
-      tierClass: has ? (score >= 85 ? "wm-fnd-grade--a" : score >= 75 ? "wm-fnd-grade--b" : "wm-fnd-grade--c") : "wm-fnd-grade--new",
-      tierColor: has ? (score >= 85 ? "text-emerald-700" : score >= 75 ? "text-amber-700" : "text-rose-700") : "text-slate-400",
-      varianceText: avg != null ? `± ${avg}m variance` : "— variance",
-      pctText: (v) => v != null ? `${v}%` : "—"
-    };
-  }
   // Seated totals come from the analytics summary when available (it scans all
   // historical queue_entries), otherwise fall back to counting seated entries in
   // the live queue cache so the metric is never hardcoded to zero.
@@ -2433,7 +2450,16 @@ function renderFounderData(data) {
   try {
   // Render Restaurants Network Table (Founder control row per venue)
   const restTbody = document.getElementById('fndRestaurantsTable');
-  const venues = (data.restaurants || founderRestaurantsCache || []);
+  let venues = (data.restaurants || founderRestaurantsCache || []);
+  if (fndNetworkSearchTerm) {
+    const term = fndNetworkSearchTerm.toLowerCase();
+    venues = venues.filter(r =>
+      String(r.name || '').toLowerCase().includes(term) ||
+      String(r.city || '').toLowerCase().includes(term) ||
+      String(r.category || '').toLowerCase().includes(term) ||
+      String(r.address || '').toLowerCase().includes(term)
+    );
+  }
   if (restTbody) {
     setFounderText('fndVenueCountBadge', `${venues.length} venues`);
     if (venues.length > 0) {
@@ -2874,9 +2900,14 @@ function renderTableListError(tbodyId, msg, onRetry) {
 }
 
 async function loadRestaurants() {
-  renderListLoading('restaurantsGrid', "Loading live restaurants & queues…");
-  renderHomepageLoading();
+  // Prevent duplicate concurrent requests (rapid Retry clicks, background
+  // refresh, and initial load overlapping). If one is already in flight, wait
+  // for it instead of starting another.
+  if (restaurantsLoading) return;
+  restaurantsLoading = true;
   try {
+    renderListLoading('restaurantsGrid', "Loading live restaurants & queues…");
+    renderHomepageLoading();
     const res = await fetchWithTimeout('/api/restaurants', { cache: 'no-store' });
     if (!res.ok) throw new Error('API response not ok');
     const data = await res.json();
@@ -2932,6 +2963,8 @@ async function loadRestaurants() {
     renderRestaurantsError();
     renderHomepageError();
     populateHostDropdown();
+  } finally {
+    restaurantsLoading = false;
   }
 }
 
@@ -6748,13 +6781,26 @@ async function submitOwnerChangePassword(event) {
   }
 }
 
+
+// ==========================================
+// Founder network search reset (D-2 fix)
+// ==========================================
+function fndResetNetworkSearch() {
+  const input = document.getElementById('fndNetworkSearch');
+  if (input) {
+    input.value = '';
+    fndNetworkSearchTerm = '';
+  }
+  renderFounderData({ restaurants: founderRestaurantsCache, summary: {} });
+}
+
 // ==========================================
 // 12. FOUNDER RESET PASSWORD
 // ==========================================
 function openFounderResetPasswordModal(restaurantId) {
   const modal = document.getElementById('founderResetPasswordModal');
   const errEl = document.getElementById('founderResetPwdError');
-  const input = document.getElementById('founderNewPwdInput');
+  const input = document.getElementById('founderResetNewPwdInput');
   const hiddenId = document.getElementById('founderResetRestaurantId');
   const titleEl = document.getElementById('founderResetPwdModalTitle');
   const venue = allRestaurants.find(r => r.id === restaurantId);
@@ -6776,7 +6822,7 @@ function openFounderResetPasswordModal(restaurantId) {
 function closeFounderResetPasswordModal() {
   const modal = document.getElementById('founderResetPasswordModal');
   const errEl = document.getElementById('founderResetPwdError');
-  const input = document.getElementById('founderNewPwdInput');
+  const input = document.getElementById('founderResetNewPwdInput');
   const hiddenId = document.getElementById('founderResetRestaurantId');
   if (modal) modal.classList.add('hidden');
   if (errEl) errEl.classList.add('hidden');
@@ -6787,7 +6833,7 @@ function closeFounderResetPasswordModal() {
 async function submitFounderResetPassword(event) {
   if (event) event.preventDefault();
   const hiddenId = document.getElementById('founderResetRestaurantId');
-  const input = document.getElementById('founderNewPwdInput');
+  const input = document.getElementById('founderResetNewPwdInput');
   const errEl = document.getElementById('founderResetPwdError');
   const btn = document.getElementById('founderResetPwdSubmitBtn');
 
@@ -6860,7 +6906,7 @@ function openFounderChangePasswordModal() {
   const modal = document.getElementById('founderChangePasswordModal');
   const errEl = document.getElementById('founderChangePwdError');
   const currentInput = document.getElementById('founderCurrentPwdInput');
-  const newInput = document.getElementById('founderNewPwdInput');
+  const newInput = document.getElementById('founderChangeNewPwdInput');
   if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
   if (currentInput) currentInput.value = '';
   if (newInput) newInput.value = '';
@@ -6875,7 +6921,7 @@ function closeFounderChangePasswordModal() {
   const modal = document.getElementById('founderChangePasswordModal');
   const errEl = document.getElementById('founderChangePwdError');
   const currentInput = document.getElementById('founderCurrentPwdInput');
-  const newInput = document.getElementById('founderNewPwdInput');
+  const newInput = document.getElementById('founderChangeNewPwdInput');
   if (modal) modal.classList.add('hidden');
   if (errEl) errEl.classList.add('hidden');
   if (currentInput) currentInput.value = '';
@@ -6885,7 +6931,7 @@ function closeFounderChangePasswordModal() {
 async function submitFounderChangePassword(event) {
   if (event) event.preventDefault();
   const currentInput = document.getElementById('founderCurrentPwdInput');
-  const newInput = document.getElementById('founderNewPwdInput');
+  const newInput = document.getElementById('founderChangeNewPwdInput');
   const errEl = document.getElementById('founderChangePwdError');
   const btn = document.getElementById('founderChangePwdSubmitBtn');
 
@@ -8084,6 +8130,15 @@ function landingDemoRender(i) {
     var fn = resolveAction(action);
     if (typeof fn !== 'function') return;
     fn(el);
+  }, false);
+
+  // Live founder network search filter (D-2): typing in #fndNetworkSearch
+  // updates fndNetworkSearchTerm and re-renders the founder restaurant table.
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || el.id !== 'fndNetworkSearch') return;
+    fndNetworkSearchTerm = el.value || '';
+    renderFounderData({ restaurants: founderRestaurantsCache, summary: {} });
   }, false);
 })();
 

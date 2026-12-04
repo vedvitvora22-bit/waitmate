@@ -123,20 +123,30 @@ async function checkRateLimitShared(request, pathParts) {
   // incrementAndRead routes to the in-memory test store when enabled (tests are
   // deterministic because the store is resettable) or to real Firestore
   // otherwise. If Firestore is unreachable it throws -> 503.
-  const { limit, keyPrefix } = rateLimitPath(pathParts);
-  const ip = clientIp(request);
-  const bucket = await rateLimitDocPath(keyPrefix, ip);
-  const count = await incrementAndRead(bucket);
-  const now = Date.now();
-  const resetAt = now + RATE_WINDOW_MS;
-  const allowed = count <= limit;
+  try {
+    const { limit, keyPrefix } = rateLimitPath(pathParts);
+    const ip = clientIp(request);
+    const bucket = await rateLimitDocPath(keyPrefix, ip);
+    const count = await incrementAndRead(bucket);
+    const now = Date.now();
+    const resetAt = now + RATE_WINDOW_MS;
+    const allowed = count <= limit;
 
-  return {
-    allowed,
-    limit,
-    remaining: Math.max(0, limit - count),
-    reset: resetAt
-  };
+    return {
+      allowed,
+      limit,
+      remaining: Math.max(0, limit - count),
+      reset: resetAt
+    };
+  } catch (err) {
+    // The rate-limit store itself is unreachable (no Firestore credentials,
+    // network error, quota exhausted, etc.). Fail closed: never silently
+    // permit abuse by returning allowed: true. The route handler converts the
+    // thrown error into a 503 "Rate limiting unavailable." Rate limiting is
+    // enforced consistently across all serverless instances; there is no
+    // per-instance memory bypass.
+    throw err;
+  }
 }
 
 module.exports = {

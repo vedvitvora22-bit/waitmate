@@ -339,26 +339,31 @@ async function main() {
     } finally { await teardown({ window, dom }); }
   }));
 
-  // --- HR-10: Restaurant Owner CTA navigates to existing owner entry point ---
-  tests.push(check("For Restaurant Owners CTA opens the owner interface", async () => {
+  // --- HR-10: Restaurant Owner entry point preserved (not in top nav) ---
+  tests.push(check("No 'For Restaurant Owners' button in top navigation", async () => {
     const { window, dom } = await loadDom();
     try {
       const d = window.document;
-      const ownerCta = Array.from(d.querySelectorAll('a, button')).find(
-        el => el.textContent && el.textContent.trim() === 'For Restaurant Owners'
+      const hpNav = d.getElementById('hpNav');
+      assert(hpNav, 'hpNav present');
+      const ownerBtnInNav = hpNav.querySelector('.hp-nav-link--owner');
+      assert(!ownerBtnInNav, 'No For Restaurant Owners button in top nav');
+      // Theme toggle preserved in top nav
+      const themeToggle = d.getElementById('landingThemeToggle');
+      assert(themeToggle, 'Theme toggle preserved in top nav');
+      // Hamburger menu preserved in top nav
+      const hamburger = d.getElementById('hpMobileMenu');
+      assert(hamburger, 'Hamburger menu preserved in top nav');
+      // Owner entry point still exists elsewhere (hero CTA)
+      const ownerCtaElsewhere = Array.from(d.querySelectorAll('a, button')).find(
+        el => el.textContent && el.textContent.trim() === 'Explore the Restaurant Platform'
       );
-      assert(ownerCta, 'For Restaurant Owners CTA present');
-      // Customer Explore CTA is preserved and not replaced.
+      assert(ownerCtaElsewhere, 'Owner entry point preserved elsewhere (hero CTA)');
+      // Customer Explore CTA still present
       const exploreCta = Array.from(d.querySelectorAll('button, a')).find(
         el => el.textContent && el.textContent.trim() === 'Explore Restaurants'
       );
       assert(exploreCta, 'Explore Restaurants CTA still present');
-      ownerCta.click();
-      await new Promise((r) => setTimeout(r, 50));
-      const owner = d.getElementById('ownerInterface');
-      assert(owner, 'owner interface element present');
-      assert(!owner.classList.contains('hidden'), 'owner interface shown after clicking owner CTA');
-      assert(d.getElementById('landingView').classList.contains('hidden'), 'landing hidden');
     } finally { await teardown({ window, dom }); }
   }));
 

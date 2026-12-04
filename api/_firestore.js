@@ -707,7 +707,8 @@ module.exports = {
   isMemoryFallbackActive,
   resetMemoryStore,
   memoryStoreSize,
-  getEmulatorHost
+  getEmulatorHost,
+  memoryStore
 };
 
 function getEmulatorHost() { return process.env.FIRESTORE_EMULATOR_HOST || null; }
